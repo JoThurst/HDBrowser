@@ -4418,11 +4418,11 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   }
 
   // Razor-straight horizontal hot-pink / white-rose anamorphic projector flares!
-  float flare1 = exp(-pow((uvPlane.y - 0.558) * 185.0, 2.0)) * smoothstep(0.0, 0.18, uvPlane.x) * smoothstep(0.66, 0.24, uvPlane.x);
-  float flare2 = exp(-pow((uvPlane.y - 0.654) * 210.0, 2.0)) * smoothstep(0.44, 0.58, uvPlane.x) * smoothstep(0.95, 0.72, uvPlane.x);
-  float flare3 = exp(-pow((uvPlane.y - 0.758) * 240.0, 2.0)) * smoothstep(0.10, 0.32, uvPlane.x) * smoothstep(0.84, 0.56, uvPlane.x);
-  vec3 flareCol = mix(uHoloAlt, vec3(1.0, 0.88, 0.94), 0.52);
-  optFx += flareCol * (flare1 * 0.30 + flare2 * 0.38 + flare3 * 0.18);
+  float flare1 = exp(-pow((uvPlane.y - 0.558) * 190.0, 2.0)) * smoothstep(0.0, 0.18, uvPlane.x) * smoothstep(0.64, 0.24, uvPlane.x);
+  float flare2 = exp(-pow((uvPlane.y - 0.654) * 215.0, 2.0)) * smoothstep(0.46, 0.58, uvPlane.x) * smoothstep(0.95, 0.72, uvPlane.x);
+  float flare3 = exp(-pow((uvPlane.y - 0.758) * 245.0, 2.0)) * smoothstep(0.12, 0.32, uvPlane.x) * smoothstep(0.84, 0.56, uvPlane.x);
+  vec3 flareCol = mix(uHoloAlt, vec3(1.0, 0.88, 0.94), 0.50);
+  optFx += flareCol * (flare1 * 0.28 + flare2 * 0.34 + flare3 * 0.16);
 
   // Subtle translucent rectangular wrist glitch blocks
   vec2 gCell = floor(vec2(uvPlane.x * 58.0, uvPlane.y * 46.0));
@@ -4487,9 +4487,9 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
                 * smoothstep(0.28, 0.292, uvG.y) * smoothstep(0.31, 0.298, uvG.y);
 
   // Rich velvety BR2049 dual-tone skin: deep plum-violet shadow -> saturated rose-magenta -> peach-pink key
-  vec3 skinDark = uHoloAlt * vec3(0.14, 0.03, 0.22);
-  vec3 skinMid  = uHoloAlt * vec3(0.76, 0.36, 0.64);
-  vec3 skinHot  = mix(uHoloAlt, vec3(1.0, 0.82, 0.88), 0.48);
+  vec3 skinDark = uHoloAlt * mix(vec3(0.14, 0.03, 0.22), vec3(0.28, 0.12, 0.05), uDustMode);
+  vec3 skinMid  = uHoloAlt * mix(vec3(0.76, 0.36, 0.64), vec3(0.86, 0.58, 0.42), uDustMode);
+  vec3 skinHot  = mix(uHoloAlt, vec3(1.0, 0.82, 0.88), 0.46 * (1.0 - 0.4 * uDustMode));
   float sTone = clamp(lum * 0.68 + wrapKey * 0.32, 0.0, 1.0);
   vec3 skinCol = mix(skinDark, skinMid, smoothstep(0.10, 0.62, sTone));
   skinCol = mix(skinCol, skinHot, smoothstep(0.64, 0.96, sTone));
@@ -4779,12 +4779,13 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
     if (uHolo > 0.05 && p.y > 12.0 && p.y < 68.0 && abs(p.x) < 26.0) {
       float jBaseZ = floor((ro.z - 42.0) / 384.0) * 384.0 + 112.0;
       if (jBaseZ > ro.z - 34.0) jBaseZ -= 384.0;
-      // Lower/mid billowing magenta-violet mist envelope around face, pointing hand & bridge canyon
+      // Lower/mid billowing magenta-violet mist envelope (violet shift gated strictly to magenta palettes!)
       vec3 djM = p - vec3(1.2, 34.0, jBaseZ - 2.0);
       float jdM2 = dot(djM, djM) + 110.0;
       if (jdM2 < 3200.0) {
-        vec3 hMag = mix(uHoloAlt, vec3(0.68, 0.16, 0.88), 0.28 * (1.0 - uDustMode));
-        sum += hMag * (64.0 / jdM2) * haze * 0.54 * uHolo * (1.0 - 0.32 * uDustMode) * dtW;
+        float violetGate = smoothstep(0.08, 0.32, uHoloAlt.b - uHoloAlt.g) * (1.0 - uDustMode);
+        vec3 hMag = mix(uHoloAlt, vec3(0.68, 0.16, 0.88), 0.30 * violetGate);
+        sum += hMag * (68.0 / jdM2) * haze * 0.56 * uHolo * (1.0 - 0.36 * uDustMode) * dtW;
       }
       // Upper-left icy cyan-blue mist trail sweeping off her bob hair crown
       vec3 djC = p - vec3(-6.2, 46.5, jBaseZ);
