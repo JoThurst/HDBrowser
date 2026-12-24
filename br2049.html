@@ -1343,20 +1343,20 @@ void main() {
   vec2 pId = floor(pUv);
   vec2 pf  = fract(pUv);
 
-  // Subtle per-panel obsidian-to-graphite tonal variation (prevents flat solid black slabs!)
+  // Richer per-panel obsidian-to-graphite tonal variation (prevents flat solid black slabs!)
   float pHash = h21(mod(pId, vec2(2.0, 4.0)) + vec2(7.3, 19.1));
-  float panelTone = 0.72 + 0.56 * pHash;
+  float panelTone = 0.62 + 0.76 * pHash;
 
   // Deep crisp shadow-gap reveal joints + chamfered bevel shoulders that catch wet neon glints!
   float dEdgeX = min(pf.x, 1.0 - pf.x);
   float dEdgeY = min(pf.y, 1.0 - pf.y);
-  float seam = max(smoothstep(0.022, 0.005, dEdgeX), smoothstep(0.032, 0.008, dEdgeY));
-  float bevel = max(smoothstep(0.060, 0.020, dEdgeX) * step(0.018, dEdgeX),
-                    smoothstep(0.082, 0.028, dEdgeY) * step(0.026, dEdgeY));
+  float seam = max(smoothstep(0.024, 0.005, dEdgeX), smoothstep(0.036, 0.008, dEdgeY));
+  float bevel = max(smoothstep(0.064, 0.020, dEdgeX) * step(0.018, dEdgeX),
+                    smoothstep(0.088, 0.028, dEdgeY) * step(0.026, dEdgeY));
 
-  // Alternating horizontal courses: subtle vertical fluted basalt stone vs smooth satin anodized plate!
+  // Alternating horizontal courses: bold architectural vertical basalt ribs (20/tile, ZERO grazing sparkle!) vs smooth satin anodized plate
   float isFluted = mod(rowId, 2.0);
-  float fluteWave = 0.5 + 0.5 * sin(uv.x * 6.2831853 * 36.0);
+  float fluteWave = 0.5 + 0.5 * sin(uv.x * 6.2831853 * 20.0);
   float fluteMask = isFluted * (1.0 - seam) * smoothstep(0.04, 0.14, dEdgeY);
   float microGrain = pFbm(uv, 16.0, 5);
   float satinBrush = pFbm(vec2(uv.x * 0.5, uv.y * 6.0), 16.0, 4);
@@ -1366,9 +1366,9 @@ void main() {
 
   // Crisp recessed corner fastener / hex-bolt pockets inside each cassette corner
   vec2 cLocal = vec2(min(pf.x, 1.0 - pf.x), min(pf.y, 1.0 - pf.y));
-  float studD = length((cLocal - vec2(0.068, 0.115)) * vec2(1.0, 0.58));
-  float studPocket = smoothstep(0.022, 0.009, studD);
-  float studHead   = smoothstep(0.011, 0.004, studD);
+  float studD = length((cLocal - vec2(0.070, 0.118)) * vec2(1.0, 0.58));
+  float studPocket = smoothstep(0.026, 0.010, studD);
+  float studHead   = smoothstep(0.013, 0.004, studD);
 
   // Acid-rain vertical sheen & dark soot runoff streaking directly beneath horizontal shadow gaps
   float streakN = pFbm(vec2(uv.x, uv.y * 0.25), 14.0, 5);
@@ -1376,22 +1376,22 @@ void main() {
   float macroVar = pFbm(uv, 4.0, 5);
 
   float height = clamp(
-    0.58 + (macroVar - 0.5) * 0.14 + (microGrain - 0.5) * 0.10 +
-    (wBasalt.x - 0.4) * 0.08 + bevel * 0.16 +
-    fluteMask * (fluteWave - 0.5) * 0.26 -
-    seam * 0.48 - studPocket * 0.26 + studHead * 0.34 - pore * 0.16,
+    0.58 + (macroVar - 0.5) * 0.14 + (microGrain - 0.5) * 0.09 +
+    (wBasalt.x - 0.4) * 0.07 + bevel * 0.19 +
+    fluteMask * (fluteWave - 0.5) * 0.22 -
+    seam * 0.52 - studPocket * 0.28 + studHead * 0.36 - pore * 0.14,
     0.0, 1.0
   );
-  // Deep dark charcoal-obsidian albedo (0.14..0.52) with crisp architectural contrast
+  // Deep dark charcoal-obsidian albedo (0.12..0.58) with crisp panel-to-panel architectural contrast
   float albedo = clamp(
-    (0.28 + macroVar * 0.16 + microGrain * 0.08) * panelTone *
-    (0.92 + 0.14 * satinBrush) * (1.0 - 0.68 * seam) *
-    (1.0 + 0.18 * bevel) * (1.0 - 0.22 * fluteMask * (1.0 - fluteWave)) *
-    (1.0 - 0.30 * drip) * (1.0 - 0.28 * pore) *
-    (1.0 - 0.45 * studPocket + 0.52 * studHead),
-    0.05, 0.72
+    (0.26 + macroVar * 0.15 + microGrain * 0.07) * panelTone *
+    (0.92 + 0.14 * satinBrush) * (1.0 - 0.74 * seam) *
+    (1.0 + 0.22 * bevel) * (1.0 - 0.20 * fluteMask * (1.0 - fluteWave)) *
+    (1.0 - 0.30 * drip) * (1.0 - 0.26 * pore) *
+    (1.0 - 0.48 * studPocket + 0.58 * studHead),
+    0.04, 0.74
   );
-  float ao = clamp(1.0 - seam * 0.68 - fluteMask * (1.0 - fluteWave) * 0.28 - studPocket * 0.48 - pore * 0.24 - (1.0 - macroVar) * 0.14, 0.12, 1.0);
+  float ao = clamp(1.0 - seam * 0.72 - fluteMask * (1.0 - fluteWave) * 0.26 - studPocket * 0.52 - pore * 0.22 - (1.0 - macroVar) * 0.14, 0.10, 1.0);
   // Satin-to-matte dark stone/anodized roughness (anodized plates smoother, fluted basalt slightly rougher)
   float rough = clamp(mix(0.36, 0.54, isFluted) + (microGrain - 0.5) * 0.14 - bevel * 0.10 - drip * 0.18 - studHead * 0.18, 0.20, 0.76);
   fragColor = vec4(albedo, rough, ao, height);
@@ -2595,8 +2595,8 @@ void evalDarkFacadeMicroPBR(
   float flow = texture(uTexDarkN, vec2(fu * 0.38 + sin(fv * 0.22) * 0.018, fv * 0.08 + uTime * 0.024)).a;
   float trickle = smoothstep(0.64, 0.90, texture(uTexRGD, vec2(fu * 0.62, fv * 0.14 + uTime * 0.08)).b) * aa;
   rivMask = clamp(smoothstep(0.40, 0.78, nTex.a * 0.60 + flow * 0.48) * 0.88 + trickle * 0.44, 0.0, 1.0) * wet;
-  normalPerturb = (nTex.xy * 2.0 - 1.0) * (0.92 * aa + 0.22);
-  curvEdge = smoothstep(0.54, 0.84, nTex.b);
+  normalPerturb = (nTex.xy * 2.0 - 1.0) * (0.78 * aa + 0.16);
+  curvEdge = smoothstep(0.52, 0.82, nTex.b);
   float splashWet = smoothstep(3.4, 0.08, fv);
   albedoMul = clamp(d.r * (0.42 + 0.58 * d.b) * (1.0 - 0.32 * splashWet) * (1.0 - 0.20 * rivMask) * 1.48, 0.08, 1.15);
   roughness = mix(d.g, max(0.11, d.g * 0.42), wet * 0.80);
