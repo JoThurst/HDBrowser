@@ -5336,39 +5336,52 @@ function bakeJoiAtlases() {
     xHgt.restore();
   };
 
-  // --- 1. Leaning bare left shoulder & tucked upper torso (zCenter = -0.35) ---
+  // --- 1. Leaning bare left shoulder & tucked upper torso (zCenter = -0.35, velvety translucent shadow!) ---
   const traceTorso = (ctx) => {
     ctx.beginPath();
     ctx.moveTo(...P(-0.02, 0.99));
-    ctx.bezierCurveTo(...P(0.01, 0.72), ...P(0.05, 0.52), ...P(0.14, 0.48));
-    ctx.bezierCurveTo(...P(0.24, 0.45), ...P(0.32, 0.50), ...P(0.41, 0.58));
-    ctx.bezierCurveTo(...P(0.45, 0.66), ...P(0.44, 0.84), ...P(0.42, 0.99));
+    ctx.bezierCurveTo(...P(0.01, 0.72), ...P(0.04, 0.54), ...P(0.12, 0.49));
+    ctx.bezierCurveTo(...P(0.21, 0.45), ...P(0.30, 0.49), ...P(0.38, 0.58));
+    ctx.bezierCurveTo(...P(0.42, 0.67), ...P(0.41, 0.84), ...P(0.39, 0.99));
     ctx.closePath();
   };
-  fillPart(traceTorso, { lum: 150, mat: 42, zc: -0.35, zt: 0.55, hgt: 155, blurH: 48 });
+  fillPart(traceTorso, { lum: 92, mat: 42, zc: -0.35, zt: 0.52, hgt: 145, blurH: 48 });
 
-  // Soft shoulder highlight & tucked bent arm hint
+  // Soft bare shoulder sculptural highlight & deep translucent torso core
+  xLum.save(); traceTorso(xLum); xLum.clip();
+  softRad(xLum, 0.14, 0.53, 0.11, 0.06, -0.32, 'rgba(248,248,248,0.58)', 'rgba(248,248,248,0)'); // bare shoulder top key
+  softRad(xLum, 0.08, 0.68, 0.09, 0.16, 0.12, 'rgba(225,225,225,0.34)', 'rgba(225,225,225,0)');  // outer upper arm rim
+  softRad(xLum, 0.25, 0.78, 0.12, 0.18, 0.0, 'rgba(38,38,38,0.62)', 'rgba(38,38,38,0)');         // deep translucent plum core
+  xLum.restore();
+
+  // Tucked delicate forearm resting against chest (subtle rim, low core brightness!)
   const traceNearArm = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.16, 0.99));
-    ctx.bezierCurveTo(...P(0.15, 0.82), ...P(0.18, 0.68), ...P(0.28, 0.66));
-    ctx.bezierCurveTo(...P(0.37, 0.65), ...P(0.42, 0.74), ...P(0.39, 0.99));
+    ctx.moveTo(...P(0.15, 0.99));
+    ctx.bezierCurveTo(...P(0.16, 0.82), ...P(0.19, 0.68), ...P(0.28, 0.67));
+    ctx.bezierCurveTo(...P(0.36, 0.66), ...P(0.40, 0.74), ...P(0.38, 0.99));
     ctx.closePath();
   };
-  fillPart(traceNearArm, { lum: 175, mat: 40, zc: -0.18, zt: 0.40, hgt: 178, blurH: 34 });
+  fillPart(traceNearArm, { lum: 112, mat: 40, zc: -0.18, zt: 0.36, hgt: 168, blurH: 30 });
+  xLum.save(); traceNearArm(xLum); xLum.clip();
+  softRad(xLum, 0.28, 0.69, 0.08, 0.04, 0.10, 'rgba(235,235,235,0.44)', 'rgba(235,235,235,0)');
+  xLum.restore();
 
-  // --- 2. Back sweeping bob hair mass (zCenter = -0.18) ---
+  // --- 2. Back sweeping bob hair mass (STRICTLY behind face & neck, zCenter = -0.18) ---
   const traceBackHair = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.04, 0.14));
-    ctx.bezierCurveTo(...P(0.16, 0.04), ...P(0.34, 0.02), ...P(0.46, 0.08));
-    ctx.bezierCurveTo(...P(0.55, 0.14), ...P(0.57, 0.24), ...P(0.54, 0.34));
-    ctx.bezierCurveTo(...P(0.51, 0.46), ...P(0.50, 0.58), ...P(0.48, 0.70));
-    ctx.lineTo(...P(0.38, 0.69));
-    ctx.bezierCurveTo(...P(0.24, 0.52), ...P(0.12, 0.36), ...P(0.04, 0.24));
+    ctx.moveTo(...P(0.06, 0.24));
+    ctx.bezierCurveTo(...P(0.12, 0.09), ...P(0.27, 0.03), ...P(0.41, 0.05));
+    ctx.bezierCurveTo(...P(0.49, 0.07), ...P(0.54, 0.13), ...P(0.55, 0.22));
+    // Curve sharply back behind forehead/eye so far-side hair peeks ONLY behind throat!
+    ctx.lineTo(...P(0.41, 0.22));
+    ctx.lineTo(...P(0.48, 0.46));
+    ctx.bezierCurveTo(...P(0.49, 0.54), ...P(0.48, 0.60), ...P(0.47, 0.65));
+    ctx.lineTo(...P(0.28, 0.66));
+    ctx.bezierCurveTo(...P(0.19, 0.52), ...P(0.11, 0.38), ...P(0.06, 0.24));
     ctx.closePath();
   };
-  fillPart(traceBackHair, { lum: 155, mat: 222, zc: -0.18, zt: 0.38, hgt: 148, blurH: 30 });
+  fillPart(traceBackHair, { lum: 88, mat: 222, zc: -0.18, zt: 0.38, hgt: 138, blurH: 30 });
 
   // --- 3. Slender neck & collarbone base (zCenter = +0.06) ---
   const traceNeck = (ctx) => {
@@ -5561,40 +5574,26 @@ function bakeJoiAtlases() {
   // Lip height dome for crisp curved specular Fresnel
   xHgt.save(); traceUpperLip(xHgt); traceLowerLip(xHgt); xHgt.fillStyle = 'rgb(238,238,238)'; xHgt.fill(); xHgt.restore();
 
-  // --- 5. Iconic Straight-Cut Bob Hair, Feathery Blunt Bangs & 350+ Procedural Strands (v43!) ---
+  // --- 5. Iconic Straight-Cut Bob Hair, Feathery Blunt Bangs & 520+ Ultra-Fine Silky Strands (v44!) ---
   const hRand = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-  // Sculpted rounded head-hugging far-side & crown hair base (zero flat boxy top!)
-  const traceBackHairSmooth = (ctx) => {
-    ctx.beginPath();
-    ctx.moveTo(...P(0.08, 0.22));
-    ctx.bezierCurveTo(...P(0.14, 0.08), ...P(0.28, 0.03), ...P(0.41, 0.05));
-    ctx.bezierCurveTo(...P(0.50, 0.07), ...P(0.56, 0.14), ...P(0.55, 0.24));
-    ctx.lineTo(...P(0.51, 0.23));
-    ctx.bezierCurveTo(...P(0.49, 0.38), ...P(0.48, 0.52), ...P(0.49, 0.66));
-    ctx.lineTo(...P(0.39, 0.68));
-    ctx.bezierCurveTo(...P(0.26, 0.64), ...P(0.14, 0.46), ...P(0.08, 0.22));
-    ctx.closePath();
-  };
-  fillPart(traceBackHairSmooth, { lum: 98, mat: 222, zc: -0.14, zt: 0.38, hgt: 132, blurH: 28 });
-
-  // Softly curved front bob cheek-framing mass (feathered bottom painted via strands!)
+  // Softly curved front bob cheek-framing mass — STRICTLY LEFT OF EYE & CHEEK (u <= 0.422)!
   const traceFrontBob = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.23, 0.19));
-    ctx.bezierCurveTo(...P(0.26, 0.06), ...P(0.38, 0.025), ...P(0.48, 0.065));
-    ctx.bezierCurveTo(...P(0.535, 0.095), ...P(0.558, 0.165), ...P(0.558, 0.232));
-    // Slight curved fringe edge right above brow
-    ctx.bezierCurveTo(...P(0.512, 0.226), ...P(0.464, 0.222), ...P(0.422, 0.228));
-    // Straight sleek cheek curtain gently curving inward toward jaw & feathered bob cut
-    ctx.bezierCurveTo(...P(0.432, 0.35), ...P(0.440, 0.50), ...P(0.436, 0.645));
-    ctx.bezierCurveTo(...P(0.39, 0.665), ...P(0.31, 0.675), ...P(0.262, 0.660));
-    ctx.bezierCurveTo(...P(0.228, 0.51), ...P(0.214, 0.34), ...P(0.23, 0.19));
+    ctx.moveTo(...P(0.22, 0.20));
+    ctx.bezierCurveTo(...P(0.25, 0.065), ...P(0.37, 0.025), ...P(0.475, 0.062));
+    ctx.bezierCurveTo(...P(0.532, 0.095), ...P(0.556, 0.165), ...P(0.554, 0.228));
+    // Clean slight fringe arch right above brow (NEVER descends onto eye!)
+    ctx.bezierCurveTo(...P(0.508, 0.220), ...P(0.462, 0.214), ...P(0.420, 0.222));
+    // Cheek-framing straight curtain hugs ear/back-jaw (LEAVES ENTIRE EYE, BROW, CHEEK, NOSE, LIPS 100% OPEN!)
+    ctx.bezierCurveTo(...P(0.418, 0.34), ...P(0.415, 0.50), ...P(0.412, 0.655));
+    ctx.bezierCurveTo(...P(0.365, 0.672), ...P(0.300, 0.678), ...P(0.255, 0.662));
+    ctx.bezierCurveTo(...P(0.220, 0.51), ...P(0.206, 0.34), ...P(0.22, 0.20));
     ctx.closePath();
   };
-  fillPart(traceFrontBob, { lum: 122, mat: 232, zc: 0.26, zt: 0.34, hgt: 185, blurH: 22 });
+  fillPart(traceFrontBob, { lum: 112, mat: 232, zc: 0.26, zt: 0.34, hgt: 185, blurH: 24 });
 
-  // Helper to paint silky tapered multi-depth Bézier hair strands with clump depth contrast
+  // Helper to paint ultra-fine silky tapered Bézier hair strands (zero thick barcode zebra bars!)
   const paintStrand = (x0, y0, cx1, cy1, cx2, cy2, x1, y1, wPx, lumV, spcV, alpV, matV = 236) => {
     xLum.beginPath(); xLum.moveTo(...P(x0, y0)); xLum.bezierCurveTo(...P(cx1, cy1), ...P(cx2, cy2), ...P(x1, y1));
     xLum.lineWidth = wPx; xLum.lineCap = 'round';
@@ -5602,121 +5601,154 @@ function bakeJoiAtlases() {
 
     xMat.beginPath(); xMat.moveTo(...P(x0, y0)); xMat.bezierCurveTo(...P(cx1, cy1), ...P(cx2, cy2), ...P(x1, y1));
     xMat.lineWidth = wPx * 1.1; xMat.lineCap = 'round';
-    xMat.strokeStyle = `rgba(${matV},${matV},${matV},${Math.min(1, alpV * 1.1)})`; xMat.stroke();
+    xMat.strokeStyle = `rgba(${matV},${matV},${matV},${Math.min(1, alpV)})`; xMat.stroke();
 
     xAlp.beginPath(); xAlp.moveTo(...P(x0, y0)); xAlp.bezierCurveTo(...P(cx1, cy1), ...P(cx2, cy2), ...P(x1, y1));
-    xAlp.lineWidth = wPx * 1.15; xAlp.lineCap = 'round';
-    xAlp.strokeStyle = `rgba(255,255,255,${Math.min(1, alpV * 0.95)})`; xAlp.stroke();
+    xAlp.lineWidth = wPx * 1.1; xAlp.lineCap = 'round';
+    xAlp.strokeStyle = `rgba(255,255,255,${Math.min(1, alpV * 0.85)})`; xAlp.stroke();
 
     if (spcV > 0.02) {
       xSpc.beginPath(); xSpc.moveTo(...P(x0, y0)); xSpc.bezierCurveTo(...P(cx1, cy1), ...P(cx2, cy2), ...P(x1, y1));
-      xSpc.lineWidth = Math.max(0.8, wPx * 0.6); xSpc.lineCap = 'round';
+      xSpc.lineWidth = Math.max(0.7, wPx * 0.65); xSpc.lineCap = 'round';
       xSpc.strokeStyle = `rgba(255,255,255,${spcV})`; xSpc.stroke();
     }
   };
 
-  // A) Far-left sweeping motion-blurred hair trails dissolving into mist (110 strands!)
+  // A) Soft left-back crown & misty trailing wisps (130 ultra-fine strands fading smoothly left!)
   xLum.save(); xMat.save(); xAlp.save(); xSpc.save();
-  for (let i = 0; i < 110; i++) {
-    const f = i / 109;
+  for (let i = 0; i < 130; i++) {
+    const f = i / 129;
     const r = hRand(i * 1.73);
-    const sx = 0.24 + r * 0.14;
-    const sy = 0.07 + f * 0.20;
-    const ex = 0.03 + hRand(i * 3.1) * 0.18;
-    const ey = 0.12 + f * 0.44 + (hRand(i * 4.7) - 0.5) * 0.06;
-    const lumV = Math.round(70 + hRand(i * 2.3) * 145);
-    const alpV = 0.22 + (1.0 - Math.abs(f - 0.4)) * 0.42;
-    paintStrand(sx, sy, sx - 0.08, sy + 0.04, ex + 0.06, ey - 0.08, ex, ey, 1.4 + r * 2.6, lumV, lumV > 175 ? 0.16 : 0.0, alpV, 224);
+    const sx = 0.22 + r * 0.14;
+    const sy = 0.075 + f * 0.20;
+    const ex = 0.04 + hRand(i * 3.1) * 0.16;
+    const ey = 0.11 + f * 0.42 + (hRand(i * 4.7) - 0.5) * 0.05;
+    const lumV = Math.round(92 + hRand(i * 2.3) * 86);
+    const alpV = 0.14 + (1.0 - Math.abs(f - 0.42)) * 0.28;
+    paintStrand(sx, sy, sx - 0.07, sy + 0.03, ex + 0.06, ey - 0.06, ex, ey, 0.9 + r * 1.2, lumV, 0.0, alpV, 226);
   }
   xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
 
-  // B) Thick cheek-framing straight bob curtain (180 silky strands w/ dark clump crevices & feathered tips!)
+  // B) Thick cheek-framing straight bob curtain (260 ultra-fine silky strands, u <= 0.415!)
   xLum.save(); xMat.save(); xAlp.save(); xSpc.save();
-  for (let i = 0; i < 180; i++) {
-    const f = i / 179;
+  for (let i = 0; i < 260; i++) {
+    const f = i / 259;
     const r = hRand(i * 5.13 + 9.0);
-    const clump = Math.sin(f * Math.PI * 9.0 + r * 1.4) * 0.5 + 0.5;
-    const sx = 0.24 + f * 0.195;
-    const sy = 0.06 + Math.pow(f - 0.5, 2) * 0.14 + r * 0.035;
-    const tipCurve = 0.015 * (f - 0.35);
-    const ex = 0.248 + f * 0.192 + tipCurve + (r - 0.5) * 0.008;
-    const ey = 0.652 + (hRand(i * 7.7) - 0.5) * 0.055 + Math.sin(f * 3.14) * 0.025;
-    const baseShade = Math.round(52 + clump * 120 + r * 68);
-    // Subtle height sheen band across mid-crown
-    const isBright = clump > 0.62 && r > 0.38;
-    const spcV = isBright ? (0.14 + (r - 0.38) * 0.35) : 0.0;
-    paintStrand(sx, sy, sx - 0.012, sy + 0.18, ex - 0.006, ey - 0.14, ex, ey, 1.3 + r * 2.5, baseShade, spcV, 0.48 + clump * 0.36, 236);
+    const subtleWave = Math.sin(f * Math.PI * 14.0 + r * 2.2) * 0.5 + 0.5;
+    const sx = 0.23 + f * 0.185;
+    const sy = 0.06 + Math.pow(f - 0.5, 2) * 0.12 + r * 0.032;
+    const tipCurve = 0.012 * (f - 0.4);
+    const ex = 0.242 + f * 0.172 + tipCurve + (r - 0.5) * 0.006;
+    const ey = 0.655 + (hRand(i * 7.7) - 0.5) * 0.048 + Math.sin(f * 3.14) * 0.02;
+    const baseShade = Math.round(88 + subtleWave * 56 + r * 48);
+    const spcV = (subtleWave > 0.72 && r > 0.55) ? 0.08 : 0.0;
+    paintStrand(sx, sy, sx - 0.008, sy + 0.18, ex - 0.004, ey - 0.14, ex, ey, 0.8 + r * 1.0, baseShade, spcV, 0.28 + subtleWave * 0.22, 236);
   }
   xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
 
-  // C) Feathery straight-cut blunt bangs sweeping gently over forehead (75 strands!)
+  // C) Feathery straight-cut blunt bangs over forehead (95 ultra-fine strands, stopping strictly at brow!)
   xLum.save(); xMat.save(); xAlp.save(); xSpc.save();
-  for (let i = 0; i < 75; i++) {
-    const f = i / 74;
+  for (let i = 0; i < 95; i++) {
+    const f = i / 94;
     const r = hRand(i * 8.31 + 21.0);
-    const clump = Math.sin(f * Math.PI * 6.5) * 0.5 + 0.5;
-    const sx = 0.37 + f * 0.155;
-    const sy = 0.06 + f * 0.08 + r * 0.02;
-    const ex = 0.415 + f * 0.145 + (r - 0.5) * 0.006;
-    const ey = 0.222 + (hRand(i * 9.9) - 0.5) * 0.028 + f * 0.016;
-    const lumV = Math.round(68 + clump * 115 + r * 58);
-    paintStrand(sx, sy, sx + 0.028, sy + 0.055, ex + 0.006, ey - 0.045, ex, ey, 1.1 + r * 2.0, lumV, clump > 0.68 ? 0.24 : 0.0, 0.52 + clump * 0.38, 240);
+    const wv = Math.sin(f * Math.PI * 9.0) * 0.5 + 0.5;
+    const sx = 0.375 + f * 0.145;
+    const sy = 0.065 + f * 0.075 + r * 0.02;
+    const ex = 0.416 + f * 0.136 + (r - 0.5) * 0.004;
+    const ey = 0.214 + (hRand(i * 9.9) - 0.5) * 0.024 + f * 0.015;
+    const lumV = Math.round(98 + wv * 58 + r * 44);
+    paintStrand(sx, sy, sx + 0.024, sy + 0.05, ex + 0.004, ey - 0.04, ex, ey, 0.8 + r * 0.9, lumV, wv > 0.78 ? 0.10 : 0.0, 0.34 + wv * 0.26, 240);
   }
   xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
 
-  // D) Far-side shorter cyan bob strands peeking behind jaw/throat (40 strands!)
+  // D) Far-side shorter cyan bob tips peeking ONLY behind jaw/throat (40 fine strands!)
   xLum.save(); xMat.save(); xAlp.save(); xSpc.save();
   for (let i = 0; i < 40; i++) {
     const f = i / 39;
     const r = hRand(i * 11.1 + 40.0);
-    const sx = 0.43 + f * 0.065;
-    const sy = 0.48 + r * 0.03;
-    const ex = 0.44 + f * 0.062;
-    const ey = 0.64 + (r - 0.5) * 0.045;
-    const lumV = Math.round(48 + r * 95);
-    paintStrand(sx, sy, sx + 0.004, sy + 0.06, ex - 0.004, ey - 0.05, ex, ey, 1.2 + r * 1.8, lumV, 0.0, 0.42 + r * 0.35, 226);
+    const sx = 0.42 + f * 0.058;
+    const sy = 0.495 + r * 0.025;
+    const ex = 0.43 + f * 0.055;
+    const ey = 0.642 + (r - 0.5) * 0.036;
+    const lumV = Math.round(68 + r * 68);
+    paintStrand(sx, sy, sx + 0.003, sy + 0.05, ex - 0.003, ey - 0.04, ex, ey, 0.85 + r * 0.9, lumV, 0.0, 0.32 + r * 0.28, 224);
   }
   xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
 
-  // Soft curved horizontal Kajiya-Kay hair crown sheen band (replaces blown-out vertical white bar!)
+  // Subtle curved crown sheen arc ONLY near upper crown (NEVER a glowing horizontal bar on cheek!)
   xSpc.save(); traceFrontBob(xSpc); xSpc.clip();
-  softRad(xSpc, 0.39, 0.16, 0.14, 0.032, 0.22, 'rgba(255,255,255,0.48)', 'rgba(255,255,255,0)');
-  softRad(xSpc, 0.34, 0.36, 0.11, 0.040, 0.08, 'rgba(255,255,255,0.20)', 'rgba(255,255,255,0)');
+  softRad(xSpc, 0.39, 0.145, 0.13, 0.026, 0.22, 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)');
   xSpc.restore();
 
-  // Soft vertical depth darkening under bangs onto forehead & neck hair shadow
+  // Soft depth darkening near bottom inner curtain & far-left edge
   xLum.save(); traceFrontBob(xLum); xLum.clip();
-  softRad(xLum, 0.28, 0.55, 0.08, 0.16, 0.05, 'rgba(35,35,35,0.50)', 'rgba(35,35,35,0)');
+  softRad(xLum, 0.26, 0.52, 0.08, 0.18, 0.05, 'rgba(30,30,30,0.45)', 'rgba(30,30,30,0)');
   xLum.restore();
 
-  // --- 6. Extended pointing right forearm, hand, index finger & curled fingers (zCenter = +0.56 -> +0.82) ---
+  // --- 6. Sculpted Diagonal Forearm, Slender Wrist, Extended Pointing Index Finger & 3 Individually Curled Fingers (v44!) ---
   const traceForearm = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.49, 0.99));
-    ctx.bezierCurveTo(...P(0.51, 0.84), ...P(0.53, 0.72), ...P(0.57, 0.65));
-    ctx.bezierCurveTo(...P(0.60, 0.61), ...P(0.65, 0.60), ...P(0.69, 0.61));
-    ctx.lineTo(...P(0.69, 0.68));
-    ctx.bezierCurveTo(...P(0.64, 0.69), ...P(0.61, 0.74), ...P(0.60, 0.84));
-    ctx.lineTo(...P(0.58, 0.99));
+    ctx.moveTo(...P(0.41, 0.99));
+    ctx.bezierCurveTo(...P(0.46, 0.84), ...P(0.51, 0.72), ...P(0.565, 0.635));
+    ctx.bezierCurveTo(...P(0.592, 0.606), ...P(0.628, 0.604), ...P(0.656, 0.610));
+    ctx.lineTo(...P(0.662, 0.672));
+    ctx.bezierCurveTo(...P(0.622, 0.684), ...P(0.585, 0.742), ...P(0.545, 0.845));
+    ctx.lineTo(...P(0.50, 0.99));
     ctx.closePath();
   };
-  fillPart(traceForearm, { lum: 196, mat: 38, zc: 0.56, zt: 0.28, hgt: 195, blurH: 20 });
+  fillPart(traceForearm, { lum: 138, mat: 38, zc: 0.56, zt: 0.28, hgt: 185, blurH: 20 });
+  xLum.save(); traceForearm(xLum); xLum.clip();
+  softRad(xLum, 0.56, 0.67, 0.06, 0.09, -0.45, 'rgba(255,255,255,0.48)', 'rgba(255,255,255,0)'); // top wrist light
+  softRad(xLum, 0.49, 0.86, 0.05, 0.14, -0.40, 'rgba(42,42,42,0.52)', 'rgba(42,42,42,0)');     // underside forearm shadow
+  xLum.restore();
 
-  const tracePointingHand = (ctx) => {
+  // Arched palm / back-of-hand + slender 3-segment horizontal pointing index finger
+  const tracePalmIndex = (ctx) => {
     ctx.beginPath();
-    // Arched wrist & top of hand into extended straight pointing index finger
-    ctx.moveTo(...P(0.62, 0.618));
-    ctx.bezierCurveTo(...P(0.68, 0.606), ...P(0.76, 0.616), ...P(0.89, 0.628));
-    ctx.bezierCurveTo(...P(0.902, 0.632), ...P(0.902, 0.644), ...P(0.888, 0.648));
-    ctx.bezierCurveTo(...P(0.80, 0.655), ...P(0.73, 0.658), ...P(0.70, 0.666));
-    // Curled middle/ring/pinky finger silhouette block (detailed individually in v44!)
-    ctx.bezierCurveTo(...P(0.75, 0.678), ...P(0.785, 0.702), ...P(0.782, 0.742));
-    ctx.bezierCurveTo(...P(0.778, 0.782), ...P(0.748, 0.818), ...P(0.720, 0.810));
-    ctx.bezierCurveTo(...P(0.700, 0.785), ...P(0.688, 0.745), ...P(0.672, 0.705));
-    ctx.bezierCurveTo(...P(0.648, 0.692), ...P(0.620, 0.686), ...P(0.612, 0.672));
+    // Smooth arched wrist -> knuckles -> straight tapered index finger tip
+    ctx.moveTo(...P(0.605, 0.616));
+    ctx.bezierCurveTo(...P(0.652, 0.602), ...P(0.710, 0.608), ...P(0.758, 0.616));
+    ctx.bezierCurveTo(...P(0.808, 0.621), ...P(0.858, 0.626), ...P(0.892, 0.631));
+    ctx.bezierCurveTo(...P(0.903, 0.634), ...P(0.903, 0.644), ...P(0.890, 0.647));
+    ctx.bezierCurveTo(...P(0.842, 0.652), ...P(0.788, 0.655), ...P(0.736, 0.657));
+    ctx.bezierCurveTo(...P(0.692, 0.662), ...P(0.650, 0.674), ...P(0.612, 0.676));
     ctx.closePath();
   };
-  fillPart(tracePointingHand, { lum: 222, mat: 36, zc: 0.78, zt: 0.22, hgt: 228, blurH: 12 });
+  fillPart(tracePalmIndex, { lum: 178, mat: 36, zc: 0.78, zt: 0.22, hgt: 224, blurH: 10 });
+  // Highlight ridge across knuckles + extended index top edge & delicate fingernail glint
+  xLum.save(); tracePalmIndex(xLum); xLum.clip();
+  softRad(xLum, 0.69, 0.618, 0.06, 0.015, 0.05, 'rgba(255,255,255,0.62)', 'rgba(255,255,255,0)');
+  softRad(xLum, 0.81, 0.629, 0.08, 0.010, 0.05, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0)');
+  softRad(xLum, 0.888, 0.635, 0.014, 0.006, 0.06, 'rgba(255,255,255,0.92)', 'rgba(255,255,255,0)');
+  xLum.restore();
+  softRad(xSpc, 0.888, 0.634, 0.012, 0.005, 0.06, 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0)');
+
+  // Helper to paint an articulated slender curled finger separated cleanly by gaps!
+  const drawCurledFinger = (pts, wStart, lumV, zcV) => {
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = pts;
+    const strokeF = (ctx, col, w) => {
+      ctx.beginPath(); ctx.moveTo(...P(x0, y0)); ctx.bezierCurveTo(...P(x1, y1), ...P(x2, y2), ...P(x3, y3));
+      ctx.lineWidth = w * S; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = col; ctx.stroke();
+    };
+    strokeF(xAlp, 'rgba(255,255,255,1)', wStart);
+    strokeF(xMat, 'rgb(36,36,36)', wStart);
+    strokeF(xLum, `rgb(${lumV},${lumV},${lumV})`, wStart);
+    // Subtle outer knuckle rim highlight
+    strokeF(xLum, 'rgba(255,255,255,0.28)', wStart * 0.42);
+    const zB = Math.round((zcV * 0.5 + 0.5) * 255);
+    strokeF(xZC, `rgb(${zB},${zB},${zB})`, wStart * 1.1);
+    strokeF(xZT, 'rgb(48,48,48)', wStart);
+    strokeF(xHgt, 'rgb(218,218,218)', wStart * 0.85);
+  };
+  // Middle finger (longest curled finger forward right!)
+  drawCurledFinger([0.715, 0.662, 0.778, 0.678, 0.790, 0.735, 0.754, 0.785], 0.021, 162, 0.76);
+  // Ring finger (slightly tucked behind middle!)
+  drawCurledFinger([0.692, 0.665, 0.742, 0.688, 0.750, 0.742, 0.718, 0.788], 0.019, 134, 0.70);
+  // Pinky finger (delicate smaller curl!)
+  drawCurledFinger([0.670, 0.668, 0.704, 0.692, 0.708, 0.732, 0.688, 0.760], 0.016, 112, 0.64);
+  // Soft tucked thumb resting behind palm base
+  drawCurledFinger([0.642, 0.672, 0.658, 0.705, 0.676, 0.718, 0.692, 0.708], 0.018, 128, 0.60);
 
   // Soft vignette fade on far-left edge so hair/shoulder trails dissolve seamlessly
   const edgeG = xAlp.createLinearGradient(0, 0, S * 0.14, 0);
