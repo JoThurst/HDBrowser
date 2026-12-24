@@ -4312,6 +4312,7 @@ out vec4 fragColor;
 uniform sampler2D uBaseTex;
 uniform sampler2D uDepthTex;
 uniform sampler2D uTexCloud;
+uniform sampler2D uTexJoi;
 
 uniform vec2  uRes;
 uniform float uTime;
@@ -4340,119 +4341,77 @@ uniform float uDustMode;
 uniform float uFlybyPhase;
 uniform float uFlybyStrength;
 ` + GLSL_COMMON + `
-float glyphStroke(vec2 uv, float seed) {
-  vec2 g = floor(uv * 5.0);
-  vec2 f = fract(uv * 5.0);
-  float r = hash12(g + vec2(seed * 17.3, seed * 31.7));
-  float hBar = step(0.45, r) * step(0.24, f.y) * step(f.y, 0.76) * step(0.05, uv.x) * step(uv.x, 0.95);
-  float r2 = hash12(g + vec2(seed * 41.1 + 3.0, seed * 11.9));
-  float vBar = step(0.62, r2) * step(0.22, f.x) * step(f.x, 0.78) * step(0.05, uv.y) * step(uv.y, 0.95);
-  float diag = step(0.90, hash12(g + seed * 7.7)) * smoothstep(0.22, 0.08, abs(f.x - f.y));
-  return clamp(max(max(hBar, vBar), diag), 0.0, 1.0);
-}
-
-float joiSDF3D(vec3 p) {
-  p.x += sin(uTime * 0.72 + p.y * 2.8) * 0.010;
-  p.z += cos(uTime * 0.58 + p.y * 2.1) * 0.010;
-  vec3 hp = p - vec3(0.0, 0.79, 0.015);
-  hp.xz = rot2(-0.18 + 0.08 * sin(uTime * 0.45)) * hp.xz;
-  float head = length(hp * vec3(1.18, 0.96, 1.06)) - 0.056;
-  float hair = length((hp - vec3(0.0, 0.012, -0.024)) * vec3(0.95, 0.90, 0.88)) - 0.068;
-  float neck = sdCap3(p, vec3(0.0, 0.69, 0.0), vec3(0.0, 0.74, 0.012), 0.019);
-  vec3 tp = p - vec3(0.0, 0.555, 0.0);
-  float torsoR = mix(0.048, 0.082, smoothstep(-0.11, 0.11, tp.y));
-  float torso = max(length(vec2(tp.x, tp.z * 1.65)) - torsoR, abs(tp.y) - 0.125);
-  float hips = length((p - vec3(0.0, 0.42, 0.0)) * vec3(0.86, 1.25, 1.38)) - 0.072;
-  float fy = clamp(p.y, 0.0, 0.46);
-  float flareX = 0.068 + (0.45 - fy) * 0.30 + 0.018 * sin(p.y * 16.0 - uTime * 2.0 + p.z * 8.0);
-  float flareZ = 0.050 + (0.45 - fy) * 0.24 + 0.022 * sin(p.y * 12.0 - uTime * 1.7 + p.x * 10.0);
-  float dress = max((length(vec2(p.x / max(0.03, flareX), (p.z + (0.45 - fy) * 0.14) / max(0.03, flareZ))) - 1.0) * 0.075, abs(p.y - 0.23) - 0.24);
-  float aWave = 0.016 * sin(uTime * 1.05);
-  float armR1 = sdCap3(p, vec3(-0.072, 0.64, 0.0), vec3(-0.165, 0.56 + aWave, 0.095), 0.021);
-  float armR2 = sdCap3(p, vec3(-0.165, 0.56 + aWave, 0.095), vec3(-0.24, 0.61 + aWave * 1.3, 0.21), 0.015);
-  float armL  = sdCap3(p, vec3(0.072, 0.64, 0.0), vec3(0.142, 0.44, -0.055), 0.019);
-  float d = smin(head, hair, 0.018);
-  d = smin(d, neck, 0.015);
-  d = smin(d, torso, 0.024);
-  d = smin(d, hips, 0.026);
-  d = smin(d, dress, 0.032);
-  d = smin(d, min(armR1, armR2), 0.015);
-  return smin(d, armL, 0.018);
-}
-
+/* Ref-1 High-Res Procedural Vector Joi Hologram (Multi-Slice 3D Volumetric Relief — Zero Orbital Rings!) */
 vec3 evalJoiHologram(vec3 ro, vec3 rd, float maxT) {
   if (uHolo < 0.01) return vec3(0.0);
   const float HOLO_PERIOD = 384.0;
   float baseZ = floor((ro.z - 42.0) / HOLO_PERIOD) * HOLO_PERIOD + 112.0;
   while (baseZ > ro.z - 34.0) baseZ -= HOLO_PERIOD;
   if (rd.z >= -0.04 && abs(ro.z - baseZ) > 60.0) return vec3(0.0);
-  vec3 origin = vec3(0.0, 17.5 + sin(uTime * 0.65) * 0.8, baseZ);
+
+  // Monumental hero framing breathing cleanly inside the canyon gap (zero wall clipping, Ref 1!)
+  vec3 origin = vec3(-0.3, 21.0 + sin(uTime * 0.55) * 0.4, baseZ);
+  float halfW = 14.5;
+  float hH    = 43.0;
+  float halfD = 4.6;
   vec3 safeRd = vec3(abs(rd.x) < 1e-5 ? 1e-5 : rd.x, abs(rd.y) < 1e-5 ? 1e-5 : rd.y, abs(rd.z) < 1e-5 ? 1e-5 : rd.z);
   vec3 n0, n1;
-  vec2 tb = rayBox(ro, 1.0 / safeRd, origin + vec3(-28.0, 2.0, -22.0), origin + vec3(28.0, 52.0, 22.0), n0, n1);
+  vec2 tb = rayBox(ro, 1.0 / safeRd, origin + vec3(-halfW, 0.0, -halfD), origin + vec3(halfW, hH, halfD), n0, n1);
   float tStart = max(0.0, tb.x);
   float tEnd = min(min(tb.y, maxT), 340.0);
   if (tEnd <= tStart + 0.1) return vec3(0.0);
-  int steps = uMaxCells > 0 ? 14 : 0;
-  float dt = (tEnd - tStart) / float(max(1, steps));
-  float jitter = mix(0.5, ign(gl_FragCoord.xy + vec2(uFramePhase * 11.0, uFramePhase * 5.0)), 0.14);
-  float glitchTime = floor(uTime * 7.5);
-  float glitchAmt = step(0.93, hash11(glitchTime * 3.7)) * (hash11(glitchTime * 13.3) - 0.5) * 0.032;
+
+  float dt = (tEnd - tStart) / 10.0;
+  float jitter = mix(0.5, ign(gl_FragCoord.xy + vec2(uFramePhase * 7.0, uFramePhase * 3.0)), 0.10);
+  float glitchTime = floor(uTime * 5.2);
+  float glitchMask = step(0.955, hash11(glitchTime * 4.3));
+  float glitchShift = glitchMask * (hash11(glitchTime * 11.7) - 0.5) * 0.028;
+
   vec3 acc = vec3(0.0);
-  float stepNorm = (dt / 52.0) * 4.6;
-  for (int i = 0; i < 14; i++) {
-    if (i >= steps) break;
+  float alphaSum = 0.0;
+  int i0 = min(0, int(uTime));
+  for (int i = i0; i < 10; i++) {
     float t = tStart + (float(i) + jitter) * dt;
     vec3 wp = ro + rd * t;
-    vec3 p = (wp - origin) / 52.0;
-    p.x += glitchAmt * step(0.76, sin(wp.y * 0.95 + glitchTime * 19.0));
-    float d = joiSDF3D(p);
-    float vFade = smoothstep(0.07, 0.36, p.y) * smoothstep(0.99, 0.89, p.y);
-    float shell = exp(-abs(d) * 86.0) * vFade;
-    float core  = smoothstep(0.012, -0.025, d) * vFade * 0.055;
-    float scan = 0.58 + 0.42 * sin(wp.y * 16.0 - uTime * 9.0);
-    vec3 figCol = mix(uHoloAlt, uHoloCol, clamp(0.20 + 0.72 * p.y + 0.14 * sin(wp.y * 0.12 - uTime), 0.0, 1.0));
-    acc += figCol * (shell * 0.84 + core) * scan * stepNorm;
-    // Subtle upward rooftop holographic projector beam cone (Ref 1!)
-    if (p.y < 0.30) {
-      float coneR = 0.05 + max(0.0, p.y) * 0.58;
-      float beam = exp(-pow(length(p.xz) / coneR, 2.0)) * smoothstep(0.30, 0.04, p.y) * smoothstep(-0.08, 0.06, p.y);
-      acc += uHoloCol * beam * 0.12 * scan * stepNorm;
-    }
-    acc += uHoloAlt * exp(-abs(d - 0.015) * 95.0) * step(0.38, p.y) * vFade * 0.18 * scan * stepNorm;
-    float hr = length(p - vec3(0.0, 0.56, 0.0));
-    acc += mix(uHoloCol, uHoloAlt, 0.28) * exp(-hr * hr * 12.0) * smoothstep(0.50, 0.18, hr) * 0.008 * stepNorm;
-    float rXZ = length(p.xz);
-    if (abs(rXZ - 0.37) < 0.036 && p.y > 0.28 && p.y < 0.80) {
-      float ang = atan(p.z, p.x) + uTime * 0.22;
-      float ribbonA = mod(ang + PI, PI) - PI * 0.5;
-      if (abs(ribbonA) < 0.145) {
-        float bu = (ribbonA + 0.145) / 0.29;
-        float bv = (p.y - 0.28) / 0.52;
-        float bInk = glyphStroke(vec2(bu, fract(bv * 5.0)), fract(0.31 + floor(bv * 5.0) * 0.41 + step(0.0, ang) * 0.23));
-        float rEnv = smoothstep(0.036, 0.008, abs(rXZ - 0.37)) * smoothstep(0.145, 0.11, abs(ribbonA));
-        acc += (ang > 0.0 ? uHoloCol : uHoloAlt) * (bInk * 0.72 + 0.06) * rEnv * scan * stepNorm * 1.15;
-      }
-    }
+    float u = (wp.x - origin.x) / (halfW * 2.0) + 0.5;
+    float v = 1.0 - (wp.y - origin.y) / hH;
+    float zRel = (wp.z - origin.z) / halfD;
+    if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0) continue;
+
+    // Smooth bottom feather so torso dissolves into mist instead of a hard clipped rectangle!
+    float baseFade = smoothstep(1.0, 0.72, v);
+    float trackLine = glitchShift * step(0.84, sin(wp.y * 0.85 + glitchTime * 17.0));
+    vec2 uvJ = vec2(clamp(u + trackLine, 0.0, 1.0), v);
+    vec4 j = texture(uTexJoi, uvJ);
+    float sil = j.r * baseFade;
+    float relief = max(0.08, j.g);
+    float rim = j.b * baseFade;
+    float halo = j.a * smoothstep(1.0, 0.66, v);
+
+    // 3D volumetric thickness test — smooth oval cross-section so orbiting left/right reveals true depth!
+    float volMask = smoothstep(relief * 0.94 + 0.08, relief * 0.58 - 0.04, abs(zRel)) * sil;
+    float sliceW = dt / (halfD * 2.0);
+    // Razor-crisp Ref-1 horizontal cyan scanline bars with deep translucent gaps!
+    float scanPhase = wp.y * 1.95 - uTime * 0.85;
+    float scanAA = max(0.035, fwidth(scanPhase) * 0.55);
+    float scanBars = mix(0.07, 1.0, smoothstep(0.42 - scanAA, 0.60 + scanAA, fract(scanPhase)));
+    float fineScan = 0.90 + 0.10 * sin(wp.y * 14.0 - uTime * 5.0);
+    float scan = scanBars * fineScan;
+
+    // Rich electric-cyan interior + blazing white-cyan outer contour rim (Ref 1!)
+    vec3 coreCyan = mix(uHoloCol, vec3(0.08, 0.82, 1.0), 0.35 * (1.0 - uDustMode));
+    vec3 hotEdge  = mix(coreCyan, vec3(0.88, 0.99, 1.0), 0.72);
+    vec3 colJ = mix(coreCyan * 0.88, hotEdge, rim * 0.92 + pow(1.0 - abs(zRel), 2.5) * 0.18);
+    vec3 body = colJ * (volMask * 0.56 + rim * smoothstep(0.42, 0.0, abs(zRel)) * 1.75) * scan;
+    // Soft atmospheric cyan mist glow enveloping Joi (Ref 1!)
+    vec3 glow = coreCyan * halo * exp(-abs(zRel) * 1.35) * 0.24 * (0.62 + 0.38 * scanBars);
+
+    acc += (body + glow) * sliceW * (1.0 - alphaSum * 0.48);
+    alphaSum = clamp(alphaSum + volMask * sliceW * 0.72, 0.0, 1.0);
   }
-  acc = vec3(1.0) - exp(-acc * 1.15);
-  for (int ri = 0; ri < 2; ri++) {
-    vec3 rCenter = origin + vec3(0.0, 0.60 * 52.0, 0.0);
-    vec3 rN = ri == 0 ? normalize(vec3(0.18 * sin(uTime * 0.2), 0.38, 0.91)) : normalize(vec3(-0.34, 0.58, 0.74));
-    float denom = dot(rd, rN);
-    if (abs(denom) > 0.05) {
-      float tr = dot(rCenter - ro, rN) / denom;
-      if (tr > 6.0 && tr < maxT && tr < 340.0) {
-        vec3 rp = (ro + rd * tr - rCenter) / 52.0;
-        float rad = ri == 0 ? 0.265 : 0.345;
-        float w = ri == 0 ? 215.0 : 245.0;
-        float ang = atan(rp.y, rp.x);
-        float dash = 0.42 + 0.58 * step(ri == 0 ? 0.16 : 0.28, fract(ang * (ri == 0 ? 3.8 : 5.0) + uTime * (ri == 0 ? 0.24 : -0.18)));
-        acc += mix(uHoloCol, uHoloAlt, ri == 0 ? 0.24 : 0.48) * exp(-abs(length(rp) - rad) * w) * dash * (ri == 0 ? 0.78 : 0.54);
-      }
-    }
-  }
-  return min(acc * exp(-max(0.0, tStart - 55.0) * 0.0028) * uHolo * (1.0 - 0.32 * uDustMode), vec3(1.45));
+  acc = (vec3(1.0) - exp(-acc * 1.24)) * 1.25;
+  float distFade = exp(-max(0.0, tStart - 55.0) * 0.0024);
+  return min(acc * distFade * uHolo * (1.0 - 0.30 * uDustMode), vec3(1.55));
 }
 
 vec3 evalSpinners(vec3 ro, vec3 rd, float maxT) {
@@ -5025,7 +4984,7 @@ let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, 
 let progTemporal = null, progBloomDown = null, progBloomUp = null, progComposite = null;
 let vao = null;
 let texConcD = null, texConcN = null, texMetD = null, texMetN = null;
-let texRGD = null, texRGN = null, texCloudNoise = null, texSigns = null;
+let texRGD = null, texRGN = null, texCloudNoise = null, texSigns = null, texJoi = null;
 
 /* =========================================================================
    3A. ZERO-FONT PURE-VECTOR CANVAS2D CYBERPUNK SIGN & LED BILLBOARD ATLAS
@@ -5193,6 +5152,169 @@ function bakeSignAtlas() {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
   texSigns = tex;
+}
+
+/* =========================================================================
+   3A2. REF-1 HIGH-RES PROCEDURAL VECTOR JOI HOLOGRAM ATLAS (512x768 RGBA)
+   R = crisp silhouette density, G = smooth 3D depth relief,
+   B = razor-crisp outer contour rim, A = wide soft cyan halo envelope.
+   ZERO external image files — pure Canvas2D cubic Bezier silhouette!
+   ========================================================================= */
+function bakeJoiAtlas() {
+  const t0 = performance.now();
+  const W = 512, H = 768;
+
+  // Trace exact Ref-1 graceful female profile silhouette facing RIGHT w/ updo bun & raised hand!
+  // Generous horizontal margins (x: 82..428 inside 512w) so full silhouette breathes cleanly inside canyon!
+  function traceJoiPath(ctx) {
+    ctx.beginPath();
+    // Bottom slender torso/waist emerging smoothly upward from misty projector base
+    ctx.moveTo(206, 768);
+    ctx.bezierCurveTo(200, 704, 192, 646, 188, 594);
+    // Graceful left lower back curving up into slender waist & shoulder blade
+    ctx.bezierCurveTo(182, 536, 174, 488, 176, 444);
+    ctx.bezierCurveTo(178, 412, 192, 386, 206, 366);
+    // Delicate concave nape of neck curving up beneath skull & high hair bun
+    ctx.bezierCurveTo(194, 342, 176, 318, 160, 294);
+    // Signature Ref-1 high rounded hair bun / updo tilted upper-left!
+    ctx.bezierCurveTo(126, 304, 86, 282, 82, 236);
+    ctx.bezierCurveTo(78, 190, 110, 152, 154, 150);
+    ctx.bezierCurveTo(182, 148, 204, 166, 214, 192);
+    // Crisp hair-tie pinch curving gracefully forward over rounded crown of head
+    ctx.bezierCurveTo(240, 182, 276, 188, 302, 216);
+    // Soft rounded forehead descending into gentle brow dip
+    ctx.bezierCurveTo(322, 238, 332, 264, 334, 284);
+    // Delicate small feminine nose bridge & tip
+    ctx.bezierCurveTo(336, 294, 335, 300, 341, 308);
+    ctx.bezierCurveTo(348, 318, 352, 326, 348, 333);
+    ctx.bezierCurveTo(344, 338, 338, 338, 338, 344);
+    // Soft delicate upper lip, tiny indent, lower lip, rounded chin
+    ctx.bezierCurveTo(342, 349, 340, 354, 336, 357);
+    ctx.bezierCurveTo(340, 361, 338, 367, 333, 372);
+    ctx.bezierCurveTo(335, 382, 328, 394, 314, 398);
+    // Clean feminine jawline curving smoothly back left into slender throat
+    ctx.bezierCurveTo(294, 404, 270, 402, 254, 406);
+    // Graceful slender front throat descending softly into upper chest / collarbone
+    ctx.bezierCurveTo(256, 444, 274, 480, 298, 496);
+    // Smooth wide U-shaped translucent canyon gap between face/neck & raised forearm!
+    ctx.bezierCurveTo(322, 512, 354, 510, 368, 488);
+    // Slender raised inner forearm sweeping gracefully up beside face
+    ctx.bezierCurveTo(380, 462, 382, 418, 378, 372);
+    ctx.bezierCurveTo(375, 336, 366, 302, 354, 272);
+    // Delicate angled open palm & slightly-curled fingertips pointing upper-left
+    ctx.bezierCurveTo(344, 246, 338, 220, 344, 204);
+    ctx.bezierCurveTo(350, 190, 364, 192, 370, 206);
+    ctx.bezierCurveTo(378, 226, 390, 254, 402, 284);
+    // Slender outer forearm curving cleanly down into rounded elbow
+    ctx.bezierCurveTo(418, 332, 428, 390, 428, 444);
+    ctx.bezierCurveTo(428, 492, 416, 534, 388, 554);
+    // Rounded elbow & graceful lower upper-arm curving smoothly back into slender waist
+    ctx.bezierCurveTo(364, 572, 328, 574, 296, 580);
+    // Slender right waist tapering cleanly downward toward rooftop projector mist
+    ctx.bezierCurveTo(286, 626, 286, 694, 296, 768);
+    ctx.closePath();
+  }
+
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+
+  // 1. Crisp silhouette mask (R)
+  const cSil = mk();
+  const xSil = cSil.getContext('2d');
+  traceJoiPath(xSil);
+  xSil.fillStyle = '#fff';
+  xSil.fill();
+
+  // 2. Smooth interior 3D depth relief (G): layered blurs clipped strictly to silhouette!
+  const cRel = mk();
+  const xRel = cRel.getContext('2d');
+  traceJoiPath(xRel);
+  xRel.clip();
+  xRel.fillStyle = '#202020';
+  xRel.fillRect(0, 0, W, H);
+  // Paint inner bright core using wide black outer stroke eroded inward -> smooth convex dome!
+  const passes = [
+    { blur: 48, lw: 0,   col: '#ffffff' },
+    { blur: 32, lw: 34,  col: '#000000' }
+  ];
+  const cCore = mk();
+  const xCore = cCore.getContext('2d');
+  traceJoiPath(xCore);
+  xCore.fillStyle = '#fff'; xCore.fill();
+  xCore.globalCompositeOperation = 'destination-out';
+  xCore.lineWidth = 42; xCore.lineJoin = 'round'; xCore.stroke();
+  xCore.globalCompositeOperation = 'source-over';
+  xRel.filter = 'blur(28px)';
+  xRel.drawImage(cCore, 0, 0);
+  xRel.filter = 'blur(12px)';
+  xRel.globalAlpha = 0.65;
+  xRel.drawImage(cCore, 0, 0);
+  xRel.globalAlpha = 1.0;
+  xRel.filter = 'none';
+  // Slight bright dome bias on hair bun & head
+  const headG = xRel.createRadialGradient(210, 260, 20, 210, 260, 175);
+  headG.addColorStop(0, 'rgba(255,255,255,0.45)'); headG.addColorStop(1, 'rgba(255,255,255,0)');
+  xRel.fillStyle = headG; xRel.fillRect(0, 0, W, H);
+
+  // 3. Razor-crisp bright outer contour rim (B)
+  const cRim = mk();
+  const xRim = cRim.getContext('2d');
+  traceJoiPath(xRim);
+  xRim.strokeStyle = 'rgba(255,255,255,0.95)';
+  xRim.lineWidth = 10;
+  xRim.lineJoin = 'round';
+  xRim.stroke();
+  xRim.filter = 'blur(5px)';
+  xRim.lineWidth = 18;
+  xRim.strokeStyle = 'rgba(255,255,255,0.65)';
+  xRim.stroke();
+  xRim.filter = 'none';
+  // Delicate inner crease highlighting hair bun tie & jaw curve
+  xRim.beginPath();
+  xRim.moveTo(192, 166);
+  xRim.quadraticCurveTo(176, 232, 148, 294);
+  xRim.lineWidth = 4;
+  xRim.strokeStyle = 'rgba(255,255,255,0.55)';
+  xRim.stroke();
+
+  // 4. Wide soft cyan atmospheric bloom envelope (A)
+  const cHalo = mk();
+  const xHalo = cHalo.getContext('2d');
+  xHalo.filter = 'blur(42px)';
+  xHalo.drawImage(cSil, 0, 0);
+  xHalo.filter = 'blur(18px)';
+  xHalo.globalAlpha = 0.72;
+  xHalo.drawImage(cSil, 0, 0);
+  xHalo.filter = 'none';
+
+  // Pack R=sil, G=relief, B=rim, A=halo into single RGBA texture
+  const dSil  = xSil.getImageData(0, 0, W, H).data;
+  const dRel  = xRel.getImageData(0, 0, W, H).data;
+  const dRim  = xRim.getImageData(0, 0, W, H).data;
+  const dHalo = xHalo.getImageData(0, 0, W, H).data;
+  const cOut = mk();
+  const xOut = cOut.getContext('2d');
+  const img = xOut.createImageData(W, H);
+  const dst = img.data;
+  for (let i = 0; i < W * H * 4; i += 4) {
+    dst[i    ] = dSil[i + 3];  // R: crisp silhouette alpha
+    dst[i + 1] = dRel[i];      // G: smooth 3D relief
+    dst[i + 2] = dRim[i + 3];  // B: glowing contour rim
+    dst[i + 3] = dHalo[i + 3]; // A: soft atmospheric halo
+  }
+  xOut.putImageData(img, 0, 0);
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cOut);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+  texJoi = tex;
+  window._joiBakeMs = Math.round(performance.now() - t0);
 }
 
 /* =========================================================================
@@ -6461,9 +6583,11 @@ function renderFrame(now) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex1);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texCloudNoise);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texJoi);
   gl.uniform1i(uA.uBaseTex, 0);
   gl.uniform1i(uA.uDepthTex, 1);
   gl.uniform1i(uA.uTexCloud, 2);
+  gl.uniform1i(uA.uTexJoi, 3);
   gl.uniform2f(uA.uRes, rtW, rtH);
   gl.uniform1f(uA.uTime, state.simTime);
   gl.uniform3f(uA.uCamPos, finalX, finalAlt, state.worldZ);
@@ -6620,6 +6744,7 @@ function boot() {
         if (statusEl) statusEl.textContent = 'Synthesizing 1024×1024 PBR & Signage Atlases…';
         bakeProceduralTextures();
         bakeSignAtlas();
+        bakeJoiAtlas();
         applyPalette(0);
         ensureCanvasSize();
         requestAnimationFrame(renderFrame);
