@@ -4483,8 +4483,8 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   // Natural periodic eye-blink (~5.5s cycle, crisp 0.18s lid close)
   float blinkCycle = mod(uTime + 1.2, 5.5);
   float blinkAmt = smoothstep(0.0, 0.07, blinkCycle) * smoothstep(0.19, 0.11, blinkCycle);
-  float eyeZone = smoothstep(0.47, 0.49, uvG.x) * smoothstep(0.525, 0.505, uvG.x)
-                * smoothstep(0.28, 0.292, uvG.y) * smoothstep(0.31, 0.298, uvG.y);
+  float eyeZone = smoothstep(0.468, 0.486, uvG.x) * smoothstep(0.522, 0.504, uvG.x)
+                * smoothstep(0.280, 0.294, uvG.y) * smoothstep(0.314, 0.301, uvG.y);
 
   // Rich velvety BR2049 dual-tone skin: deep plum-violet shadow -> saturated rose-magenta -> peach-pink key
   vec3 skinDark = uHoloAlt * mix(vec3(0.14, 0.03, 0.22), vec3(0.28, 0.12, 0.05), uDustMode);
@@ -5516,175 +5516,170 @@ function bakeJoiAtlases() {
   softRad(xLum, 0.32, 0.61, 0.11, 0.03, 0.22, 'rgba(245,245,245,0.58)', 'rgba(245,245,245,0)');  // collarbone highlight
   xLum.restore();
 
-  // --- 4. Sculpted Profile Head & Face (tilted down-right ~20 deg, zCenter = +0.16) ---
+  // --- 4. Sculpted Profile Head & Face (v54: sleeker petite nose, delicate parted rose lips, rounded chin & downward gaze!) ---
   const traceFace = (ctx) => {
     ctx.beginPath();
     ctx.moveTo(...P(0.33, 0.18));
-    ctx.bezierCurveTo(...P(0.41, 0.13), ...P(0.495, 0.17), ...P(0.526, 0.235));
+    ctx.bezierCurveTo(...P(0.41, 0.13), ...P(0.495, 0.17), ...P(0.525, 0.236));
     // Smooth forehead descending gently into delicate brow arch & eye hollow
-    ctx.bezierCurveTo(...P(0.538, 0.268), ...P(0.527, 0.289), ...P(0.533, 0.305));
-    // Refined straight feminine nose bridge sloping smoothly to slightly upturned delicate tip
-    ctx.bezierCurveTo(...P(0.548, 0.336), ...P(0.566, 0.362), ...P(0.556, 0.377));
-    // Crisp soft underside of nose curving into nostril & short delicate philtrum
-    ctx.bezierCurveTo(...P(0.544, 0.388), ...P(0.526, 0.391), ...P(0.526, 0.409));
-    // Upper lip full Cupid's bow profile
-    ctx.bezierCurveTo(...P(0.541, 0.422), ...P(0.540, 0.433), ...P(0.523, 0.436));
-    // Slightly parted gap leading to plump curved lower lip
-    ctx.bezierCurveTo(...P(0.535, 0.443), ...P(0.533, 0.458), ...P(0.514, 0.465));
-    // Delicate mentolabial dip -> rounded feminine chin -> sleek jawline
-    ctx.bezierCurveTo(...P(0.519, 0.483), ...P(0.506, 0.499), ...P(0.481, 0.496));
-    ctx.bezierCurveTo(...P(0.434, 0.491), ...P(0.378, 0.460), ...P(0.352, 0.410));
+    ctx.bezierCurveTo(...P(0.534, 0.268), ...P(0.524, 0.289), ...P(0.528, 0.305));
+    // Sleeker, straighter, more delicate feminine nose bridge -> crisp petite slightly-upturned tip
+    ctx.bezierCurveTo(...P(0.541, 0.334), ...P(0.556, 0.358), ...P(0.548, 0.371));
+    // Soft petite underside curving smoothly into nostril & delicate short philtrum
+    ctx.bezierCurveTo(...P(0.539, 0.381), ...P(0.522, 0.385), ...P(0.522, 0.405));
+    // Delicate refined upper lip Cupid's bow (less protrusive!)
+    ctx.bezierCurveTo(...P(0.534, 0.418), ...P(0.532, 0.429), ...P(0.517, 0.433));
+    // Subtle parted mouth gap leading to softly curved lower lip
+    ctx.bezierCurveTo(...P(0.528, 0.439), ...P(0.526, 0.453), ...P(0.511, 0.460));
+    // Gentle mentolabial dip -> softly rounded balanced feminine chin -> sleek jawline
+    ctx.bezierCurveTo(...P(0.516, 0.478), ...P(0.506, 0.495), ...P(0.483, 0.494));
+    ctx.bezierCurveTo(...P(0.434, 0.490), ...P(0.378, 0.460), ...P(0.352, 0.410));
     ctx.closePath();
   };
   fillPart(traceFace, { lum: 192, mat: 40, zc: 0.16, zt: 0.44, hgt: 198, blurH: 20 });
 
   // Continuous multi-layer anatomical face shading & heightfield domes (zero dark cartoon lines!)
   xLum.save(); traceFace(xLum); xLum.clip();
-  // Soft base shadow along hair margin & jaw underside
-  softRad(xLum, 0.40, 0.38, 0.09, 0.18, 0.12, 'rgba(85,85,85,0.50)', 'rgba(85,85,85,0)');
-  softRad(xLum, 0.45, 0.49, 0.09, 0.05, 0.10, 'rgba(72,72,72,0.55)', 'rgba(72,72,72,0)');
+  // Soft base shadow along hair margin & smooth jaw underside
+  softRad(xLum, 0.40, 0.38, 0.09, 0.18, 0.12, 'rgba(85,85,85,0.46)', 'rgba(85,85,85,0)');
+  softRad(xLum, 0.445, 0.492, 0.095, 0.048, 0.10, 'rgba(72,72,72,0.48)', 'rgba(72,72,72,0)');
   // Luminous rounded forehead & temple glow (wide soft falloff — zero sticker ovals!)
-  softRad(xLum, 0.502, 0.242, 0.068, 0.048, 0.24, 'rgba(248,248,248,0.44)', 'rgba(248,248,248,0)');
+  softRad(xLum, 0.500, 0.242, 0.068, 0.048, 0.24, 'rgba(248,248,248,0.44)', 'rgba(248,248,248,0)');
   // Soft sculpted cheekbone light dome (feathered photographic falloff!)
-  softRad(xLum, 0.478, 0.354, 0.064, 0.048, 0.32, 'rgba(246,246,246,0.46)', 'rgba(246,246,246,0)');
+  softRad(xLum, 0.476, 0.352, 0.064, 0.048, 0.32, 'rgba(246,246,246,0.46)', 'rgba(246,246,246,0)');
   // Subtle hollow under cheekbone for lifelike sculpted depth
-  softRad(xLum, 0.448, 0.415, 0.046, 0.052, 0.25, 'rgba(90,90,90,0.46)', 'rgba(90,90,90,0)');
-  // Delicate bridge of nose & soft nose tip glow
-  softRad(xLum, 0.542, 0.340, 0.015, 0.048, -0.36, 'rgba(255,255,255,0.54)', 'rgba(255,255,255,0)');
-  softRad(xLum, 0.551, 0.371, 0.017, 0.013, 0.1, 'rgba(255,255,255,0.68)', 'rgba(255,255,255,0)');
-  // Delicate nostril wing & alar crease shadow
-  softRad(xLum, 0.527, 0.382, 0.014, 0.008, -0.22, 'rgba(42,42,42,0.72)', 'rgba(42,42,42,0)');
-  softRad(xLum, 0.540, 0.386, 0.011, 0.005, 0.10, 'rgba(70,70,70,0.62)', 'rgba(70,70,70,0)');
+  softRad(xLum, 0.448, 0.415, 0.046, 0.052, 0.25, 'rgba(90,90,90,0.44)', 'rgba(90,90,90,0)');
+  // Delicate sleek nose bridge & petite nose tip glow
+  softRad(xLum, 0.536, 0.336, 0.013, 0.044, -0.34, 'rgba(255,255,255,0.52)', 'rgba(255,255,255,0)');
+  softRad(xLum, 0.544, 0.365, 0.014, 0.010, 0.1, 'rgba(255,255,255,0.68)', 'rgba(255,255,255,0)');
+  // Refined nostril wing & alar crease shadow
+  softRad(xLum, 0.524, 0.376, 0.012, 0.007, -0.22, 'rgba(40,40,40,0.72)', 'rgba(40,40,40,0)');
+  softRad(xLum, 0.535, 0.380, 0.010, 0.005, 0.10, 'rgba(68,68,68,0.58)', 'rgba(68,68,68,0)');
   // Soft eye socket / orbital hollow shadow & subtle lower lid glow
-  softRad(xLum, 0.492, 0.292, 0.038, 0.025, 0.24, 'rgba(65,65,65,0.62)', 'rgba(65,65,65,0)');
-  softRad(xLum, 0.486, 0.312, 0.030, 0.012, 0.20, 'rgba(218,218,218,0.28)', 'rgba(218,218,218,0)');
+  softRad(xLum, 0.491, 0.294, 0.036, 0.025, 0.28, 'rgba(62,62,62,0.64)', 'rgba(62,62,62,0)');
+  softRad(xLum, 0.486, 0.313, 0.028, 0.011, 0.22, 'rgba(218,218,218,0.28)', 'rgba(218,218,218,0)');
   // Chin dome highlight & subtle dip beneath lower lip
-  softRad(xLum, 0.512, 0.468, 0.016, 0.008, 0.05, 'rgba(64,64,64,0.58)', 'rgba(64,64,64,0)');
-  softRad(xLum, 0.506, 0.486, 0.024, 0.018, 0.1, 'rgba(246,246,246,0.48)', 'rgba(246,246,246,0)');
-  // Subtle philtrum groove & cheek blush tint
-  softRad(xLum, 0.524, 0.402, 0.008, 0.014, -0.1, 'rgba(130,130,130,0.45)', 'rgba(130,130,130,0)');
+  softRad(xLum, 0.509, 0.463, 0.015, 0.007, 0.08, 'rgba(62,62,62,0.56)', 'rgba(62,62,62,0)');
+  softRad(xLum, 0.504, 0.483, 0.023, 0.017, 0.1, 'rgba(246,246,246,0.48)', 'rgba(246,246,246,0)');
+  // Subtle philtrum groove
+  softRad(xLum, 0.520, 0.398, 0.007, 0.013, -0.1, 'rgba(128,128,128,0.42)', 'rgba(128,128,128,0)');
   xLum.restore();
 
-  // Heightfield sculptural domes for smooth GPU Sobel normals (forehead, cheek, nose, chin!)
+  // Heightfield sculptural domes for smooth GPU Sobel normals (forehead, cheek, petite nose, chin!)
   xHgt.save(); traceFace(xHgt); xHgt.clip();
   softRad(xHgt, 0.470, 0.352, 0.048, 0.038, 0.30, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0)');
-  softRad(xHgt, 0.542, 0.348, 0.020, 0.046, -0.35, 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)');
-  softRad(xHgt, 0.504, 0.236, 0.052, 0.040, 0.24, 'rgba(245,245,245,0.60)', 'rgba(245,245,245,0)');
-  softRad(xHgt, 0.505, 0.482, 0.022, 0.018, 0.08, 'rgba(250,250,250,0.65)', 'rgba(250,250,250,0)');
-  // Orbital hollow indentation
-  softRad(xHgt, 0.494, 0.294, 0.030, 0.018, 0.22, 'rgba(40,40,40,0.58)', 'rgba(40,40,40,0)');
+  softRad(xHgt, 0.536, 0.344, 0.018, 0.042, -0.34, 'rgba(255,255,255,0.82)', 'rgba(255,255,255,0)');
+  softRad(xHgt, 0.502, 0.236, 0.052, 0.040, 0.24, 'rgba(245,245,245,0.60)', 'rgba(245,245,245,0)');
+  softRad(xHgt, 0.503, 0.480, 0.022, 0.017, 0.08, 'rgba(250,250,250,0.65)', 'rgba(250,250,250,0)');
+  softRad(xHgt, 0.493, 0.296, 0.029, 0.018, 0.25, 'rgba(40,40,40,0.58)', 'rgba(40,40,40,0)');
   xHgt.restore();
 
-  // (Cheek blush painted purely in xLum/xSpc — NEVER in xMat, avoiding discontinuous isLip egg threshold!)
-
-  // --- Expressive Near-Profile Eye, Iris, Eyelid Crease, Curved Lashes & Catchlight ---
+  // --- Expressive Near-Profile Eye (tilted gently down-right toward her pointing fingertip!) ---
   xMat.save();
   xLum.save();
   xSpc.save();
-  // Arched soft dark eyebrow nestled right below blunt bangs
+  // Softer, finer arched dark eyebrow nestled right below blunt bangs
   xMat.beginPath(); xLum.beginPath();
-  xMat.moveTo(...P(0.455, 0.258));
-  xMat.quadraticCurveTo(...P(0.492, 0.244), ...P(0.522, 0.261));
-  xMat.lineWidth = 0.0085 * S; xMat.lineCap = 'round';
+  xMat.moveTo(...P(0.456, 0.258));
+  xMat.quadraticCurveTo(...P(0.491, 0.245), ...P(0.519, 0.264));
+  xMat.lineWidth = 0.0072 * S; xMat.lineCap = 'round';
   xMat.strokeStyle = 'rgba(166,166,166,0.88)'; xMat.stroke();
-  xLum.moveTo(...P(0.455, 0.258));
-  xLum.quadraticCurveTo(...P(0.492, 0.244), ...P(0.522, 0.261));
-  xLum.lineWidth = 0.008 * S; xLum.lineCap = 'round';
-  xLum.strokeStyle = 'rgba(28,28,28,0.82)'; xLum.stroke();
+  xLum.moveTo(...P(0.456, 0.258));
+  xLum.quadraticCurveTo(...P(0.491, 0.245), ...P(0.519, 0.264));
+  xLum.lineWidth = 0.0068 * S; xLum.lineCap = 'round';
+  xLum.strokeStyle = 'rgba(26,26,26,0.84)'; xLum.stroke();
 
-  // Upper eyelid crease (delicate anatomical fold)
+  // Upper eyelid crease (delicate anatomical fold angled gently down-right)
   xLum.beginPath();
   xLum.moveTo(...P(0.464, 0.281));
-  xLum.quadraticCurveTo(...P(0.490, 0.270), ...P(0.514, 0.287));
-  xLum.lineWidth = 0.003 * S;
-  xLum.strokeStyle = 'rgba(58,58,58,0.62)'; xLum.stroke();
+  xLum.quadraticCurveTo(...P(0.489, 0.272), ...P(0.513, 0.291));
+  xLum.lineWidth = 0.0028 * S;
+  xLum.strokeStyle = 'rgba(54,54,54,0.62)'; xLum.stroke();
 
-  // Soft muted sclera almond interior (smoky dark BR2049 eye, zero bright white oval!)
+  // Soft muted sclera almond interior angled gently down-right
   const traceEyeOpen = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.469, 0.292));
-    ctx.quadraticCurveTo(...P(0.493, 0.283), ...P(0.513, 0.296));
-    ctx.quadraticCurveTo(...P(0.494, 0.304), ...P(0.469, 0.292));
+    ctx.moveTo(...P(0.468, 0.291));
+    ctx.quadraticCurveTo(...P(0.492, 0.284), ...P(0.513, 0.300));
+    ctx.quadraticCurveTo(...P(0.493, 0.306), ...P(0.468, 0.291));
     ctx.closePath();
   };
-  xLum.save(); traceEyeOpen(xLum); xLum.fillStyle = 'rgba(138,138,138,0.52)'; xLum.fill(); xLum.clip();
-  // Deep expressive dark iris looking down-right
-  softRad(xLum, 0.502, 0.295, 0.011, 0.011, 0, 'rgba(8,8,8,0.98)', 'rgba(22,22,22,0.92)');
+  xLum.save(); traceEyeOpen(xLum); xLum.fillStyle = 'rgba(134,134,134,0.48)'; xLum.fill(); xLum.clip();
+  // Deep expressive dark iris angled softly down-right toward her pointing fingertip!
+  softRad(xLum, 0.502, 0.298, 0.011, 0.011, 0, 'rgba(7,7,7,0.98)', 'rgba(20,20,20,0.92)');
   xLum.restore();
 
   xMat.save(); traceEyeOpen(xMat); xMat.clip();
-  softRad(xMat, 0.502, 0.295, 0.011, 0.012, 0, 'rgba(168,168,168,1)', 'rgba(168,168,168,0.8)');
+  softRad(xMat, 0.502, 0.298, 0.011, 0.012, 0, 'rgba(168,168,168,1)', 'rgba(168,168,168,0.8)');
   xMat.restore();
 
-  // Crisp upper lash line + individual fanned curved eyelashes pointing outward right!
+  // Crisp upper lash line + delicate fanned curved eyelashes angled softly outward-right
   const drawLashLine = (ctx, col, w) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.464, 0.291));
-    ctx.quadraticCurveTo(...P(0.492, 0.278), ...P(0.518, 0.294));
+    ctx.moveTo(...P(0.463, 0.290));
+    ctx.quadraticCurveTo(...P(0.491, 0.280), ...P(0.517, 0.299));
     ctx.lineWidth = w * S; ctx.lineCap = 'round';
     ctx.strokeStyle = col; ctx.stroke();
-    // 7 delicate fanned eyelashes
     for (let i = 0; i < 7; i++) {
       const f = i / 6;
       const lx = 0.478 + f * 0.036;
-      const ly = 0.285 + Math.pow(f - 0.35, 2) * 0.025;
-      const ang = -0.35 + f * 0.55;
-      const len = (0.008 + f * 0.009);
+      const ly = 0.286 + f * 0.010 + Math.pow(f - 0.35, 2) * 0.018;
+      const ang = -0.32 + f * 0.56;
+      const len = (0.0075 + f * 0.0085);
       ctx.beginPath();
       ctx.moveTo(...P(lx, ly));
       ctx.quadraticCurveTo(...P(lx + Math.cos(ang) * len * 0.55, ly + Math.sin(ang) * len * 0.25),
-                         ...P(lx + Math.cos(ang) * len, ly + Math.sin(ang) * len - 0.004));
-      ctx.lineWidth = (0.0018 + f * 0.0008) * S;
+                         ...P(lx + Math.cos(ang) * len, ly + Math.sin(ang) * len - 0.003));
+      ctx.lineWidth = (0.0016 + f * 0.0007) * S;
       ctx.stroke();
     }
   };
-  drawLashLine(xLum, 'rgba(10,10,10,0.96)', 0.0048);
-  drawLashLine(xMat, 'rgba(168,168,168,0.96)', 0.0052);
+  drawLashLine(xLum, 'rgba(10,10,10,0.96)', 0.0044);
+  drawLashLine(xMat, 'rgba(168,168,168,0.96)', 0.0048);
 
   // Subtle lower lid rim & crisp bright pinpoint catchlight!
   xLum.beginPath();
-  xLum.moveTo(...P(0.474, 0.297));
-  xLum.quadraticCurveTo(...P(0.495, 0.305), ...P(0.512, 0.301));
-  xLum.lineWidth = 0.0022 * S; xLum.strokeStyle = 'rgba(70,70,70,0.55)'; xLum.stroke();
-  softRad(xSpc, 0.505, 0.292, 0.0040, 0.0040, 0, 'rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
-  softRad(xSpc, 0.553, 0.371, 0.012, 0.008, 0.1, 'rgba(255,255,255,0.40)', 'rgba(255,255,255,0)');
-  softRad(xSpc, 0.478, 0.354, 0.050, 0.034, 0.32, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0)');
+  xLum.moveTo(...P(0.473, 0.297));
+  xLum.quadraticCurveTo(...P(0.494, 0.307), ...P(0.511, 0.304));
+  xLum.lineWidth = 0.0020 * S; xLum.strokeStyle = 'rgba(66,66,66,0.56)'; xLum.stroke();
+  softRad(xSpc, 0.505, 0.295, 0.0038, 0.0038, 0, 'rgba(255,255,255,0.96)', 'rgba(255,255,255,0)');
+  softRad(xSpc, 0.545, 0.365, 0.010, 0.007, 0.1, 'rgba(255,255,255,0.42)', 'rgba(255,255,255,0)');
+  softRad(xSpc, 0.476, 0.352, 0.048, 0.032, 0.32, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0)');
   xMat.restore(); xLum.restore(); xSpc.restore();
 
-  // --- Full Parted Rose Lips with Dark Mouth Interior & Glossy Lower Lip Specular ---
+  // --- Delicate Sculpted Parted Rose Lips with Richer Upper Lip & Crisp Glossy Lower Lip Glint ---
   const traceUpperLip = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.492, 0.429));
-    ctx.quadraticCurveTo(...P(0.516, 0.415), ...P(0.538, 0.427));
-    ctx.quadraticCurveTo(...P(0.528, 0.435), ...P(0.514, 0.436));
-    ctx.quadraticCurveTo(...P(0.500, 0.435), ...P(0.492, 0.429));
+    ctx.moveTo(...P(0.492, 0.426));
+    ctx.quadraticCurveTo(...P(0.514, 0.414), ...P(0.531, 0.425));
+    ctx.quadraticCurveTo(...P(0.523, 0.433), ...P(0.510, 0.434));
+    ctx.quadraticCurveTo(...P(0.498, 0.432), ...P(0.492, 0.426));
     ctx.closePath();
   };
   const traceLowerLip = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.496, 0.440));
-    ctx.quadraticCurveTo(...P(0.515, 0.438), ...P(0.533, 0.445));
-    ctx.quadraticCurveTo(...P(0.528, 0.461), ...P(0.508, 0.461));
-    ctx.quadraticCurveTo(...P(0.497, 0.456), ...P(0.496, 0.440));
+    ctx.moveTo(...P(0.495, 0.438));
+    ctx.quadraticCurveTo(...P(0.512, 0.436), ...P(0.526, 0.443));
+    ctx.quadraticCurveTo(...P(0.522, 0.456), ...P(0.506, 0.456));
+    ctx.quadraticCurveTo(...P(0.496, 0.451), ...P(0.495, 0.438));
     ctx.closePath();
   };
   // Upper lip richer rose-plum shade
   xMat.save(); traceUpperLip(xMat); xMat.fillStyle = 'rgb(114,114,114)'; xMat.fill(); xMat.restore();
-  xLum.save(); traceUpperLip(xLum); xLum.fillStyle = 'rgba(138,138,138,0.92)'; xLum.fill(); xLum.restore();
+  xLum.save(); traceUpperLip(xLum); xLum.fillStyle = 'rgba(130,130,130,0.92)'; xLum.fill(); xLum.restore();
   // Dark warm parted mouth interior crevice
   xLum.save();
   xLum.beginPath();
-  xLum.moveTo(...P(0.494, 0.433));
-  xLum.quadraticCurveTo(...P(0.516, 0.437), ...P(0.534, 0.437));
-  xLum.lineWidth = 0.0052 * S; xLum.lineCap = 'round';
-  xLum.strokeStyle = 'rgba(26,26,26,0.90)'; xLum.stroke();
+  xLum.moveTo(...P(0.494, 0.430));
+  xLum.quadraticCurveTo(...P(0.513, 0.435), ...P(0.528, 0.436));
+  xLum.lineWidth = 0.0048 * S; xLum.lineCap = 'round';
+  xLum.strokeStyle = 'rgba(22,22,22,0.92)'; xLum.stroke();
   xLum.restore();
-  // Plump bright lower lip + glossy wet specular strip!
+  // Softly curved lower lip + crisp delicate wet specular glint!
   xMat.save(); traceLowerLip(xMat); xMat.fillStyle = 'rgb(122,122,122)'; xMat.fill(); xMat.restore();
-  xLum.save(); traceLowerLip(xLum); xLum.fillStyle = 'rgba(222,222,222,0.92)'; xLum.fill(); xLum.restore();
-  softRad(xSpc, 0.518, 0.449, 0.011, 0.0055, 0.08, 'rgba(255,255,255,0.92)', 'rgba(255,255,255,0)');
-  // Lip height dome for crisp curved specular Fresnel
-  xHgt.save(); traceUpperLip(xHgt); traceLowerLip(xHgt); xHgt.fillStyle = 'rgb(238,238,238)'; xHgt.fill(); xHgt.restore();
+  xLum.save(); traceLowerLip(xLum); xLum.fillStyle = 'rgba(208,208,208,0.92)'; xLum.fill(); xLum.restore();
+  softRad(xSpc, 0.513, 0.446, 0.0095, 0.0048, 0.12, 'rgba(255,255,255,0.92)', 'rgba(255,255,255,0)');
+  xHgt.save(); traceUpperLip(xHgt); traceLowerLip(xHgt); xHgt.fillStyle = 'rgb(236,236,236)'; xHgt.fill(); xHgt.restore();
 
   // --- 5. Iconic Straight-Cut Bob Hair, Feathery Blunt Bangs & 520+ Ultra-Fine Silky Strands (v44!) ---
   const hRand = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -5874,20 +5869,27 @@ function bakeJoiAtlases() {
       R.push([p[0] - nx * hw, p[1] - ny * hw]);
     }
     const tipR = widths[3] * 0.5;
-    const startAng = Math.atan2(L[steps][1] - tipP[1], L[steps][0] - tipP[0]);
-    const endAng   = Math.atan2(R[steps][1] - tipP[1], R[steps][0] - tipP[0]);
-    const midAng = startAng + (endAng - startAng) * 0.5;
-    const anticlockwise = (Math.cos(midAng) * tipTx + Math.sin(midAng) * tipTy) < 0;
-
+    const tipNx = -tipTy, tipNy = tipTx;
     const tracePoly = (ctx) => {
       ctx.beginPath();
       ctx.moveTo(...P(L[0][0], L[0][1]));
       for (let i = 1; i <= steps; i++) ctx.lineTo(...P(L[i][0], L[i][1]));
-      ctx.arc(tipP[0] * S, tipP[1] * S, tipR * S, startAng, endAng, anticlockwise);
-      for (let i = steps - 1; i >= 0; i--) ctx.lineTo(...P(R[i][0], R[i][1]));
+      // Bug-proof 9-point semicircular fingertip fan along +tipT (ZERO ctx.arc winding flips!)
+      for (let a = 1; a < 9; a++) {
+        const theta = (a / 9) * Math.PI; // 0 = +N (L), PI/2 = +T (tip), PI = -N (R)
+        const cx = Math.cos(theta), sx = Math.sin(theta);
+        ctx.lineTo(...P(tipP[0] + (tipNx * cx + tipTx * sx) * tipR, tipP[1] + (tipNy * cx + tipTy * sx) * tipR));
+      }
+      for (let i = steps; i >= 0; i--) ctx.lineTo(...P(R[i][0], R[i][1]));
       if (baseCap) {
         const bR = widths[0] * 0.5, bP = joints[0];
-        ctx.arc(bP[0] * S, bP[1] * S, bR * S, Math.atan2(R[0][1] - bP[1], R[0][0] - bP[0]), Math.atan2(L[0][1] - bP[1], L[0][0] - bP[0]), false);
+        const bNx = normals[0][0], bNy = normals[0][1];
+        const bTx = bNy, bTy = -bNx;
+        for (let a = 1; a < 7; a++) {
+          const theta = (a / 7) * Math.PI;
+          const cx = -Math.cos(theta), sx = -Math.sin(theta);
+          ctx.lineTo(...P(bP[0] + (bNx * cx + bTx * sx) * bR, bP[1] + (bNy * cx + bTy * sx) * bR));
+        }
       }
       ctx.closePath();
     };
@@ -5987,8 +5989,8 @@ function bakeJoiAtlases() {
   softRad(xLum, 0.772, 0.688, 0.018, 0.022, 0.28, 'rgba(24,24,24,0.34)', 'rgba(24,24,24,0)');
   drawAnatomicalFinger([[0.736, 0.670], [0.790, 0.692], [0.808, 0.728], [0.796, 0.772]], [0.0175, 0.0160, 0.0145, 0.0130], { lum: 156, zc: 0.76, hgt: 218, darkCrease: 0.44, topRim: 0.38 }); // middle (graceful relaxed downward bend!)
 
-  // Seamless horizontal pointing index finger (baseCap: false blends cleanly into dorsal hand ridge!)
-  drawAnatomicalFinger([[0.706, 0.625], [0.784, 0.626], [0.850, 0.628], [0.900, 0.630]], [0.0215, 0.0195, 0.0175, 0.0158], { lum: 184, zc: 0.80, hgt: 232, baseCap: false, topRim: 0.62 });
+  // Seamless horizontal pointing index finger (baseCap: false, soft rounded distal pad!)
+  drawAnatomicalFinger([[0.706, 0.625], [0.784, 0.626], [0.850, 0.628], [0.900, 0.630]], [0.0220, 0.0205, 0.0190, 0.0172], { lum: 184, zc: 0.80, hgt: 232, baseCap: false, topRim: 0.62 });
   // Crisp thin cleft shadow strictly underneath pointing index finger above thumb!
   xLum.save();
   xLum.beginPath();
