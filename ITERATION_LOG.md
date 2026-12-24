@@ -102,6 +102,15 @@
 | v39 | 2026-12-23 | Full critique polish fixes (`v39b`) (`2507903`) | `tDom 423 ms` · **`tBoot 6.52 s`** (`bakeMs 500 ms`, `joiBakeMs 227 ms`) · **`120 FPS`** (`glErr=0`, `0` errs, `reqCount=1`) | `v39b_car_type1_front_R.png`, `v39b_pal_vegas.png`, `v39b_e_flyby.png`, `v39b_p05_skybridge.png` | All 4 polish fixes confirmed! `v39b_e_flyby.png` captures the roaring Police Interceptor mid-boulevard; `v39b_pal_vegas.png` is 100% radioactive amber coherent; sleek Stealth Wedge; spotless top feather on Joi! | Run final interactive QA (`v40`), zero-URL audit, update log & `walkthrough.md`. | **PASS** |
 | v40 | 2026-12-23 | Final cold-load QA, zero-URL audit, untouched-files audit, `ITERATION_LOG.md` & `walkthrough.md` | `tDom 450 ms` · **`tBoot 6.47 s`** (`bakeMs 493 ms`, `joiBakeMs 225 ms`) · **`111–120 FPS`** (`glErr=0`, `0` errs, `reqCount=1`) | `v40_qa_hud_hidden.png`, `v40_qa_extras_off.png` | `perf`/`native`/`high`/`auto`, `K` (`Vegas Dust · Arid`), `V`, `O`, `M`, `H`, `P` all verified! `Select-String 'https?://'` = **`0` matches**; `br2049-mobile.html`, `index.html`, `mobile.html` 100% untouched. | Complete — ready for user visual sign-off (before syncing mobile or starting Phase 2 `arrakeen.html`). | **PASS** |
 
+### Phase 1 Escalation — `v41` → `v50` (Feature-Film Realistic Joi Hologram Overhaul)
+
+> **Scope:** Desktop-first (`br2049.html` only; `br2049-mobile.html`, `index.html`, `mobile.html` untouched).  
+> **Reference:** User-uploaded *BR2049* bridge giant Joi still (`media_1798125315686_b1608a2b.jpg`).
+
+| Pass | Date | Target Scope | Cold `tBoot` / FPS | Screenshot Paths | Honest Defects Spotted | Fixes Queued / Applied | Gate Status |
+|---|---|---|---|---|---|---|---|
+| v41 | 2026-12-24 | Dedicated `JOI_FS` (`Pass 1C0`), `BAKE_JOI_NORM_FS`, dual `1024×1024` atlases & leaning reference pose block | `~0.48 s` reload · **`120 FPS`** (`reqCount=1`, `0` console errs) | `step_4_shot_1.png`, `step_12_shot_1.png`, `step_16_shot_1.png`, `final_step_18.png` | Pipeline & canyon framing work cleanly at `120 FPS` with zero wall clipping! **4 real bugs caught:** (1) `xAlp.fillStyle='#000'` filled alpha=255 everywhere → solid pink rectangle across entire bounding box; (2) 14-step slab raymarch across `12.4m` produces stepped pancake echoes on hair crown/face/hand from steep upward `Preset 06` angle; (3) hair/shoulder over-exposed toward pale pastel white; (4) face features are coarse v41 block-ins only. | Fix `xAlp.clearRect` (zero pink box!), replace coarse slab echoes with **analytical curved multi-plane depth projection** (zero slicing, razor-sharp `1024×1024` details + true 3D parallax!), tune dual-tone cyan/magenta exposure, & sculpt photorealistic 3D facial anatomy (`v42`). | Fail→Fixing in v42 |
+
 ---
 
 ## Phase 2 Log — `arrakeen.html` (Arrakeen City — Dune: Part Three)
