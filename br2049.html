@@ -3655,7 +3655,7 @@ void main() {
       float szP = izP * CELL_Z + 17.0 + (hash11(wzP * 11.3) - 0.5) * 5.2;
       if (abs(szP - 950.0) < 12.0 || (sideP < 0.0 && abs(szP - 964.0) < 9.0)) continue;
       float sxP = sideP * 5.38;
-      float typeP = floor(hash11(wzP * 17.13 + 3.7) * 3.0); // 0=Police, 1=Stealth, 2=Hopper
+      float typeP = mod(wzP, 3.0); // 0=Police, 1=Stealth, 2=Hopper (synced w/ VEHICLES_FS!)
       float dirP = sideP > 0.0 ? 1.0 : -1.0; // local -Z (front) matches world -Z when sideP > 0 (yaw=0)
       vec2 dp = vec2(p.x - sxP, (p.z - szP) * dirP);
       // Contact shadow directly beneath vehicle hull
@@ -4243,12 +4243,146 @@ bool evalSpinnerStealth(
   return true;
 }
 
-// Vehicle dispatcher (Type 0 = Police Spinner, Type 1 = Stealth Wedge, Type 2 upgraded in v34!)
-bool evalVehiclePlaceholder(
+/* =====================================================================
+   ARCHETYPE 3: HEAVY INDUSTRIAL UTILITY HOVER-CARGO / HOPPER (Ref 3!)
+   Armored chamfered hull, 4 corner articulated VTOL thruster pods w/
+   glowing annular cyan/white hover rings, recessed panoramic visor w/
+   warm amber cabin light, dorsal ribs & twin chin searchlight lenses.
+   ===================================================================== */
+float mapHopperBody(vec3 p, out int matId) {
+  vec3 mp = vec3(abs(p.x), p.y, p.z);
+  // 1. Chamfered armored utilitarian fuselage + lower cargo skirt (subtle inward roof taper, Ref 3!)
+  vec3 hpHull = p - vec3(0.0, 0.96, 0.0);
+  hpHull.x *= 1.0 + max(0.0, hpHull.y) * 0.24;
+  float dHull = sdRoundBox(hpHull, vec3(0.92, 0.66, 2.28), 0.16);
+  float dSkirt = sdRoundBox(p - vec3(0.0, 0.42, 0.0), vec3(0.84, 0.22, 2.02), 0.10);
+  // Armored eyebrow visor overhang
+  float dVisorHood = sdRoundBox(p - vec3(0.0, 1.38, -2.14), vec3(0.80, 0.12, 0.34), 0.06);
+  float dBody = smin(dHull, dSkirt, 0.08);
+  dBody = smin(dBody, dVisorHood, 0.06);
+  // Recessed panoramic bridge glass slit carved cleanly beneath eyebrow
+  float dVisorRecess = sdRoundBox(p - vec3(0.0, 1.12, -2.32), vec3(0.76, 0.16, 0.16), 0.04);
+  dBody = max(dBody, -dVisorRecess * 0.65);
+
+  // 2. Four corner articulated VTOL thruster pods pushed out +0.10m for unbroken 360-deg rings!
+  vec3 qP = vec3(mp.x - 1.26, p.y - 0.54, abs(p.z) - 1.56);
+  float dPods = sdRoundBox(qP, vec3(0.24, 0.26, 0.38), 0.10);
+  // Horizontal armored strut arms connecting pods solidly into hull
+  vec3 qStrut = vec3(mp.x - 1.02, p.y - 0.58, abs(p.z) - 1.56);
+  float dStruts = sdRoundBox(qStrut, vec3(0.28, 0.11, 0.20), 0.04);
+  dBody = smin(dBody, dStruts, 0.05);
+
+  // 3. Recessed bridge glass pane
+  float dGlass = sdRoundBox(p - vec3(0.0, 1.12, -2.21), vec3(0.74, 0.145, 0.09), 0.03);
+  // 4. Dorsal cooling spine & twin utility cargo pods
+  float dRoof = sdRoundBox(p - vec3(0.0, 1.66, 0.35), vec3(0.56, 0.09, 1.38), 0.05);
+  dBody = smin(dBody, dRoof, 0.04);
+
+  float d = dBody;
+  matId = 0; // heavy industrial armor
+  if (dPods < d) { d = dPods; matId = 1; }
+  if (dGlass < d) { d = dGlass; matId = 2; }
+  return d;
+}
+
+vec3 normHopper(vec3 p) {
+  int dummy;
+  vec2 e = vec2(0.005, -0.005);
+  return normalize(
+    e.xyy * mapHopperBody(p + e.xyy, dummy) +
+    e.yyx * mapHopperBody(p + e.yyx, dummy) +
+    e.yxy * mapHopperBody(p + e.yxy, dummy) +
+    e.xxx * mapHopperBody(p + e.xxx, dummy)
+  );
+}
+
+bool evalHoverHopper(
+  vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank,
+  inout float bestT, inout vec3 outCol
+) {
+  vec3 lp, ld;
+  toLocal(ro, rd, center, yaw, pitch, bank, lp, ld);
+  vec3 bn;
+  vec2 env = boxHit(lp, ld, vec3(-1.62, 0.12, -2.55), vec3(1.62, 1.85, 2.55), bn);
+  if (env.y < 0.05 || env.x > bestT) return false;
+
+  float t = max(0.05, env.x);
+  float tEnd = min(env.y, bestT);
+  int matId = -1;
+  bool hit = false;
+  for (int i = 0; i < 24; i++) {
+    float d = mapHopperBody(lp + ld * t, matId);
+    if (d < 0.0045) { hit = true; break; }
+    t += d;
+    if (t > tEnd) break;
+  }
+  if (!hit || t >= bestT) return false;
+
+  vec3 hp = lp + ld * t;
+  vec3 nHit = normHopper(hp);
+  float wetS = uWetness * (1.0 - uDustMode * 0.85);
+  vec3 col = vec3(0.0);
+
+  if (matId == 2) {
+    // Panoramic dark bridge visor with warm amber interior cabin illumination (Ref 3!)
+    col = shadeVehPBR(hp, nHit, ld, vec3(0.002, 0.003, 0.005), 0.07, wetS, 1.0, t);
+    float cabin = smoothstep(0.68, 0.18, abs(hp.x)) * smoothstep(0.11, 0.02, abs(hp.y - 1.10));
+    float mullion = step(0.03, abs(hp.x)) * step(0.025, abs(abs(hp.x) - 0.38));
+    col += mix(uKeyWarm, vec3(1.0, 0.78, 0.45), 0.45) * cabin * mullion * 1.15;
+  } else if (matId == 1) {
+    // 4 Corner VTOL Thruster Pods w/ bright glowing annular cyan-white/amber rings!
+    col = shadeVehPBR(hp, nHit, ld, vec3(0.012, 0.015, 0.019), 0.36, wetS, 0.0, t);
+    float rRingXZ = length(vec2(abs(hp.x) - 1.26, abs(hp.z) - 1.56));
+    if (nHit.y < -0.45) {
+      float ring = exp(-pow((rRingXZ - 0.16) * 28.0, 2.0));
+      col = vec3(0.003, 0.004, 0.006) + mix(uKeyCool, vec3(0.88, 0.96, 1.0), 0.45) * (ring * 3.6 + exp(-rRingXZ * rRingXZ * 38.0) * 1.4);
+    }
+    if (abs(nHit.z) > 0.55) {
+      float rFace = length(vec2(abs(hp.x) - 1.26, hp.y - 0.54));
+      float ring = exp(-pow((rFace - 0.145) * 32.0, 2.0));
+      vec3 rCol = nHit.z < 0.0 ? mix(uKeyCool, vec3(0.88, 0.96, 1.0), 0.45) : uSignAlt;
+      col = mix(col, vec3(0.002, 0.003, 0.005), smoothstep(0.18, 0.12, rFace) * 0.9);
+      col += rCol * ring * 3.2;
+    }
+    if (abs(nHit.x) > 0.65 && abs(hp.y - 0.54) < 0.025) {
+      col += (hp.z < 0.0 ? uKeyWarm : uSignAlt) * 1.6;
+    }
+  } else {
+    // Weathered industrial charcoal-gunmetal armor panels w/ vertical ribs & subtle hazard trim
+    float rib = 0.78 + 0.22 * smoothstep(0.32, 0.52, fract(hp.z * 2.2));
+    float hazard = (abs(nHit.x) > 0.65 && abs(hp.y - 0.46) < 0.045 && abs(hp.z) < 1.15) ? step(0.5, fract((hp.z + hp.y) * 5.0)) : 0.0;
+    vec3 armorBase = mix(vec3(0.015, 0.018, 0.023) * rib, vec3(0.11, 0.072, 0.024), hazard * 0.65);
+    col = shadeVehPBR(hp, nHit, ld, armorBase, 0.42, wetS, 0.0, t);
+    // Chin twin white searchlight lenses (-Z)
+    if (nHit.z < -0.55 && hp.z < -2.10) {
+      float hl = smoothstep(0.18, 0.06, abs(abs(hp.x) - 0.56)) * smoothstep(0.08, 0.025, abs(hp.y - 0.62));
+      col += vec3(0.94, 0.97, 1.0) * hl * 4.8;
+    }
+    // Rear cargo door seam & twin vertical amber/crimson taillights (+Z)
+    if (nHit.z > 0.55 && hp.z > 2.10) {
+      float tl = smoothstep(0.05, 0.015, abs(abs(hp.x) - 0.72)) * smoothstep(0.28, 0.14, abs(hp.y - 1.02));
+      col += uSignAlt * tl * 4.2;
+      if (abs(hp.x) < 0.025 && hp.y > 0.45 && hp.y < 1.48) col *= 0.25;
+    }
+    // Blinking dorsal corner clearance beacons
+    if (nHit.y > 0.65 && abs(hp.x) > 0.45 && abs(hp.z - 1.55) < 0.18) {
+      float blink = 0.25 + 0.75 * smoothstep(0.2, 0.9, sin(uTime * 3.8 + center.z));
+      col += uSignAlt * blink * 4.2;
+    }
+  }
+
+  outCol = applyVehFog(col, t, center.y + hp.y);
+  bestT = t;
+  return true;
+}
+
+// Vehicle dispatcher (0 = LAPD Police Spinner, 1 = 2049 Stealth Wedge, 2 = Industrial Hover-Hopper)
+bool evalVehicle(
   vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, float vType, bool policeLights,
   inout float bestT, inout vec3 outCol
 ) {
-  if (vType > 0.5 && vType < 1.5) return evalSpinnerStealth(ro, rd, center, yaw, pitch, bank, center.y < 1.5, bestT, outCol);
+  if (vType > 1.5) return evalHoverHopper(ro, rd, center, yaw, pitch, bank, bestT, outCol);
+  if (vType > 0.5) return evalSpinnerStealth(ro, rd, center, yaw, pitch, bank, center.y < 1.5, bestT, outCol);
   return evalSpinnerPolice(ro, rd, center, yaw, pitch, bank, policeLights, bestT, outCol);
 }
 
@@ -4275,21 +4409,21 @@ void main() {
     float sz = iz * CELL_Z + 17.0 + (hash11(wz * 11.3) - 0.5) * 5.2;
     if (abs(sz - 950.0) < 12.0 || (side < 0.0 && abs(sz - 964.0) < 9.0)) continue;
     float sx = side * 5.38;
-    float vType = floor(hash11(wz * 17.13 + 3.7) * 3.0);
-    float yaw = (side > 0.0 ? 0.0 : PI) + (hash11(wz * 23.7) - 0.5) * 0.08;
-    float hover = (vType > 0.5 && vType < 1.5) ? 0.0 : (0.14 + 0.02 * sin(uTime * 1.9 + wz * 3.1));
-    evalVehiclePlaceholder(ro, rd, vec3(sx, hover, sz), yaw, 0.0, 0.0, vType, false, bestT, col);
+    float vType = mod(wz, 3.0);
+    float yaw = (side > 0.0 ? 0.0 : PI) + (hash11(wz * 23.7) - 0.5) * 0.07;
+    float hover = vType > 1.5 ? (0.30 + 0.03 * sin(uTime * 1.6 + wz * 2.3)) : (vType > 0.5 ? 0.0 : 0.06);
+    evalVehicle(ro, rd, vec3(sx, hover, sz), yaw, 0.0, 0.0, vType, false, bestT, col);
   }
 
   // Hero banking flyer (flanking corridor so it never parks awkwardly across Joi's face!)
   vec3 heroPos = vec3(5.2 + sin(uTime * 0.28) * 1.1, 24.5 + sin(uTime * 0.52) * 1.2, ro.z - 54.0 - 16.0 * sin(uTime * 0.17));
-  evalVehiclePlaceholder(ro, rd, heroPos, cos(uTime * 0.28) * 0.12, -0.03, -cos(uTime * 0.28) * 0.24, 0.0, false, bestT, col);
+  evalVehicle(ro, rd, heroPos, cos(uTime * 0.28) * 0.12, -0.03, -cos(uTime * 0.28) * 0.24, 0.0, false, bestT, col);
 
   // E-key Police Interceptor low-pass flyby
   if (uFlybyStrength > 0.02) {
     float fu = uFlybyPhase;
     vec3 fPos = vec3(sin(fu * PI * 2.0) * 2.1, 6.2 + pow((fu - 0.35) * 2.1, 2.0) * 6.5, ro.z + mix(28.0, -145.0, fu));
-    evalVehiclePlaceholder(ro, rd, fPos, cos(fu * PI * 2.0) * 0.25, -0.08, -cos(fu * PI * 2.0) * 0.32, 0.0, true, bestT, col);
+    evalVehicle(ro, rd, fPos, cos(fu * PI * 2.0) * 0.25, -0.08, -cos(fu * PI * 2.0) * 0.32, 0.0, true, bestT, col);
   }
 
   outCol = vec4(max(col, vec3(0.0)), 1.0);
@@ -6234,7 +6368,7 @@ function renderFrame(now) {
           const side = sRoll > 0.61 ? 1.0 : -1.0;
           const sz = iz * 32.0 + 17.0 + (hash11(wz * 11.3) - 0.5) * 5.2;
           if (Math.abs(sz - 950.0) < 12.0 || (side < 0.0 && Math.abs(sz - 964.0) < 9.0)) continue;
-          const vType = Math.floor(hash11(wz * 17.13 + 3.7) * 3.0);
+          const vType = wz % 3;
           out.push({ iz, wz, side, x: side * 5.38, z: sz, type: vType, dir: side > 0 ? -1 : 1 });
         }
         return out;
