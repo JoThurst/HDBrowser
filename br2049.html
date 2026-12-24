@@ -5052,34 +5052,49 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   return min(outHolo * distFade * uHolo * (1.0 - 0.22 * uDustMode), vec3(1.38));
 }
 
-/* ---------- Floating Projected Square Hologram Ads on Canyon Buildings (v74!) ---------- */
+/* ---------- Floating Projected Square Hologram Ads on Canyon Buildings (v75!) ---------- */
 vec3 shadeSquareHoloPanel(vec2 uv, float hitT, float seed, float faceBoost) {
   float pick = floor(hash12(vec2(seed * 7.3 + 1.9, seed * 13.7 + 4.1)) * 16.0);
   float aCol = mod(pick, 4.0);
   float aRow = floor(pick / 4.0);
 
+  // Subtle periodic glitch-refresh horizontal jitter on occasional panels
+  float gTick = floor(uTime * 3.4);
+  float gEvt = step(0.88, hash12(vec2(seed, gTick)));
+  float gShift = gEvt * (hash11(floor(uv.y * 16.0) + gTick * 2.9) - 0.5) * 0.045;
+  float fuS = clamp(uv.x + gShift, 0.01, 0.99);
+  float fvS = clamp(1.0 - uv.y, 0.01, 0.99);
+
   vec2 tileBase = vec2(aCol, aRow) * 0.25;
-  vec2 suv = tileBase + vec2(clamp(uv.x, 0.01, 0.99), clamp(1.0 - uv.y, 0.01, 0.99)) * 0.25;
+  vec2 suv = tileBase + vec2(fuS, fvS) * 0.25;
   vec4 ad = texture(uTexHoloAds, suv);
 
-  // Subtle palette-pure corporate color pairing (zero rainbow soup!)
+  // Subtle chromatic edge dispersion (cyan/magenta fringe at crisp vector edges)
+  float caOff = 0.004;
+  float aL = texture(uTexHoloAds, tileBase + vec2(clamp(fuS - caOff, 0.01, 0.99), fvS) * 0.25).a;
+  float aR = texture(uTexHoloAds, tileBase + vec2(clamp(fuS + caOff, 0.01, 0.99), fvS) * 0.25).a;
+
+  // Palette-pure corporate color pairing (zero rainbow soup!)
   float cPick = hash11(seed * 5.71 + 0.3);
-  vec3 cPrim = cPick < 0.42 ? uHoloCol : (cPick < 0.78 ? uHoloAlt : uKeyWarm);
-  vec3 cAcc  = cPick < 0.42 ? uHoloAlt : (cPick < 0.78 ? uHoloCol : uKeyCool);
+  vec3 cPrim = cPick < 0.44 ? uHoloCol : (cPick < 0.80 ? uHoloAlt : uKeyWarm);
+  vec3 cAcc  = cPick < 0.44 ? uHoloAlt : (cPick < 0.80 ? uHoloCol : uKeyCool);
 
   // Distance-safe analytic scanlines (ZERO divergent fwidth!)
   float pxSpan = hitT * 0.0045;
   float scanFade = smoothstep(2.0, 0.25, pxSpan);
-  float scan = mix(1.0, mix(0.74, 1.0, smoothstep(0.24, 0.54, fract(uv.y * 42.0 - uTime * 1.15))), scanFade);
+  float scan = mix(1.0, mix(0.74, 1.0, smoothstep(0.24, 0.54, fract(uv.y * 44.0 - uTime * 1.15))), scanFade);
 
-  float edgeFade = smoothstep(0.0, 0.03, uv.x) * smoothstep(1.0, 0.97, uv.x)
-                 * smoothstep(0.0, 0.03, uv.y) * smoothstep(1.0, 0.97, uv.y);
+  float edgeFade = smoothstep(0.0, 0.025, uv.x) * smoothstep(1.0, 0.975, uv.x)
+                 * smoothstep(0.0, 0.025, uv.y) * smoothstep(1.0, 0.975, uv.y);
 
-  vec3 veil = cPrim * (0.075 + 0.03 * (1.0 - uv.y));
-  vec3 core = cPrim * (ad.r * 1.38 + ad.b * 0.98) + cAcc * (ad.g * 1.32);
+  vec3 veil = cPrim * (0.085 + 0.032 * (1.0 - uv.y));
+  vec3 core = cPrim * (ad.r * 1.38 + ad.b * 1.02) + cAcc * (ad.g * 1.34);
+  vec3 caFringe = cPrim * max(0.0, aL - ad.a) * 0.55 + cAcc * max(0.0, aR - ad.a) * 0.55;
+  // Crisp horizontal anamorphic projector flare along top header rule
+  float hdrFlare = exp(-pow((uv.y - 0.94) * 34.0, 2.0)) * smoothstep(0.0, 0.14, uv.x) * smoothstep(1.0, 0.86, uv.x) * 0.22;
   float flick = 0.92 + 0.08 * sin(uTime * 2.4 + seed * 9.1);
-  float distFade = exp(-max(0.0, hitT - 28.0) * 0.0052);
-  return (veil + core * (0.38 + 0.94 * ad.a)) * edgeFade * scan * flick * distFade * faceBoost * uHolo * (1.0 - 0.16 * uDustMode);
+  float distFade = exp(-max(0.0, hitT - 32.0) * 0.0042);
+  return (veil + core * (0.40 + 0.94 * ad.a) + caFringe + cAcc * hdrFlare) * edgeFade * scan * flick * distFade * faceBoost * uHolo * (1.0 - 0.16 * uDustMode);
 }
 
 vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
@@ -5088,13 +5103,11 @@ vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
   float izStart = floor(ro.z / CELL_Z);
   float dirZ = rd.z < 0.0 ? -1.0 : 1.0;
 
-  for (int d = 0; d < 6; d++) {
+  for (int d = 0; d < 8; d++) {
     float iz = izStart + float(d) * dirZ;
     float wz = wrapIZ(int(iz));
     float cz = (iz + 0.5) * CELL_Z;
     float joiClear = abs(mod(cz - 112.0 + 192.0, 384.0) - 192.0);
-    if (joiClear < 36.0) continue; // Keep JOI portrait silhouette completely clear!
-
     float ledRoll = hash11(wz * 4.71 + 0.9);
     float ledSide = (mod(wz, 2.0) < 0.5) ? 1.0 : -1.0;
     float br = hash11(wz * 3.17 + 1.2);
@@ -5102,46 +5115,85 @@ vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
     for (int s = -1; s <= 1; s += 2) {
       float sx = float(s);
       float cellSeed = wz * 1.37 + sx * 4.19;
+      float cPick = hash11((cellSeed + 11.3) * 5.71 + 0.3);
+      vec3 beamTint = cPick < 0.44 ? uHoloCol : (cPick < 0.80 ? uHoloAlt : uKeyWarm);
 
-      // 1. Wall-parallel floating square hologram ad (~1.5m proud of dark concrete/obsidian facade!)
+      // 1. Wall-parallel floating square hologram ad (~1.6m proud of dark obsidian/concrete facade!)
       bool hasLED = (ledRoll > 0.54 && sx * ledSide > 0.0);
       float wpRoll = hash12(vec2(wz * 2.13, sx * 5.7 + 1.1));
-      if (!hasLED && wpRoll > 0.42 && abs(rd.x) > 0.05) {
-        float px = sx * 9.55;
+      if (!hasLED && wpRoll > 0.18 && abs(rd.x) > 0.04) {
+        float px = sx * 9.35;
         float tx = (px - ro.x) / rd.x;
-        if (tx > 2.0 && tx < maxT && tx < 195.0) {
+        float sz = 7.4 + fract(wpRoll * 9.3) * 1.8;
+        float hz = iz * CELL_Z + 16.0 + (hash12(vec2(wz * 3.7, sx)) - 0.5) * 4.2;
+        float hy = 13.8 + fract(wpRoll * 5.1) * 13.5 + sin(uTime * 0.85 + cellSeed) * 0.16;
+        // Never cover JOI's face/bust height on her exact block
+        bool skipJoi = (joiClear < 16.0 && hy > 20.0);
+        if (!skipJoi && tx > 2.0 && tx < maxT && tx < 230.0) {
           vec3 hp = ro + rd * tx;
-          float sz = 7.6 + fract(wpRoll * 9.3) * 1.6;
-          float hz = iz * CELL_Z + 16.0 + (hash12(vec2(wz * 3.7, sx)) - 0.5) * 4.5;
-          float hy = 18.5 + fract(wpRoll * 5.1) * 12.0 + sin(uTime * 0.85 + cellSeed) * 0.16;
           vec2 uv = vec2((hp.z - (hz - sz * 0.5)) / sz, (hp.y - (hy - sz * 0.5)) / sz);
           if (sx < 0.0) uv.x = 1.0 - uv.x;
           if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
-            acc += shadeSquareHoloPanel(uv, tx, cellSeed + 11.3, 0.92);
+            acc += shadeSquareHoloPanel(uv, tx, cellSeed + 11.3, 0.96);
+          }
+          // Subtle glowing projector fan connecting concrete host wall back to floating square corners!
+          float tMid = (sx * 10.6 - ro.x) / rd.x;
+          if (tMid > 2.0 && tMid < maxT && tMid < 140.0) {
+            vec3 mp = ro + rd * tMid;
+            float dZm = abs(mp.z - hz) / (sz * 0.55);
+            float dYm = abs(mp.y - hy) / (sz * 0.55);
+            float fan = exp(-(dZm * dZm + dYm * dYm) * 1.8) * smoothstep(1.4, 0.0, max(dZm, dYm) - 0.5);
+            acc += beamTint * fan * 0.14 * uHolo * (1.0 - 0.25 * uDustMode);
           }
         }
       }
 
-      // 2. Cantilevered boulevard-facing (head-on) square hologram ad (strictly |x| >= 7.15, clear of Spinner lanes!)
+      // 2. Cantilevered boulevard-facing (head-on) square hologram ad (|x| >= 7.05, clear of Spinner lanes & JOI!)
       float cantRoll = hash12(vec2(wz * 3.91 + 0.7, sx * 2.7 + 8.3));
       float cantSide = (mod(wz, 2.0) < 0.5) ? -1.0 : 1.0;
-      if (cantRoll > 0.46 && sx * cantSide > 0.0 && br <= 0.72 && abs(rd.z) > 0.05 && joiClear > 40.0) {
-        float czAd = iz * CELL_Z + 11.0 + fract(cantRoll * 7.1) * 9.0;
+      if (cantRoll > 0.28 && sx * cantSide > 0.0 && br <= 0.72 && abs(rd.z) > 0.04 && joiClear > 28.0) {
+        float czAd = iz * CELL_Z + 12.0 + fract(cantRoll * 7.1) * 8.0;
         float tz = (czAd - ro.z) / rd.z;
-        if (tz > 3.5 && tz < maxT && tz < 195.0) {
+        if (tz > 4.0 && tz < maxT && tz < 230.0) {
           vec3 hp = ro + rd * tz;
-          float sz = 4.2 + fract(cantRoll * 11.7) * 0.9;
-          float cxAd = sx * (7.15 + sz * 0.5);
-          float cyAd = 15.8 + fract(cantRoll * 4.3) * 13.5 + sin(uTime * 0.95 + cellSeed * 1.3) * 0.18;
+          float sz = 4.6 + fract(cantRoll * 11.7) * 1.0;
+          float cxAd = sx * (7.05 + sz * 0.5);
+          float cyAd = 13.8 + fract(cantRoll * 4.3) * 13.0 + sin(uTime * 0.95 + cellSeed * 1.3) * 0.18;
           vec2 uv = vec2((hp.x - (cxAd - sz * 0.5)) / sz, (hp.y - (cyAd - sz * 0.5)) / sz);
           if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
-            acc += shadeSquareHoloPanel(uv, tz, cellSeed + 27.1, 1.08);
+            acc += shadeSquareHoloPanel(uv, tz, cellSeed + 27.1, 1.12);
+          }
+        }
+      }
+
+      // 3. Rooftop corner ascending 2-3-tile square hologram mini-stack (echoes far arcology in 07 Spinner Lane!)
+      float stackRoll = hash12(vec2(wz * 6.13 + 2.7, sx * 3.9 + 5.1));
+      if (stackRoll > 0.42 && joiClear > 24.0 && abs(rd.z) > 0.04) {
+        float czSt = iz * CELL_Z + 10.0 + fract(stackRoll * 5.9) * 12.0;
+        float tzSt = (czSt - ro.z) / rd.z;
+        if (tzSt > 8.0 && tzSt < maxT && tzSt < 260.0) {
+          vec3 sp = ro + rd * tzSt;
+          float sSz = 5.4 + fract(stackRoll * 3.7) * 1.4;
+          float sPitch = sSz * 1.24;
+          float nTiles = stackRoll > 0.72 ? 3.0 : 2.0;
+          float xSt = sx * (13.4 + sSz * 0.5);
+          float yBase = 56.0 + fract(stackRoll * 13.1) * 16.0;
+          float stackH = nTiles * sPitch;
+          float ly = sp.y - yBase;
+          if (ly >= 0.0 && ly <= stackH && abs(sp.x - xSt) <= sSz * 0.5) {
+            float tIdx = floor(ly / sPitch);
+            float tV = fract(ly / sPitch);
+            float adV = (tV - 0.10) / 0.80;
+            float uS = (sp.x - (xSt - sSz * 0.5)) / sSz;
+            if (adV >= 0.0 && adV <= 1.0) {
+              acc += shadeSquareHoloPanel(vec2(uS, adV), tzSt, cellSeed + 41.3 + tIdx * 3.1, 0.94);
+            }
           }
         }
       }
     }
   }
-  return min(acc, vec3(1.65));
+  return min(acc, vec3(1.80));
 }
 
 void main() {
