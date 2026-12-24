@@ -4348,9 +4348,17 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   float tPlane = (baseZ - ro.z) / rd.z;
   if (tPlane <= 6.0 || tPlane > 360.0) return vec3(0.0);
 
-  vec3 wp = ro + rd * tPlane;
-  vec2 uv = vec2((wp.x - origin.x) / (halfW * 2.0) + 0.5, 1.0 - (wp.y - origin.y) / hH);
+  vec3 wpPlane = ro + rd * tPlane;
+  vec3 wp = wpPlane;
+  vec2 uvPlane = vec2((wpPlane.x - origin.x) / (halfW * 2.0) + 0.5, 1.0 - (wpPlane.y - origin.y) / hH);
+  vec2 uv = uvPlane;
   if (uv.x < -0.22 || uv.x > 1.22 || uv.y < -0.22 || uv.y > 1.22) return vec3(0.0);
+
+  // Hoist screen-space derivatives BEFORE any early-return branch (clean HLSL/D3D11 gradient perf!)
+  float scanPhasePlane = wpPlane.y * 6.4 - uTime * 0.62;
+  float scanAA = max(0.06, fwidth(scanPhasePlane) * 0.70);
+  float microPhaseX = wpPlane.x * 16.0;
+  float microFW = fwidth(microPhaseX);
 
   // Iterative parallax surface lock using smoothly-blurred zCenter (zero hard-edge artifacts!)
   float tHit = tPlane;
@@ -4367,48 +4375,70 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
 
   if (tHit <= 2.0 || tHit >= maxT || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec3(0.0);
 
-  // Subtle horizontal glitch micro-jitter near her wrist/forearm (matching BR2049 Ref still!)
-  float glitchBand = smoothstep(0.64, 0.665, uv.y) * smoothstep(0.735, 0.710, uv.y)
-                   * smoothstep(0.50, 0.54, uv.x) * smoothstep(0.69, 0.65, uv.x);
+  // Living organic micro-animation (active continuously even when camera walk is paused!)
+  float breath = sin(uTime * 1.15) * 0.0035 * smoothstep(0.42, 0.82, uv.y);
+  float hairSway = sin(uTime * 1.45 + uv.y * 7.0) * 0.0030 * smoothstep(0.48, 0.16, uv.x) * smoothstep(0.28, 0.66, uv.y);
+  float tipDrift = sin(uTime * 0.92) * 0.0028 * smoothstep(0.58, 0.88, uv.x);
+  vec2 uvAnim = vec2(uv.x + hairSway, uv.y + breath + tipDrift);
+
+  // Subtle horizontal glitch micro-jitter near her wrist/forearm (in flat uvPlane space!)
+  float glitchBand = smoothstep(0.64, 0.665, uvPlane.y) * smoothstep(0.735, 0.710, uvPlane.y)
+                   * smoothstep(0.50, 0.54, uvPlane.x) * smoothstep(0.69, 0.65, uvPlane.x);
   float gTick = floor(uTime * 4.5);
   float gActive = smoothstep(0.55, 0.92, sin(uTime * 2.1) * 0.5 + 0.5);
-  float gShift = glitchBand * gActive * (hash11(floor(uv.y * 68.0) + gTick * 3.7) - 0.5) * 0.012;
-  vec2 uvG = vec2(clamp(uv.x + gShift, 0.0, 1.0), uv.y);
+  float gShift = glitchBand * gActive * (hash11(floor(uvPlane.y * 68.0) + gTick * 3.7) - 0.5) * 0.011;
+  vec2 uvG = clamp(vec2(uvAnim.x + gShift, uvAnim.y), 0.0, 1.0);
 
   vec4 colD = texture(uTexJoiCol, uvG);
   vec4 geoD = texture(uTexJoiGeom, uvG);
-  float edgeFade = smoothstep(0.0, 0.06, uv.x) * smoothstep(1.0, 0.94, uv.x)
-                 * smoothstep(0.0, 0.03, uv.y) * smoothstep(1.0, 0.84, uv.y);
+  float edgeFade = smoothstep(0.0, 0.06, uvPlane.x) * smoothstep(1.0, 0.94, uvPlane.x)
+                 * smoothstep(0.0, 0.03, uvPlane.y) * smoothstep(1.0, 0.84, uvPlane.y);
   float alpha = colD.a * edgeFade;
 
-  // --- Sweeping Left-Trailing Cyan-Blue & Indigo Projection Light-Streaks (Ref 1!) ---
+  // --- Sweeping Left-Trailing Cyan-Blue & Indigo Streaks + Razor-Straight Pink Flares (uvPlane!) ---
   vec3 optFx = vec3(0.0);
-  if (uv.x < 0.50 && uv.y > 0.04 && uv.y < 0.88) {
-    float rowNoise = 0.55 * hash11(floor(uv.y * 190.0)) + 0.45 * hash11(floor(uv.y * 74.0) + 13.7);
-    float trailMask = smoothstep(0.50, 0.24, uv.x) * smoothstep(0.0, 0.16, uv.x);
-    // Hair-zone sweeping cyan/indigo streaks extending cleanly into night mist left of crown
-    float hairBand = smoothstep(0.04, 0.14, uv.y) * smoothstep(0.54, 0.34, uv.y);
-    float hairStreak = trailMask * hairBand * (0.28 + 0.72 * rowNoise) * (0.65 + 0.35 * sin(uv.y * 24.0 + uTime * 0.4));
+  if (uvPlane.x < 0.50 && uvPlane.y > 0.04 && uvPlane.y < 0.88) {
+    float rowNoise = 0.55 * hash11(floor(uvPlane.y * 190.0)) + 0.45 * hash11(floor(uvPlane.y * 74.0) + 13.7);
+    float trailMask = smoothstep(0.50, 0.24, uvPlane.x) * smoothstep(0.0, 0.16, uvPlane.x);
+    float hairBand = smoothstep(0.04, 0.14, uvPlane.y) * smoothstep(0.54, 0.34, uvPlane.y);
+    float hairStreak = trailMask * hairBand * (0.28 + 0.72 * rowNoise) * (0.65 + 0.35 * sin(uvPlane.y * 24.0 + uTime * 0.4));
     vec3 trailCol = mix(uHoloCol * vec3(0.28, 0.52, 0.92), uHoloCol * vec3(0.75, 0.94, 1.0), rowNoise * 0.65);
-    optFx += trailCol * hairStreak * (0.34 * (1.0 - alpha * 0.62));
-    // Soft shoulder-zone violet-magenta leftward streak tail
-    float shBand = smoothstep(0.46, 0.58, uv.y) * smoothstep(0.86, 0.70, uv.y);
-    float shStreak = smoothstep(0.36, 0.12, uv.x) * smoothstep(0.0, 0.10, uv.x) * shBand * (0.3 + 0.7 * rowNoise);
+    optFx += trailCol * hairStreak * (0.34 * (1.0 - alpha * 0.64));
+    float shBand = smoothstep(0.46, 0.58, uvPlane.y) * smoothstep(0.86, 0.70, uvPlane.y);
+    float shStreak = smoothstep(0.36, 0.12, uvPlane.x) * smoothstep(0.0, 0.10, uvPlane.x) * shBand * (0.3 + 0.7 * rowNoise);
     optFx += mix(uHoloAlt, uHoloCol, 0.25) * shStreak * 0.20 * (1.0 - alpha * 0.55);
   }
 
-  // --- Razor-Thin Horizontal Hot-Pink / White-Rose Anamorphic Projector Flares ---
-  float flare1 = exp(-pow((uv.y - 0.562) * 145.0, 2.0)) * smoothstep(0.0, 0.18, uv.x) * smoothstep(0.66, 0.24, uv.x);
-  float flare2 = exp(-pow((uv.y - 0.664) * 165.0, 2.0)) * smoothstep(0.42, 0.56, uv.x) * smoothstep(0.95, 0.70, uv.x);
-  float flare3 = exp(-pow((uv.y - 0.768) * 195.0, 2.0)) * smoothstep(0.10, 0.32, uv.x) * smoothstep(0.84, 0.56, uv.x);
+  // Razor-straight horizontal hot-pink / white-rose anamorphic projector flares!
+  float flare1 = exp(-pow((uvPlane.y - 0.558) * 185.0, 2.0)) * smoothstep(0.0, 0.18, uvPlane.x) * smoothstep(0.66, 0.24, uvPlane.x);
+  float flare2 = exp(-pow((uvPlane.y - 0.654) * 210.0, 2.0)) * smoothstep(0.44, 0.58, uvPlane.x) * smoothstep(0.95, 0.72, uvPlane.x);
+  float flare3 = exp(-pow((uvPlane.y - 0.758) * 240.0, 2.0)) * smoothstep(0.10, 0.32, uvPlane.x) * smoothstep(0.84, 0.56, uvPlane.x);
   vec3 flareCol = mix(uHoloAlt, vec3(1.0, 0.88, 0.94), 0.52);
-  optFx += flareCol * (flare1 * 0.34 + flare2 * 0.42 + flare3 * 0.22);
+  optFx += flareCol * (flare1 * 0.30 + flare2 * 0.38 + flare3 * 0.18);
 
-  // --- Subtle Translucent Rectangular Wrist Glitch Blocks (matching reference wrist artifact!) ---
-  vec2 gCell = floor(vec2(uv.x * 58.0, uv.y * 46.0));
+  // Subtle translucent rectangular wrist glitch blocks
+  vec2 gCell = floor(vec2(uvPlane.x * 58.0, uvPlane.y * 46.0));
   float gHash = hash12(gCell + gTick * 0.73);
-  float gBlk = glitchBand * smoothstep(0.72, 0.95, gHash) * (0.45 + 0.55 * gActive);
-  optFx += mix(uHoloAlt, vec3(0.94, 0.92, 1.0), 0.65) * gBlk * 0.46;
+  float gBlk = glitchBand * smoothstep(0.76, 0.96, gHash) * (0.45 + 0.55 * gActive);
+  optFx += mix(uHoloAlt, vec3(0.94, 0.92, 1.0), 0.65) * gBlk * 0.42;
+
+  // --- Floating 3D Pinpoint Holographic Dust / Micro-Sparkle Motes (1-2px crisp glints!) ---
+  float mEnv = smoothstep(0.02, 0.18, uvPlane.x) * smoothstep(0.98, 0.82, uvPlane.x)
+             * smoothstep(0.02, 0.16, uvPlane.y) * smoothstep(0.92, 0.72, uvPlane.y);
+  vec2 mUv1 = uvPlane * 26.0 + vec2(uTime * 0.14, -uTime * 0.08);
+  vec2 mId1 = floor(mUv1);
+  vec2 mF1  = fract(mUv1) - 0.5;
+  vec2 mJ1  = (hash22(mId1 + 3.1) - 0.5) * 0.72;
+  float mS1 = hash12(mId1 + 17.3);
+  float mote1 = exp(-dot(mF1 - mJ1, mF1 - mJ1) * 520.0) * step(0.87, mS1) * (0.45 + 0.55 * sin(uTime * 3.2 + mS1 * 40.0));
+  vec2 mUv2 = uvPlane * 44.0 + vec2(-uTime * 0.09, -uTime * 0.13);
+  vec2 mId2 = floor(mUv2);
+  vec2 mF2  = fract(mUv2) - 0.5;
+  vec2 mJ2  = (hash22(mId2 + 9.7) - 0.5) * 0.74;
+  float mS2 = hash12(mId2 + 41.9);
+  float mote2 = exp(-dot(mF2 - mJ2, mF2 - mJ2) * 680.0) * step(0.90, mS2) * (0.40 + 0.60 * sin(uTime * 2.6 + mS2 * 30.0));
+  vec3 moteCol = mix(uHoloAlt, mix(uHoloCol, vec3(0.95, 0.99, 1.0), 0.65), step(0.5, mS1));
+  optFx += moteCol * (mote1 * 0.52 + mote2 * 0.42) * mEnv;
 
   if (alpha < 0.005) {
     float distFadeFx = exp(-max(0.0, tHit - 55.0) * 0.0020);
@@ -4419,11 +4449,6 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   float caShift = 0.0018 * (0.4 + 0.6 * smoothstep(0.0, 0.35, 1.0 - alpha));
   float alpL = texture(uTexJoiCol, clamp(uvG + vec2(-caShift, 0.0), 0.0, 1.0)).a * edgeFade;
   float alpR = texture(uTexJoiCol, clamp(uvG + vec2( caShift, 0.0), 0.0, 1.0)).a * edgeFade;
-
-  // Soft secondary volumetric depth echo slightly behind surface
-  vec2 uvBack = uvG + (rd.xy / max(0.18, abs(rd.z))) * (0.95 / (halfW * 2.0));
-  float backAlpha = (uvBack.x > 0.0 && uvBack.x < 1.0 && uvBack.y > 0.0 && uvBack.y < 1.0)
-                  ? texture(uTexJoiCol, uvBack).a * edgeFade * 0.16 : 0.0;
 
   vec2 nxy = geoD.ba * 2.0 - 1.0;
   float nz = sqrt(max(0.10, 1.0 - dot(nxy, nxy)));
@@ -4446,6 +4471,12 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   float isHair = smoothstep(0.68, 0.80, matId);
   float isEye  = smoothstep(0.54, 0.62, matId) * (1.0 - isHair);
   float isLip  = smoothstep(0.41, 0.47, matId) * (1.0 - smoothstep(0.51, 0.56, matId));
+
+  // Natural periodic eye-blink (~5.5s cycle, crisp 0.18s lid close)
+  float blinkCycle = mod(uTime + 1.2, 5.5);
+  float blinkAmt = smoothstep(0.0, 0.07, blinkCycle) * smoothstep(0.19, 0.11, blinkCycle);
+  float eyeZone = smoothstep(0.47, 0.49, uvG.x) * smoothstep(0.525, 0.505, uvG.x)
+                * smoothstep(0.28, 0.292, uvG.y) * smoothstep(0.31, 0.298, uvG.y);
 
   // Rich velvety BR2049 dual-tone skin: deep plum-violet shadow -> saturated rose-magenta -> peach-pink key
   vec3 skinDark = uHoloAlt * vec3(0.14, 0.03, 0.22);
@@ -4471,24 +4502,22 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   vec3 H = normalize(V + normalize(vec3(-0.30, 0.56, 0.77)));
   float tDotH = dot(hairT, H);
   float aniso = pow(sqrt(max(0.0, 1.0 - tDotH * tDotH)), 16.0) * smoothstep(0.32, 0.82, lum);
-  hairCol += mix(uHoloCol, vec3(0.90, 0.98, 1.0), 0.56) * aniso * 0.36 * isHair;
+  hairCol += mix(uHoloCol, vec3(0.90, 0.98, 1.0), 0.56) * aniso * 0.34 * isHair;
 
   vec3 baseCol = mix(skinCol, hairCol, isHair);
-  baseCol = mix(baseCol, vec3(0.04, 0.012, 0.07) + uHoloAlt * 0.04, isEye * 0.92);
+  float effEye = clamp(isEye + blinkAmt * eyeZone * 0.82, 0.0, 1.0);
+  baseCol = mix(baseCol, vec3(0.04, 0.012, 0.07) + uHoloAlt * 0.04, effEye * 0.92);
 
-  // View-dependent Fresnel rim glow + micro-specular glints (catchlight, lower lip, nose tip, fingertip)
+  // View-dependent Fresnel rim glow + micro-specular glints (catchlight fades smoothly during blink!)
   vec3 rimTint  = mix(mix(uHoloAlt, vec3(1.0, 0.82, 0.92), 0.45), mix(uHoloCol, vec3(0.86, 0.98, 1.0), 0.48), isHair);
   vec3 specTint = mix(mix(uHoloAlt, vec3(1.0, 0.94, 0.98), 0.70), mix(uHoloCol, vec3(0.92, 0.99, 1.0), 0.62), isHair);
-  baseCol += rimTint * fres * 0.44 + specTint * specM * 0.78;
+  float effSpec = specM * (1.0 - blinkAmt * eyeZone);
+  baseCol += rimTint * fres * 0.42 + specTint * effSpec * 0.78;
 
   // Dual-frequency anti-aliased horizontal scanlines + close-up micro-pixel lenticular grid (zero Moire!)
-  float scanPhase = wp.y * 6.4 - uTime * 0.62;
-  float scanAA = max(0.06, fwidth(scanPhase) * 0.70);
-  float fineScan = mix(0.79, 1.0, smoothstep(0.24 - scanAA, 0.54 + scanAA, fract(scanPhase)));
-  float macroScan = 0.93 + 0.07 * sin(wp.y * 1.45 - uTime * 0.85);
-  // Subtle micro-pixel lenticular lattice visible cleanly up close, auto-faded at distance
-  float microPhaseX = wp.x * 16.0;
-  float microFade = clamp(1.0 - max(fwidth(microPhaseX) * 1.4, (tHit - 62.0) * 0.025), 0.0, 1.0);
+  float fineScan = mix(0.79, 1.0, smoothstep(0.24 - scanAA, 0.54 + scanAA, fract(scanPhasePlane)));
+  float macroScan = 0.93 + 0.07 * sin(wpPlane.y * 1.45 - uTime * 0.85);
+  float microFade = clamp(1.0 - max(microFW * 1.4, (tHit - 62.0) * 0.025), 0.0, 1.0);
   float microGrid = mix(1.0, mix(0.86, 1.0, smoothstep(0.18, 0.48, fract(microPhaseX))), microFade * 0.75);
   float scan = fineScan * macroScan * microGrid;
 
@@ -4496,10 +4525,9 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   float sssVis = smoothstep(0.14, 0.86, lum) * 0.52 + fres * 0.36 + isEye * 0.45 + isHair * 0.24;
   float bodyOpacity = clamp(alpha * mix(0.42, 0.92, sssVis), 0.0, 0.95);
 
-  vec3 caFringe = uHoloCol * max(0.0, alpL - alpha) * 0.55 + uHoloAlt * max(0.0, alpR - alpha) * 0.55;
-  vec3 backGlow = mix(uHoloAlt, uHoloCol, isHair) * backAlpha * 0.22;
+  vec3 caFringe = uHoloCol * max(0.0, alpL - alpha) * 0.52 + uHoloAlt * max(0.0, alpR - alpha) * 0.52;
 
-  vec3 outHolo = (baseCol * bodyOpacity + backGlow + caFringe) * scan + optFx;
+  vec3 outHolo = (baseCol * bodyOpacity + caFringe) * scan + optFx;
   outHolo = (vec3(1.0) - exp(-outHolo * 1.15)) * 1.06;
   float distFade = exp(-max(0.0, tHit - 55.0) * 0.0020);
   return min(outHolo * distFade * uHolo * (1.0 - 0.22 * uDustMode), vec3(1.38));
