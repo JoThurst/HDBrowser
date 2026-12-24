@@ -2512,11 +2512,12 @@ vec3 evalOneTipHoloColumn(
       vec3 cPrim = mix(colPrimBase, colAltBase, palSwap * 0.80);
       vec3 cAcc  = mix(colAltBase, mix(colPrimBase, uKeyWarm, 0.40), palSwap * 0.72);
 
-      // Crisp luminous graphic core + slightly cooler wireframe registration brackets (balanced Deakins HDR)
-      vec3 coreCol = cPrim * (ad.r * 1.24 + ad.b * 0.94) + cAcc * (ad.g * 1.18);
+      // Crisp luminous graphic core + slightly cooler wireframe registration brackets (balanced Deakins HDR + Vegas roll-off!)
+      float dustCalm = mix(1.0, 0.70, uDustMode);
+      vec3 coreCol = (cPrim * (ad.r * 1.24 + ad.b * 0.94) + cAcc * (ad.g * 1.18)) * dustCalm;
       vec3 caFringe = colPrimBase * max(0.0, aL - ad.a) * 0.58 + colAltBase * max(0.0, aR - ad.a) * 0.58;
       // Restrained translucent glass veil inside the square panel so graphics keep rich dark contrast
-      vec3 veil = cPrim * (0.068 + 0.028 * (1.0 - adV));
+      vec3 veil = cPrim * (0.068 + 0.028 * (1.0 - adV)) * mix(1.0, 0.42, uDustMode);
       // Razor-thin horizontal anamorphic flare along the top header rule of bright tiles
       float hdrFlare = exp(-pow((adV - 0.94) * 32.0, 2.0)) * smoothstep(0.0, 0.14, fu) * smoothstep(1.0, 0.86, fu) * 0.18;
       float flick = 0.92 + 0.08 * sin(uTime * 2.1 + tileIdx * 4.3 + sideSeed * 5.0);
@@ -3926,7 +3927,7 @@ vec3 evalHoloAdsRefl(vec3 ro, vec3 rd, float maxT) {
       if (!hasLED && wpRoll > 0.18 && abs(rd.x) > 0.05) {
         float tx = (sx * 9.35 - ro.x) / rd.x;
         float sz = 7.4 + fract(wpRoll * 9.3) * 1.8;
-        float hz = iz * CELL_Z + 16.0 + (hash12(vec2(wz * 3.7, sx)) - 0.5) * 4.2;
+        float hz = iz * CELL_Z + 18.2 + (hash12(vec2(wz * 3.7, sx)) - 0.5) * 4.0;
         float hy = 13.8 + fract(wpRoll * 5.1) * 13.5;
         if (!(joiClear < 16.0 && hy > 20.0) && tx > 2.0 && tx < maxT && tx < 160.0) {
           vec3 hp = ro + rd * tx;
@@ -3947,13 +3948,13 @@ vec3 evalHoloAdsRefl(vec3 ro, vec3 rd, float maxT) {
       float cantSide = (mod(wz, 2.0) < 0.5) ? -1.0 : 1.0;
       bool rightBalance = (!hasLED && sx > 0.0 && cantRoll > 0.42);
       if ((rightBalance || (cantRoll > 0.28 && sx * cantSide > 0.0)) && br <= 0.72 && abs(rd.z) > 0.05 && joiClear > 28.0) {
-        float czAd = iz * CELL_Z + 12.0 + fract(cantRoll * 7.1) * 8.0;
+        float czAd = iz * CELL_Z + 9.8 + fract(cantRoll * 7.1) * 6.5;
         float tz = (czAd - ro.z) / rd.z;
         if (tz > 4.0 && tz < maxT && tz < 160.0) {
           vec3 hp = ro + rd * tz;
           float sz = 4.6 + fract(cantRoll * 11.7) * 1.0;
           float cxAd = sx * (7.05 + sz * 0.5);
-          float cyAd = 16.8 + fract(cantRoll * 4.3) * 12.0;
+          float cyAd = 17.6 + fract(cantRoll * 4.3) * 11.2;
           vec2 uv = vec2((hp.x - (cxAd - sz * 0.5)) / sz, (hp.y - (cyAd - sz * 0.5)) / sz);
           if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
             float seed = cellSeed + 27.1;
@@ -5159,9 +5160,9 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   float microGrid = mix(1.0, mix(0.86, 1.0, smoothstep(0.18, 0.48, fract(microPhaseX))), microFade * 0.75);
   float scan = fineScan * macroScan * microGrid;
 
-  // Subsurface depth translucency: darker torso/shadow interior reveals rainy city behind her!
-  float sssVis = smoothstep(0.14, 0.86, lum) * 0.52 + fres * 0.36 + isEye * 0.45 + isHair * 0.24 + isWord * 0.55;
-  float bodyOpacity = clamp(alpha * mix(0.42, 0.94, sssVis), 0.0, 0.96);
+  // Subsurface depth translucency: firmer face/portrait core so far sky columns don't bleed through JOI's nose/jaw (v79!)
+  float sssVis = smoothstep(0.14, 0.86, lum) * 0.56 + fres * 0.34 + isEye * 0.52 + isHair * 0.30 + isWord * 0.58;
+  float bodyOpacity = clamp(alpha * mix(0.56, 0.98, sssVis), 0.0, 0.98);
 
   float caBoost = 0.52 + isWord * 0.55;
   vec3 caFringe = uHoloCol * max(0.0, alpL - alpha) * caBoost + uHoloAlt * max(0.0, alpR - alpha) * caBoost;
@@ -5245,7 +5246,7 @@ vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
         float px = sx * 9.35;
         float tx = (px - ro.x) / rd.x;
         float sz = 7.4 + fract(wpRoll * 9.3) * 1.8;
-        float hz = iz * CELL_Z + 16.0 + (hash12(vec2(wz * 3.7, sx)) - 0.5) * 4.2;
+        float hz = iz * CELL_Z + 18.2 + (hash12(vec2(wz * 3.7, sx)) - 0.5) * 4.0;
         float hy = 13.8 + fract(wpRoll * 5.1) * 13.5 + sin(uTime * 0.85 + cellSeed) * 0.16;
         // Never cover JOI's face/bust height on her exact block
         bool skipJoi = (joiClear < 16.0 && hy > 20.0);
@@ -5273,13 +5274,13 @@ vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
       float cantSide = (mod(wz, 2.0) < 0.5) ? -1.0 : 1.0;
       bool rightBalance = (!hasLED && sx > 0.0 && cantRoll > 0.42);
       if ((rightBalance || (cantRoll > 0.28 && sx * cantSide > 0.0)) && br <= 0.72 && abs(rd.z) > 0.04 && joiClear > 28.0) {
-        float czAd = iz * CELL_Z + 12.0 + fract(cantRoll * 7.1) * 8.0;
+        float czAd = iz * CELL_Z + 9.8 + fract(cantRoll * 7.1) * 6.5;
         float tz = (czAd - ro.z) / rd.z;
         if (tz > 4.0 && tz < maxT && tz < 230.0) {
           vec3 hp = ro + rd * tz;
           float sz = 4.6 + fract(cantRoll * 11.7) * 1.0;
           float cxAd = sx * (7.05 + sz * 0.5);
-          float cyAd = 16.8 + fract(cantRoll * 4.3) * 12.0 + sin(uTime * 0.95 + cellSeed * 1.3) * 0.18;
+          float cyAd = 17.6 + fract(cantRoll * 4.3) * 11.2 + sin(uTime * 0.95 + cellSeed * 1.3) * 0.18;
           vec2 uv = vec2((hp.x - (cxAd - sz * 0.5)) / sz, (hp.y - (cyAd - sz * 0.5)) / sz);
           if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
             acc += shadeSquareHoloPanel(uv, tz, cellSeed + 27.1, 1.10);
@@ -5287,9 +5288,9 @@ vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
         }
       }
 
-      // 3. Rooftop corner ascending 2-3-tile square hologram mini-stack on visible parapet edge (07 Spinner Lane!)
+      // 3. Rooftop corner ascending 2-3-tile square hologram mini-stack on visible parapet edge (keep JOI skirt 100% clear!)
       float stackRoll = hash12(vec2(wz * 6.13 + 2.7, sx * 3.9 + 5.1));
-      if (stackRoll > 0.36 && joiClear > 24.0 && abs(rd.z) > 0.04) {
+      if (stackRoll > 0.36 && joiClear > 56.0 && abs(rd.z) > 0.04) {
         float czSt = iz * CELL_Z + 10.0 + fract(stackRoll * 5.9) * 12.0;
         float tzSt = (czSt - ro.z) / rd.z;
         if (tzSt > 8.0 && tzSt < maxT && tzSt < 260.0) {
