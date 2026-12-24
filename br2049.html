@@ -2215,6 +2215,7 @@ uniform sampler2D uTexRGD;
 uniform sampler2D uTexRGN;
 uniform sampler2D uTexAO;
 uniform sampler2D uTexSigns;
+uniform sampler2D uTexHoloAds;
 
 uniform vec2  uRes;
 uniform float uTime;
@@ -2415,6 +2416,95 @@ bool hitBatteredPrism(
   return false;
 }
 
+/* ---------- Analytical 3D Twin-Tip Infinite Sky Hologram Columns (v71!) ---------- */
+vec3 evalOneTipHoloColumn(
+  vec3 roA, vec3 rd, float cx, float cz, float yBase, float hw,
+  float arcologyT, float sideSeed
+) {
+  vec3 invRd = 1.0 / (rd + sign(rd + vec3(1e-6)) * 1e-6);
+  vec3 nMin, nMax;
+  vec3 bMin = vec3(cx - hw, yBase, cz - hw);
+  vec3 bMax = vec3(cx + hw, 1e5, cz + hw);
+  vec2 th = rayBox(roA, invRd, bMin, bMax, nMin, nMax);
+  if (th.y <= 1.0 || th.x > arcologyT) return vec3(0.0);
+
+  vec3 acc = vec3(0.0);
+  // Upward projector fan cone physically anchoring each column to its roof deck
+  float tProj = max(th.x, 1.0);
+  vec3 pProj = roA + rd * tProj;
+  if (pProj.y > yBase - 4.0 && pProj.y < yBase + 46.0 && tProj < arcologyT) {
+    float pyNorm = clamp((pProj.y - yBase) / 46.0, 0.0, 1.0);
+    float pFan = exp(-pyNorm * 3.0) * (1.0 - smoothstep(hw * 0.4, hw * 1.05, abs(pProj.x - cx)));
+    vec3 beamTint = sideSeed < 0.5 ? uHoloCol : mix(uHoloAlt, uHoloCol, 0.35);
+    acc += beamTint * pFan * 0.36;
+  }
+
+  // Evaluate both front entering face and attenuated rear exiting face for 3D hollow prism parallax!
+  float tilePitch = 25.0; // ~21.0m square ad + ~4.0m clean air gap
+  float adFrac = 0.84;
+  for (int face = 0; face < 2; face++) {
+    float tf = face == 0 ? th.x : th.y;
+    vec3 nf = face == 0 ? nMin : nMax;
+    if (tf <= 2.0 || tf >= arcologyT || abs(nf.y) > 0.5) continue;
+    vec3 wp = roA + rd * tf;
+    float localY = wp.y - yBase;
+    if (localY < 0.0) continue;
+
+    // Horizontal coordinate across the hit vertical square face
+    float fu = abs(nf.z) > 0.5
+      ? ((wp.x - (cx - hw)) / (2.0 * hw))
+      : ((wp.z - (cz - hw)) / (2.0 * hw));
+    if (nf.z < -0.5 || nf.x > 0.5) fu = 1.0 - fu;
+
+    // Infinite upward slow conveyor scroll (zero upper cap — climbs forever into the sky!)
+    float yScroll = localY - uTime * 2.2 * (sideSeed < 0.5 ? 1.0 : -0.82);
+    float tileIdx = floor(yScroll / tilePitch);
+    float tileV = fract(yScroll / tilePitch);
+    // Keep square aspect centered inside tilePitch slot
+    float adV = (tileV - (1.0 - adFrac) * 0.5) / adFrac;
+    float inAd = step(0.0, adV) * step(adV, 1.0);
+
+    // Subtle glowing vertical corner rails running continuously up through gaps into infinity
+    float edgeDist = min(fu, 1.0 - fu);
+    float cornerRail = smoothstep(0.042, 0.008, edgeDist) * (0.45 + 0.35 * sin(localY * 0.14 - uTime * 1.4));
+    vec3 railTint = sideSeed < 0.5 ? uHoloCol : uHoloAlt;
+
+    vec3 faceCol = railTint * cornerRail * 0.52;
+    if (inAd > 0.5) {
+      float pick = floor(hash12(vec2(tileIdx + sideSeed * 19.7, sideSeed * 7.3 + 1.4)) * 16.0);
+      float aCol = mod(pick, 4.0);
+      float aRow = floor(pick / 4.0);
+      vec2 suv = (vec2(aCol, aRow) + vec2(clamp(fu, 0.01, 0.99), clamp(1.0 - adV, 0.01, 0.99))) * 0.25;
+      vec4 ad = texture(uTexHoloAds, suv);
+
+      // Palette-pure dual-tone hologram grading (zero rainbow soup!)
+      float palSwap = step(0.5, hash11(tileIdx * 3.17 + sideSeed * 11.3));
+      vec3 cPrim = mix(uHoloCol, uHoloAlt, palSwap * 0.72 + (sideSeed > 0.5 ? 0.28 : 0.0));
+      vec3 cAcc  = mix(uHoloAlt, uKeyWarm, 0.32 * (1.0 - palSwap));
+      if (palSwap > 0.5) cAcc = mix(uHoloCol, uKeyCool, 0.45);
+      vec3 coreCol = cPrim * (ad.r * 1.55 + ad.b * 1.05) + cAcc * (ad.g * 1.45);
+      // Soft translucent glowing glass veil inside the square so each ad reads as a luminous floating panel
+      vec3 veil = cPrim * 0.16;
+      float flick = 0.90 + 0.10 * sin(uTime * 2.1 + tileIdx * 4.3 + sideSeed * 5.0);
+      faceCol += (veil + coreCol * (0.40 + 0.95 * ad.a)) * flick;
+    }
+
+    float altFade = exp(-max(0.0, localY - 110.0) * 0.0042);
+    float faceW = face == 0 ? 1.0 : 0.28;
+    float edgeSoft = smoothstep(0.0, 0.025, fu) * smoothstep(1.0, 0.975, fu);
+    acc += faceCol * altFade * faceW * (0.65 + 0.35 * edgeSoft);
+  }
+  return acc * uHolo * (1.0 - 0.18 * uDustMode);
+}
+
+vec3 evalArcologyTipHolos(vec3 roA, vec3 rd, float arcologyT) {
+  if (uHolo < 0.01 || rd.z >= -0.20) return vec3(0.0);
+  // STRICTLY Left Tip (Vol B1: x=-38) & Right Tip (Vol B2: x=+54) — center tip (x=+8) stays 100% CLEAR!
+  vec3 hL = evalOneTipHoloColumn(roA, rd, -38.0, -552.0, 283.5, 10.2, arcologyT, 0.0);
+  vec3 hR = evalOneTipHoloColumn(roA, rd,  54.0, -552.0, 283.5, 10.2, arcologyT, 1.0);
+  return min(hL + hR, vec3(1.85));
+}
+
 vec3 evalHorizonArcology(vec3 rd, vec3 sky) {
   // World-space origin gives true altitude parallax between 01 Wide, 05 Overlook & 07 Spinner Lane!
   vec3 roA = vec3(uCamPos.x * 0.22, uCamPos.y, 0.0);
@@ -2527,18 +2617,19 @@ vec3 evalHorizonArcology(vec3 rd, vec3 sky) {
   }
 
   // Razor-thin rooftop antenna needle forest & crisp pinpoint red aviation strobes (Ref 3!)
+  // Flanking wing masts shifted cleanly to inner shoulders so BOTH twin-tip hologram columns stay unobstructed!
   if (rd.z < -0.25) {
     float tz = -562.0 / rd.z;
     if (tz > 100.0 && tz < bestT + 25.0) {
       vec3 ap = roA + rd * tz;
       if (ap.y > 272.0 && ap.y < 368.0 && abs(ap.x - 8.0) < 62.0) {
         vec2 m0 = vec2(  8.0, 354.0);
-        vec2 m1 = vec2(-22.0, 336.0);
-        vec2 m2 = vec2( 36.0, 332.0);
-        vec2 m3 = vec2( -6.0, 326.0);
-        vec2 m4 = vec2( 22.0, 320.0);
-        vec2 m5 = vec2(-42.0, 314.0);
-        vec2 m6 = vec2( 54.0, 310.0);
+        vec2 m1 = vec2(-16.0, 336.0);
+        vec2 m2 = vec2( 32.0, 332.0);
+        vec2 m3 = vec2( -5.0, 326.0);
+        vec2 m4 = vec2( 21.0, 320.0);
+        vec2 m5 = vec2(-25.5, 314.0);
+        vec2 m6 = vec2( 41.5, 310.0);
         float mast = 0.0;
         float needleW = 0.48;
         mast = max(mast, smoothstep(needleW * 1.9, needleW * 0.4, abs(ap.x - m0.x)) * step(298.0, ap.y) * step(ap.y, m0.y));
@@ -2560,6 +2651,9 @@ vec3 evalHorizonArcology(vec3 rd, vec3 sky) {
       }
     }
   }
+
+  // Infinite ascending square hologram advertisement columns strictly on Left & Right arcology tips (v71!)
+  col += evalArcologyTipHolos(roA, rd, bestT);
 
   // Drifting mid-altitude volumetric smog/cloud ribbons passing IN FRONT of upper arcology (v68!)
   if (rd.z < -0.25 && partId > 0) {
@@ -3573,6 +3667,7 @@ uniform sampler2D uTexRGD;
 uniform sampler2D uTexRGN;
 uniform sampler2D uTexAO;
 uniform sampler2D uTexSigns;
+uniform sampler2D uTexHoloAds;
 uniform sampler2D uTexJoi;
 
 uniform vec2  uRes;
@@ -5541,7 +5636,7 @@ let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, 
 let progTemporal = null, progBloomDown = null, progBloomUp = null, progComposite = null;
 let vao = null;
 let texConcD = null, texConcN = null, texDarkD = null, texDarkN = null, texMetD = null, texMetN = null;
-let texRGD = null, texRGN = null, texCloudNoise = null, texSigns = null, texJoiColor = null, texJoiGeom = null;
+let texRGD = null, texRGN = null, texCloudNoise = null, texSigns = null, texHoloAds = null, texJoiColor = null, texJoiGeom = null;
 
 /* =========================================================================
    3A. ZERO-FONT PURE-VECTOR CANVAS2D CYBERPUNK SIGN & LED BILLBOARD ATLAS
@@ -5709,6 +5804,320 @@ function bakeSignAtlas() {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
   texSigns = tex;
+}
+
+/* =========================================================================
+   3A1. PURE-VECTOR 1024x1024 4x4 SQUARE HOLOGRAM AD ATLAS (ZERO FONTS!)
+   Channel packing:
+     R = primary luminous vector graphic
+     G = secondary accent graphic / highlight mask
+     B = outer hairline frame, corner registration brackets & telemetry rules
+     A = translucency mask (0.14 glass veil inside tile, 0.92..1.0 graphics)
+   ========================================================================= */
+function bakeHoloAdAtlas() {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 1024;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 1024, 1024);
+
+  const PRIM = '#ff0000';
+  const ACC  = '#00ff00';
+  const FRM  = '#0000ff';
+  const BOTH = '#ffff00';
+
+  function drawGlyph(cx, cy, sz, seed, col) {
+    ctx.save();
+    ctx.strokeStyle = col; ctx.fillStyle = col;
+    ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
+    ctx.lineWidth = Math.max(5, sz * 0.16);
+    const rng = (i) => { const x = Math.sin((seed * 127.1 + i * 311.7) * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const h = sz * 0.42;
+    const p = Math.floor(rng(0) * 6);
+    ctx.beginPath();
+    if (p === 0) {
+      ctx.moveTo(cx - h, cy - h * 0.8); ctx.lineTo(cx + h, cy - h * 0.8);
+      ctx.moveTo(cx, cy - h * 0.8); ctx.lineTo(cx, cy + h * 0.9);
+      ctx.moveTo(cx - h * 0.75, cy + h * 0.05); ctx.lineTo(cx + h * 0.75, cy + h * 0.05);
+      ctx.moveTo(cx - h * 0.55, cy + h * 0.9); ctx.lineTo(cx + h * 0.55, cy + h * 0.9);
+    } else if (p === 1) {
+      ctx.rect(cx - h * 0.76, cy - h * 0.70, h * 1.52, h * 1.34);
+      ctx.moveTo(cx - h * 0.76, cy); ctx.lineTo(cx + h * 0.76, cy);
+      ctx.moveTo(cx, cy - h * 0.92); ctx.lineTo(cx, cy + h * 0.92);
+    } else if (p === 2) {
+      ctx.moveTo(cx - h * 0.82, cy - h * 0.65); ctx.lineTo(cx + h * 0.82, cy - h * 0.65);
+      ctx.lineTo(cx + h * 0.48, cy + h * 0.82);
+      ctx.moveTo(cx - h * 0.62, cy - h * 0.14); ctx.lineTo(cx + h * 0.38, cy - h * 0.14);
+      ctx.moveTo(cx - h * 0.32, cy - h * 0.14); ctx.lineTo(cx - h * 0.82, cy + h * 0.82);
+    } else if (p === 3) {
+      ctx.moveTo(cx - h * 0.78, cy - h * 0.78); ctx.lineTo(cx - h * 0.78, cy + h * 0.78);
+      ctx.moveTo(cx - h * 0.78, cy - h * 0.72); ctx.lineTo(cx + h * 0.76, cy - h * 0.72);
+      ctx.lineTo(cx + h * 0.76, cy + h * 0.76);
+      ctx.moveTo(cx - h * 0.34, cy - h * 0.18); ctx.lineTo(cx + h * 0.34, cy - h * 0.18);
+      ctx.moveTo(cx, cy - h * 0.18); ctx.lineTo(cx, cy + h * 0.56);
+    } else if (p === 4) {
+      ctx.moveTo(cx - h * 0.82, cy - h * 0.48); ctx.lineTo(cx + h * 0.82, cy - h * 0.48);
+      ctx.moveTo(cx - h * 0.24, cy - h * 0.88); ctx.lineTo(cx - h * 0.24, cy + h * 0.28);
+      ctx.lineTo(cx - h * 0.82, cy + h * 0.84);
+      ctx.moveTo(cx + h * 0.24, cy - h * 0.18); ctx.lineTo(cx + h * 0.76, cy + h * 0.82);
+    } else {
+      ctx.moveTo(cx - h * 0.74, cy - h * 0.80); ctx.lineTo(cx + h * 0.74, cy - h * 0.80);
+      ctx.moveTo(cx, cy - h * 0.80); ctx.lineTo(cx, cy + h * 0.82);
+      ctx.moveTo(cx - h * 0.74, cy + h * 0.82); ctx.lineTo(cx + h * 0.74, cy + h * 0.82);
+      ctx.moveTo(cx - h * 0.42, cy - h * 0.28); ctx.lineTo(cx - h * 0.74, cy + h * 0.34);
+      ctx.moveTo(cx + h * 0.42, cy - h * 0.28); ctx.lineTo(cx + h * 0.74, cy + h * 0.34);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (let idx = 0; idx < 16; idx++) {
+    const col = idx % 4;
+    const row = Math.floor(idx / 4);
+    const x0 = col * 256, y0 = row * 256;
+    const cx = x0 + 128, cy = y0 + 128;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0 + 8, y0 + 8, 240, 240);
+    ctx.clip();
+
+    // Subtle internal glass veil alpha (low RGB so backdrop reads dark/translucent)
+    ctx.fillStyle = 'rgba(0,0,18,0.16)';
+    ctx.fillRect(x0 + 10, y0 + 10, 236, 236);
+
+    // Common outer hairline frame & crisp corner registration brackets (B channel!)
+    ctx.strokeStyle = FRM;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x0 + 14, y0 + 14, 228, 228);
+    ctx.lineWidth = 8;
+    const bL = 32;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 12, y0 + 12 + bL); ctx.lineTo(x0 + 12, y0 + 12); ctx.lineTo(x0 + 12 + bL, y0 + 12);
+    ctx.moveTo(x0 + 244 - bL, y0 + 12); ctx.lineTo(x0 + 244, y0 + 12); ctx.lineTo(x0 + 244, y0 + 12 + bL);
+    ctx.moveTo(x0 + 12, y0 + 244 - bL); ctx.lineTo(x0 + 12, y0 + 244); ctx.lineTo(x0 + 12 + bL, y0 + 244);
+    ctx.moveTo(x0 + 244 - bL, y0 + 244); ctx.lineTo(x0 + 244, y0 + 244); ctx.lineTo(x0 + 244, y0 + 244 - bL);
+    ctx.stroke();
+
+    // Header / footer micro telemetry rules
+    ctx.fillStyle = FRM;
+    ctx.fillRect(x0 + 26, y0 + 24, 58, 6);
+    ctx.fillRect(x0 + 26, y0 + 224, 118, 6);
+    ctx.fillRect(x0 + 196, y0 + 224, 34, 6);
+
+    // Use additive blend inside tile so overlapping channels pack cleanly!
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+
+    if (idx === 0) {
+      // (0) Wallace Diamond-Triangle Emblem + bold stepped monogram bars
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(cx, y0 + 48); ctx.lineTo(x0 + 206, y0 + 178); ctx.lineTo(x0 + 50, y0 + 178); ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = ACC;
+      ctx.beginPath(); ctx.moveTo(cx, y0 + 90); ctx.lineTo(cx + 38, y0 + 158); ctx.lineTo(cx - 38, y0 + 158); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = PRIM;
+      ctx.fillRect(x0 + 54, y0 + 192, 148, 18);
+      ctx.fillStyle = ACC; ctx.fillRect(cx - 10, y0 + 68, 20, 12);
+    } else if (idx === 1) {
+      // (1) Triple-Pillar Retro-Cyber Arc Mark
+      ctx.fillStyle = PRIM;
+      ctx.fillRect(x0 + 52, y0 + 64, 34, 138);
+      ctx.fillRect(x0 + 111, y0 + 46, 34, 156);
+      ctx.fillRect(x0 + 170, y0 + 64, 34, 138);
+      ctx.strokeStyle = ACC; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(cx, y0 + 126, 78, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      ctx.fillStyle = ACC; ctx.fillRect(x0 + 44, y0 + 188, 168, 10);
+    } else if (idx === 2) {
+      // (2) Ocular Diamond-Iris Reticle + side glyphs
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 30, cy); ctx.quadraticCurveTo(cx, y0 + 44, x0 + 226, cy);
+      ctx.quadraticCurveTo(cx, y0 + 212, x0 + 30, cy); ctx.closePath(); ctx.stroke();
+      ctx.strokeStyle = ACC; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(cx, cy, 48, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = PRIM;
+      ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = ACC;
+      ctx.fillRect(x0 + 34, y0 + 50, 56, 10); ctx.fillRect(x0 + 166, y0 + 196, 56, 10);
+      drawGlyph(x0 + 206, y0 + 66, 38, 12.3, ACC);
+    } else if (idx === 3) {
+      // (3) Off-World Ringed Planet + Orbital Trajectory
+      ctx.fillStyle = PRIM;
+      ctx.beginPath(); ctx.arc(cx, cy, 58, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = ACC; ctx.lineWidth = 11;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(-0.34);
+      ctx.beginPath(); ctx.ellipse(0, 0, 100, 26, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = FRM; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy, 92, -0.8, 1.3); ctx.stroke();
+      ctx.fillStyle = ACC; ctx.fillRect(x0 + 44, y0 + 48, 72, 12);
+    } else if (idx === 4) {
+      // (4) Wireframe Latitude Globe + Swept Aero Wing
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(cx, cy - 6, 76, 0, Math.PI * 2); ctx.stroke();
+      for (let i = -2; i <= 2; i++) {
+        ctx.beginPath(); ctx.ellipse(cx, cy - 6 + i * 24, 76 * Math.cos(i * 0.42), 11, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.ellipse(cx, cy - 6, 32, 76, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = ACC;
+      ctx.beginPath(); ctx.moveTo(x0 + 34, y0 + 184); ctx.lineTo(x0 + 216, y0 + 114); ctx.lineTo(x0 + 190, y0 + 148); ctx.lineTo(x0 + 58, y0 + 204); ctx.closePath(); ctx.fill();
+    } else if (idx === 5) {
+      // (5) Nexus Double-Helix + Hex Nodes
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24; const py = y0 + 42 + t * 172;
+        const px = cx + Math.sin(t * Math.PI * 3.0) * 58;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = ACC; ctx.lineWidth = 8;
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24; const py = y0 + 42 + t * 172;
+        const px = cx - Math.sin(t * Math.PI * 3.0) * 58;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.fillStyle = BOTH;
+      for (let i = 1; i < 6; i++) {
+        const t = i / 6; const py = y0 + 42 + t * 172;
+        const px = cx + Math.sin(t * Math.PI * 3.0) * 58;
+        ctx.fillRect(cx - Math.abs(px - cx), py - 3, Math.abs(px - cx) * 2, 6);
+      }
+    } else if (idx === 6) {
+      // (6) Monumental 2x2 Architectural Kanji Vector Glyphs + Hanko Stamp
+      drawGlyph(x0 + 82, y0 + 86, 76, 3.1, PRIM);
+      drawGlyph(x0 + 174, y0 + 86, 76, 8.7, PRIM);
+      drawGlyph(x0 + 82, y0 + 174, 76, 14.9, PRIM);
+      ctx.fillStyle = ACC;
+      ctx.fillRect(x0 + 142, y0 + 140, 66, 66);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(0,0,0,0.85)';
+      ctx.fillRect(x0 + 154, y0 + 152, 42, 42);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = ACC;
+      ctx.fillRect(x0 + 162, y0 + 160, 26, 26);
+    } else if (idx === 7) {
+      // (7) Spinner Turbine Blueprint + Elevation Grid
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 5;
+      for (let g = 0; g < 5; g++) {
+        ctx.beginPath(); ctx.moveTo(x0 + 30, y0 + 52 + g * 38); ctx.lineTo(x0 + 226, y0 + 52 + g * 38); ctx.stroke();
+      }
+      ctx.strokeStyle = ACC; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(cx, cy, 68, 0, Math.PI * 2); ctx.stroke();
+      for (let b = 0; b < 6; b++) {
+        const a = b * Math.PI / 3;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 18, cy + Math.sin(a) * 18);
+        ctx.lineTo(cx + Math.cos(a + 0.3) * 66, cy + Math.sin(a + 0.3) * 66);
+        ctx.stroke();
+      }
+      ctx.fillStyle = PRIM; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
+    } else if (idx === 8) {
+      // (8) Lotus-Diamond Companion Crest + Geometric Halo
+      ctx.strokeStyle = ACC; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(cx, cy, 74, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = PRIM;
+      ctx.beginPath(); ctx.moveTo(cx, y0 + 44); ctx.lineTo(cx + 58, cy); ctx.lineTo(cx, y0 + 212); ctx.lineTo(cx - 58, cy); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = ACC; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.moveTo(x0 + 44, cy); ctx.lineTo(cx, y0 + 82); ctx.lineTo(x0 + 212, cy); ctx.lineTo(cx, y0 + 174); ctx.closePath(); ctx.stroke();
+    } else if (idx === 9) {
+      // (9) Isometric Hex Greenhouse + Solar Crest
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 9;
+      ctx.beginPath();
+      for (let s = 0; s < 6; s++) {
+        const a = s * Math.PI / 3 - Math.PI / 6;
+        const px = cx + Math.cos(a) * 82, py = cy + Math.sin(a) * 82;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.stroke();
+      ctx.strokeStyle = ACC; ctx.lineWidth = 7;
+      for (let s = 0; s < 3; s++) {
+        const a = s * Math.PI * 2 / 3 - Math.PI / 2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 82, cy + Math.sin(a) * 82); ctx.stroke();
+      }
+      ctx.fillStyle = ACC; ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.fill();
+    } else if (idx === 10) {
+      // (10) LAPD Sector Chevron Badge + Hazard Ticks
+      ctx.fillStyle = PRIM;
+      for (let k = 0; k < 3; k++) {
+        const oy = y0 + 52 + k * 48;
+        ctx.beginPath();
+        ctx.moveTo(cx, oy); ctx.lineTo(x0 + 208, oy + 32); ctx.lineTo(x0 + 208, oy + 58);
+        ctx.lineTo(cx, oy + 26); ctx.lineTo(x0 + 48, oy + 58); ctx.lineTo(x0 + 48, oy + 32);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = ACC;
+      for (let h = 0; h < 6; h++) ctx.fillRect(x0 + 42 + h * 30, y0 + 198, 20, 14);
+    } else if (idx === 11) {
+      // (11) Concentric Orbital Rings + Floating Prism Crystal
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 7;
+      for (let r = 0; r < 3; r++) {
+        ctx.beginPath(); ctx.arc(cx, cy, 42 + r * 26, r * 0.6, r * 0.6 + Math.PI * 1.55); ctx.stroke();
+      }
+      ctx.fillStyle = ACC;
+      ctx.beginPath(); ctx.moveTo(cx, y0 + 78); ctx.lineTo(cx + 34, cy); ctx.lineTo(cx, y0 + 178); ctx.lineTo(cx - 34, cy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = PRIM; ctx.fillRect(x0 + 36, y0 + 44, 24, 24);
+    } else if (idx === 12) {
+      // (12) Asymmetric Vertical Glyph Column + Barcode Stripes
+      for (let g = 0; g < 3; g++) drawGlyph(x0 + 78, y0 + 72 + g * 58, 48, 21.7 + g * 6.1, PRIM);
+      ctx.fillStyle = ACC;
+      const bw = [12, 6, 18, 8, 14, 22, 6, 12];
+      let bx = x0 + 132;
+      for (let i = 0; i < bw.length; i++) {
+        ctx.fillRect(bx, y0 + 50, bw[i] * 0.72, 118);
+        bx += bw[i] * 0.72 + 5;
+      }
+      ctx.fillStyle = PRIM; ctx.fillRect(x0 + 130, y0 + 180, 92, 22);
+    } else if (idx === 13) {
+      // (13) Minimalist Geometric Circuit-Branch Tree Poster
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(cx, y0 + 206); ctx.lineTo(cx, y0 + 62);
+      ctx.moveTo(cx, y0 + 152); ctx.lineTo(x0 + 64, y0 + 102); ctx.lineTo(x0 + 64, y0 + 66);
+      ctx.moveTo(cx, y0 + 136); ctx.lineTo(x0 + 192, y0 + 88); ctx.lineTo(x0 + 192, y0 + 56);
+      ctx.moveTo(cx, y0 + 102); ctx.lineTo(x0 + 98, y0 + 58);
+      ctx.stroke();
+      ctx.fillStyle = ACC;
+      [[cx, y0 + 58], [x0 + 64, y0 + 64], [x0 + 192, y0 + 54], [x0 + 98, y0 + 56]].forEach(([px, py]) => {
+        ctx.beginPath(); ctx.arc(px, py, 14, 0, Math.PI * 2); ctx.fill();
+      });
+    } else if (idx === 14) {
+      // (14) Interlocking Golden-Ratio Arcs + Stepped Plinth
+      ctx.strokeStyle = PRIM; ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.arc(cx - 32, cy - 10, 56, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = ACC; ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.arc(cx + 32, cy - 10, 56, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = PRIM;
+      ctx.fillRect(x0 + 48, y0 + 186, 160, 14);
+      ctx.fillRect(x0 + 76, y0 + 168, 104, 14);
+    } else {
+      // (15) Swiss Modernist Diagonal Slash + Telemetry Bar Poster
+      ctx.fillStyle = PRIM;
+      ctx.beginPath(); ctx.moveTo(x0 + 36, y0 + 206); ctx.lineTo(x0 + 164, y0 + 44); ctx.lineTo(x0 + 216, y0 + 44); ctx.lineTo(x0 + 88, y0 + 206); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = ACC;
+      ctx.fillRect(x0 + 38, y0 + 48, 92, 22);
+      ctx.fillRect(x0 + 38, y0 + 82, 58, 14);
+      ctx.fillRect(x0 + 150, y0 + 162, 68, 18);
+      ctx.fillRect(x0 + 130, y0 + 188, 88, 18);
+    }
+    ctx.restore();
+  }
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+  texHoloAds = tex;
 }
 
 /* =========================================================================
@@ -7512,6 +7921,7 @@ function renderFrame(now) {
   gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, texSigns);
   gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, texDarkD);
   gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, texDarkN);
+  gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, texHoloAds);
   gl.uniform1i(uSH.uGBuf0, 0);
   gl.uniform1i(uSH.uGBuf1, 1);
   gl.uniform1i(uSH.uGBuf2, 2);
@@ -7525,6 +7935,7 @@ function renderFrame(now) {
   gl.uniform1i(uSH.uTexSigns, 10);
   gl.uniform1i(uSH.uTexDarkD, 11);
   gl.uniform1i(uSH.uTexDarkN, 12);
+  gl.uniform1i(uSH.uTexHoloAds, 13);
   gl.uniform2f(uSH.uRes, rtW, rtH);
   gl.uniform1f(uSH.uTime, state.simTime);
   gl.uniform3f(uSH.uCamPos, finalX, finalAlt, state.worldZ);
@@ -7821,6 +8232,7 @@ function boot() {
         if (statusEl) statusEl.textContent = 'Synthesizing 1024×1024 PBR & Signage Atlases…';
         bakeProceduralTextures();
         bakeSignAtlas();
+        bakeHoloAdAtlas();
         bakeJoiAtlases();
         applyPalette(0);
         ensureCanvasSize();

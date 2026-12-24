@@ -158,6 +158,16 @@
 | v69 | 2026-12-24 | Multi-preset & all-5-palette critique sweep + `v69b` polish (removed speckled forehead arc, deepened `Vegas Dust` `JOI` & arcology truss contrast) (`03a7a79`) | **`118–120 FPS`** across all 8 shots (`0` errs) | `step_119_shot_1..4_v69a_*.png`, `step_121_shot_1..4_v69a_*.png` | All 5 grades look extraordinary (`Vegas Dust`, `Wallace Gold`, `Chinatown`, `Blackout 2022`, `2049 Rain`)! `v69b` removed the speckled curved arc beside forehead & sharpened `Vegas Dust` `JOI` wordmark and arcology depth. | Final `v70` interactive QA, zero-URL audit, scope audit, hero captures & Before/After `walkthrough.md`. | **PASS** |
 | v70 | 2026-12-24 | Final desktop QA (`K`/`V`/`O`/`M`/`H`/`E`, `Perf`/`Native`/`High`/`Auto`), zero-URL audit, untouched-files audit, hero captures & `walkthrough.md` | Cold boot **`6.08 s`** · **`120 FPS`** (`1280×800`, `RGBA16F HDR`, `reqCount=1`, `0` errs) | `v70_joi_closeup.png`, `v70_p06_plaza_clean.png`, `v70_p07_spinner_lane.png`, `v70_arcology_closeup.png`, `v70_p08_tele_clean.png`, `v70_p02_puddle_mirror.png`, `v70_pal_*.png`, `v70_e_flyby.png` | All interactive controls verified with `0` console errors; `Select-String 'https?://'` = **`0` matches** on `br2049.html`; `git diff --name-only 33c8eff` confirms ONLY `br2049.html` and `ITERATION_LOG.md` changed (`br2049-mobile.html`, `index.html`, `mobile.html` untouched). | Complete — ready for user visual sign-off before mobile sync or Phase 2 (`arrakeen.html`). | **PASS** |
 
+### Phase 1 Escalation — `v71` → `v80` (Twin-Tip Infinite Sky Hologram Columns + Building Floating Square Holo-Ads)
+
+> **Scope:** Desktop-first (`br2049.html` only; `br2049-mobile.html`, `index.html`, `mobile.html` untouched).  
+> **Git Baseline:** `795cfa5` (`v70: final desktop QA, zero-URL audit, iteration log & walkthrough`).  
+> **User Directive:** Add infinite sky-ascending square hologram advertisement columns strictly on the **left and right twin tips** of the far 3D arcology (keeping the big center tip completely clear), plus floating/projected square hologram advertisements on the canyon buildings.
+
+| Pass | Date | Target Scope | FPS / Errors | Screenshot Paths | Honest Defects Spotted | Fixes Queued / Applied | Gate Status |
+|---|---|---|---|---|---|---|---|
+| v71 | 2026-12-24 | `bakeHoloAdAtlas()` (`1024×1024` 4×4 pure-vector ad atlas) + `evalArcologyTipHolos()` on `Vol B1`/`Vol B2` + shifted wing masts | **`120 FPS`** (`reqCount=1`, `0` errs) | `step_30_shot_1_v71_p07_spinner.png`, `step_30_shot_2_v71_p05_skybridge.png`, `step_30_shot_3_v71_p01_wide.png`, `step_32_shot_1_v71_p04_spire.png`, `step_32_shot_2_v71_p08_tele.png` | Columns anchor cleanly on `Vol B1`/`Vol B2` with center tip `Vol D` 100% clear & crisp vector icons visible! **Bug caught immediately:** missing `th.x > th.y` miss guard in `evalOneTipHoloColumn` caused missed sky rays above `y=283.5` to smear giant horizontal cyan/pink bands across the entire sky! | Add `th.x > th.y` miss guard, seat `yBase=278.0`, add JOI-grade scanlines, CA edge dispersion, corner laser rails, tile glitch/header flare, and storm-cloud veil penetration (`v72`). | Fail→Fixing in v72 |
+
 ---
 
 ## Phase 2 Log — `arrakeen.html` (Arrakeen City — Dune: Part Three)
