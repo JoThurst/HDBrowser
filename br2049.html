@@ -4502,9 +4502,16 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   if (tHit <= 2.0 || tHit >= maxT || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec3(0.0);
 
   // Living organic micro-animation (active continuously even when camera walk is paused!)
-  float breath = sin(uTime * 1.15) * 0.0035 * smoothstep(0.42, 0.82, uv.y);
+  float breath = sin(uTime * 1.15) * 0.0032 * smoothstep(0.42, 0.82, uv.y) * smoothstep(0.56, 0.46, uv.x);
   float hairSway = sin(uTime * 1.45 + uv.y * 7.0) * 0.0030 * smoothstep(0.48, 0.16, uv.x) * smoothstep(0.28, 0.66, uv.y);
-  vec2 uvG = clamp(vec2(uv.x + hairSway, uv.y + breath), 0.0, 1.0);
+  // Weightless buoyancy drift on floating JOI wordmark + micro-glitch shimmer along baseline rule (v64!)
+  float wordFloat = sin(uTime * 0.82 + 0.8) * 0.0024 * smoothstep(0.535, 0.585, uv.x);
+  float gBand = smoothstep(0.580, 0.592, uvPlane.y) * smoothstep(0.638, 0.622, uvPlane.y)
+              * smoothstep(0.565, 0.600, uvPlane.x) * smoothstep(0.895, 0.865, uvPlane.x);
+  float gTick = floor(uTime * 4.2);
+  float gActive = smoothstep(0.58, 0.94, sin(uTime * 1.85) * 0.5 + 0.5);
+  float gShift = gBand * gActive * (hash11(floor(uvPlane.y * 72.0) + gTick * 3.7) - 0.5) * 0.007;
+  vec2 uvG = clamp(vec2(uv.x + hairSway + gShift, uv.y + breath + wordFloat), 0.0, 1.0);
 
   vec4 colD = texture(uTexJoiCol, uvG);
   vec4 geoD = texture(uTexJoiGeom, uvG);
@@ -4526,10 +4533,18 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
     optFx += mix(uHoloAlt, uHoloCol, 0.25) * shStreak * 0.20 * (1.0 - alpha * 0.55);
   }
 
-  // Razor-straight subtle shoulder anamorphic flare (v61: removed orphaned hand flares & wrist glitch cubes!)
-  float flare1 = exp(-pow((uvPlane.y - 0.558) * 195.0, 2.0)) * smoothstep(0.0, 0.18, uvPlane.x) * smoothstep(0.58, 0.24, uvPlane.x);
-  vec3 flareCol = mix(uHoloAlt, vec3(1.0, 0.88, 0.94), 0.50);
-  optFx += flareCol * (flare1 * 0.24);
+  // Razor-straight horizontal anamorphic projector flares synced to shoulder & JOI baseline/crown rules (v64!)
+  float flare1 = exp(-pow((uvPlane.y - 0.558) * 200.0, 2.0)) * smoothstep(0.0, 0.18, uvPlane.x) * smoothstep(0.56, 0.22, uvPlane.x);
+  float flare2 = exp(-pow((uvPlane.y - 0.594) * 240.0, 2.0)) * smoothstep(0.48, 0.58, uvPlane.x) * smoothstep(0.96, 0.84, uvPlane.x);
+  float flare3 = exp(-pow((uvPlane.y - 0.390) * 265.0, 2.0)) * smoothstep(0.60, 0.70, uvPlane.x) * smoothstep(0.94, 0.82, uvPlane.x);
+  vec3 flareCol = mix(uHoloAlt, vec3(1.0, 0.88, 0.94), 0.48);
+  optFx += flareCol * (flare1 * 0.22 + flare2 * 0.26 + flare3 * 0.12);
+
+  // Subtle translucent micro-glitch shimmer cubes strictly tucked under JOI hairline rule (v64!)
+  vec2 gCell = floor(vec2(uvPlane.x * 62.0, uvPlane.y * 54.0));
+  float gHash = hash12(gCell + gTick * 0.73);
+  float gBlk = gBand * smoothstep(0.80, 0.97, gHash) * (0.40 + 0.60 * gActive);
+  optFx += mix(uHoloAlt, mix(uHoloCol, vec3(0.96, 0.94, 1.0), 0.55), 0.45) * gBlk * 0.34;
 
   // --- Floating 3D Pinpoint Holographic Dust / Micro-Sparkle Motes (1-2px crisp glints!) ---
   float mEnv = smoothstep(0.02, 0.18, uvPlane.x) * smoothstep(0.98, 0.82, uvPlane.x)
@@ -4618,13 +4633,13 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   float effEye = clamp(isEye + blinkAmt * eyeZone * 0.82, 0.0, 1.0);
   baseCol = mix(baseCol, vec3(0.04, 0.012, 0.07) + uHoloAlt * 0.04, effEye * 0.92);
 
-  // Dedicated 3D-projected pure-vector 'JOI' holographic wordmark optics (v63!)
+  // Dedicated 3D-projected pure-vector 'JOI' holographic wordmark optics (v64: richer dual-tone halo, zero dashed rim!)
   if (isWord > 0.01) {
-    float wGrad = clamp((uvG.x - 0.56) / 0.34, 0.0, 1.0);
-    vec3 wTint = mix(uHoloAlt, uHoloCol, 0.25 + 0.55 * wGrad);
-    vec3 wCore = mix(wTint, vec3(1.0, 0.95, 0.99), smoothstep(0.35, 0.92, lum) * (0.68 - 0.35 * uDustMode));
-    vec3 wCol = mix(wTint * 0.55, wCore * 1.28, smoothstep(0.18, 0.88, lum));
-    wCol += mix(uHoloCol, vec3(0.95, 0.98, 1.0), 0.5) * fres * 0.38;
+    float wGrad = clamp((uvG.x - 0.56) / 0.33, 0.0, 1.0);
+    vec3 wTint = mix(uHoloAlt, uHoloCol, 0.22 + 0.60 * wGrad);
+    vec3 wCore = mix(wTint, vec3(1.0, 0.93, 0.98), smoothstep(0.45, 0.96, lum) * (0.58 - 0.32 * uDustMode));
+    vec3 wCol = mix(wTint * 0.72, wCore * 1.18, smoothstep(0.18, 0.90, lum));
+    wCol += mix(uHoloCol, vec3(0.95, 0.98, 1.0), 0.45) * fres * 0.32;
     baseCol = mix(baseCol, wCol, isWord);
   }
 
@@ -5862,11 +5877,11 @@ function bakeJoiAtlases() {
     const sx = 0.22 + f * 0.195;
     const sy = 0.06 + Math.pow(f - 0.5, 2) * 0.12 + r * 0.032;
     const inward = (f > 0.65 ? -0.012 : 0.008) * (f - 0.35);
-    const ex = 0.232 + f * 0.175 + inward + (r - 0.5) * 0.007;
-    const ey = 0.585 + r2 * 0.085 + Math.sin(f * 3.14) * 0.026;
-    const baseShade = Math.round(70 + nFlow * 86 + r * 44);
+    const ex = 0.232 + f * 0.175 + inward + (r - 0.5) * 0.006;
+    const ey = 0.578 + r2 * 0.048 + Math.sin(f * 3.14) * 0.024;
+    const baseShade = Math.round(68 + nFlow * 84 + r * 42);
     const spcV = (nFlow > 0.72 && r > 0.60) ? 0.14 : 0.0;
-    paintStrand(sx, sy, sx - 0.008, sy + 0.18, ex - 0.002, ey - 0.12, ex, ey, 0.65 + r * 0.95, baseShade, spcV, 0.19 + nFlow * 0.20, 236);
+    paintStrand(sx, sy, sx - 0.008, sy + 0.18, ex - 0.002, ey - 0.12, ex, ey, 0.62 + r * 0.88, baseShade, spcV, 0.18 + nFlow * 0.18, 236);
   }
   xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
 
@@ -5909,9 +5924,9 @@ function bakeJoiAtlases() {
   softRad(xLum, 0.26, 0.52, 0.08, 0.18, 0.05, 'rgba(30,30,30,0.45)', 'rgba(30,30,30,0)');
   xLum.restore();
 
-  // --- 6. Pure-Vector 3D-Projected 'JOI' Holographic Wordmark (v63: zero fonts, mat=80, zCenter=+0.58!) ---
+  // --- 6. Pure-Vector 3D-Projected 'JOI' Wordmark + Restrained Face-Framing Accents (v64!) ---
   const traceJoiWord = (ctx) => {
-    // Sleek architectural uppercase BR2049 proportions at u=0.58..0.89, v=0.41..0.56 (strictly clear of canyon wall!)
+    // Sleek architectural uppercase BR2049 proportions at u=0.58..0.88, v=0.41..0.56 (clear of canyon wall!)
     // J
     ctx.beginPath();
     ctx.moveTo(...P(0.646, 0.418));
@@ -5930,37 +5945,80 @@ function bakeJoiAtlases() {
     ctx.lineTo(...P(0.876, 0.564));
   };
 
-  // Forward 3D Z-plane backing behind wordmark (smoothed by cZCSmooth for clean parallax without tearing!)
+  // Forward 3D Z-plane backing behind wordmark & accents (smoothed by cZCSmooth for clean parallax!)
   xZC.save();
   xZC.fillStyle = 'rgb(202,202,202)'; // zCenter ~ +0.58 (floats cleanly ahead of portrait!)
-  xZC.fillRect(S * 0.55, S * 0.37, S * 0.37, S * 0.25);
+  xZC.fillRect(S * 0.54, S * 0.35, S * 0.39, S * 0.31);
   xZC.restore();
 
-  // Pass A: Soft outer holographic atmospheric halo glow (light scattering through damp mist)
-  xAlp.save(); xLum.save(); xMat.save();
-  xAlp.filter = 'blur(8px)'; xLum.filter = 'blur(8px)'; xMat.filter = 'blur(2px)';
-  traceJoiWord(xAlp); xAlp.lineWidth = 0.020 * S; xAlp.lineCap = 'round'; xAlp.lineJoin = 'round';
+  // Solid un-blurred mat=80 fill over ENTIRE halo footprint FIRST (kills dashed edge threshold bug from v63!)
+  const wordLW = 0.0125 * S;
+  xMat.save();
+  xMat.fillStyle = 'rgb(80,80,80)';
+  xMat.fillRect(S * 0.545, S * 0.36, S * 0.365, S * 0.29);
+  xMat.restore();
+
+  // Pass A: Soft outer holographic atmospheric halo glow (smooth mist scatter, zero dark fringe!)
+  xAlp.save(); xLum.save();
+  xAlp.filter = 'blur(9px)'; xLum.filter = 'blur(7px)';
+  traceJoiWord(xAlp); xAlp.lineWidth = 0.022 * S; xAlp.lineCap = 'round'; xAlp.lineJoin = 'round';
   xAlp.strokeStyle = 'rgba(255,255,255,0.34)'; xAlp.stroke();
-  traceJoiWord(xLum); xLum.lineWidth = 0.020 * S; xLum.lineCap = 'round'; xLum.lineJoin = 'round';
-  xLum.strokeStyle = 'rgba(185,185,185,0.68)'; xLum.stroke();
-  traceJoiWord(xMat); xMat.lineWidth = 0.028 * S; xMat.lineCap = 'round'; xMat.lineJoin = 'round';
-  xMat.strokeStyle = 'rgb(80,80,80)'; xMat.stroke();
-  xAlp.restore(); xLum.restore(); xMat.restore();
+  traceJoiWord(xLum); xLum.lineWidth = 0.024 * S; xLum.lineCap = 'round'; xLum.lineJoin = 'round';
+  xLum.strokeStyle = 'rgba(210,210,210,0.75)'; xLum.stroke();
+  xAlp.restore(); xLum.restore();
 
   // Pass B: Razor-crisp luminous core strokes + beveled 3D height relief + specular highlight
-  const wordLW = 0.0125 * S;
   xAlp.save(); traceJoiWord(xAlp); xAlp.lineWidth = wordLW; xAlp.lineCap = 'round'; xAlp.lineJoin = 'round';
-  xAlp.strokeStyle = 'rgba(255,255,255,0.96)'; xAlp.stroke(); xAlp.restore();
-  xMat.save(); traceJoiWord(xMat); xMat.lineWidth = wordLW * 1.15; xMat.lineCap = 'round'; xMat.lineJoin = 'round';
-  xMat.strokeStyle = 'rgb(80,80,80)'; xMat.stroke(); xMat.restore();
+  xAlp.strokeStyle = 'rgba(255,255,255,0.95)'; xAlp.stroke(); xAlp.restore();
   xLum.save(); traceJoiWord(xLum); xLum.lineWidth = wordLW; xLum.lineCap = 'round'; xLum.lineJoin = 'round';
-  xLum.strokeStyle = 'rgb(240,240,240)'; xLum.stroke(); xLum.restore();
-  xSpc.save(); traceJoiWord(xSpc); xSpc.lineWidth = wordLW * 0.55; xSpc.lineCap = 'round'; xSpc.lineJoin = 'round';
-  xSpc.strokeStyle = 'rgb(190,190,190)'; xSpc.stroke(); xSpc.restore();
+  xLum.strokeStyle = 'rgb(236,236,236)'; xLum.stroke(); xLum.restore();
+  xSpc.save(); traceJoiWord(xSpc); xSpc.lineWidth = wordLW * 0.52; xSpc.lineCap = 'round'; xSpc.lineJoin = 'round';
+  xSpc.strokeStyle = 'rgb(175,175,175)'; xSpc.stroke(); xSpc.restore();
   xHgt.save(); xHgt.filter = 'blur(2.5px)'; traceJoiWord(xHgt); xHgt.lineWidth = wordLW * 1.1; xHgt.lineCap = 'round'; xHgt.lineJoin = 'round';
-  xHgt.strokeStyle = 'rgb(230,230,230)'; xHgt.stroke(); xHgt.restore();
+  xHgt.strokeStyle = 'rgb(228,228,228)'; xHgt.stroke(); xHgt.restore();
   xZT.save(); traceJoiWord(xZT); xZT.lineWidth = wordLW; xZT.lineCap = 'round'; xZT.lineJoin = 'round';
   xZT.strokeStyle = 'rgb(64,64,64)'; xZT.stroke(); xZT.restore();
+
+  // Pass C: Restrained Wallace corporate accents & framing registration ticks (bridging gaze -> JOI!)
+  const drawAccentStroke = (traceFn, lwPx, alphaV, lumV) => {
+    xAlp.save(); traceFn(xAlp); xAlp.lineWidth = lwPx; xAlp.lineCap = 'round'; xAlp.lineJoin = 'round';
+    xAlp.strokeStyle = `rgba(255,255,255,${alphaV})`; xAlp.stroke(); xAlp.restore();
+    xLum.save(); traceFn(xLum); xLum.lineWidth = lwPx; xLum.lineCap = 'round'; xLum.lineJoin = 'round';
+    xLum.strokeStyle = `rgb(${lumV},${lumV},${lumV})`; xLum.stroke(); xLum.restore();
+  };
+  // Precision horizontal hairline rule beneath JOI
+  drawAccentStroke((c) => { c.beginPath(); c.moveTo(...P(0.576, 0.594)); c.lineTo(...P(0.878, 0.594)); }, 2.0, 0.68, 224);
+  // Subtle upper eyebrow alignment rule framing JOI top right
+  drawAccentStroke((c) => { c.beginPath(); c.moveTo(...P(0.678, 0.390)); c.lineTo(...P(0.878, 0.390)); }, 1.4, 0.38, 198);
+  // Minimalist Wallace triangle emblem (left of subtitle bars)
+  drawAccentStroke((c) => {
+    c.beginPath();
+    c.moveTo(...P(0.585, 0.608)); c.lineTo(...P(0.594, 0.625)); c.lineTo(...P(0.576, 0.625)); c.closePath();
+  }, 1.7, 0.66, 226);
+  // Crisp minimalist spaced geometric tagline micro-bars (suggestive of corporate subtitle, zero fake text!)
+  const subBars = [[0.608, 0.032], [0.648, 0.020], [0.676, 0.044], [0.728, 0.016], [0.752, 0.038], [0.802, 0.024], [0.836, 0.042]];
+  xAlp.save(); xLum.save();
+  xAlp.fillStyle = 'rgba(255,255,255,0.48)';
+  xLum.fillStyle = 'rgb(208,208,208)';
+  for (const [bx, bw] of subBars) {
+    xAlp.fillRect(bx * S, 0.614 * S, bw * S, 0.0042 * S);
+    xLum.fillRect(bx * S, 0.614 * S, bw * S, 0.0042 * S);
+  }
+  xAlp.restore(); xLum.restore();
+  // Ultra-subtle corner registration ticks flanking JOI air (keeps face 100% pure & uncluttered!)
+  drawAccentStroke((c) => {
+    c.beginPath();
+    // top-left & bottom-right fine L-brackets around wordmark
+    c.moveTo(...P(0.560, 0.402)); c.lineTo(...P(0.560, 0.388)); c.lineTo(...P(0.574, 0.388));
+    c.moveTo(...P(0.892, 0.582)); c.lineTo(...P(0.892, 0.596)); c.lineTo(...P(0.878, 0.596));
+    // whisper-subtle vertical optical tick leading from right cheek/gaze axis toward 'J'
+    c.moveTo(...P(0.556, 0.491)); c.lineTo(...P(0.568, 0.491));
+  }, 1.5, 0.36, 200);
+  // Subtle right-side curved orbital framing arc in open air behind hair/face (u=0.555..0.58, v=0.22..0.37)
+  drawAccentStroke((c) => {
+    c.beginPath();
+    c.arc(...P(0.455, 0.335), 0.125 * S, -0.82, -0.18);
+  }, 1.3, 0.24, 188);
 
   // Soft vignette fade on far-left edge, subtle right-bust edge dissolve & deep smooth vertical mist dissolve
   const edgeG = xAlp.createLinearGradient(0, 0, S * 0.16, 0);
