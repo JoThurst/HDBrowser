@@ -2455,76 +2455,74 @@ vec3 evalHorizonArcology(vec3 rd, vec3 sky) {
     vec4 dTex = texture(uTexDarkD, fUv * 0.016);
     float panelVar = 0.72 + 0.56 * dTex.r;
 
-    // 2. True 3D directional chiaroscuro lighting + grazing Fresnel chamfer rim!
-    vec3 Lsky = normalize(vec3(-0.62, 0.50, 0.60));
+    // 2. True 3D directional Deakins chiaroscuro lighting (looming obsidian-charcoal stone, NOT bright teal!)
+    vec3 Lsky = normalize(vec3(-0.68, 0.44, 0.58));
     vec3 Lcity = normalize(vec3(0.16, -0.58, 0.80));
     vec3 V = -rd;
-    float ndlSky = smoothstep(-0.08, 0.92, dot(bestN, Lsky));
+    float ndlSky = smoothstep(0.06, 0.96, dot(bestN, Lsky));
     float ndlCity = max(0.0, dot(bestN, Lcity));
-    float fres = pow(1.0 - clamp(abs(dot(bestN, V)), 0.0, 1.0), 3.2);
-    float isCleft = (partId == 3) ? 0.52 : 1.0;
+    float fres = pow(1.0 - clamp(abs(dot(bestN, V)), 0.0, 1.0), 3.6);
+    float isCleft = (partId == 3) ? 0.45 : 1.0;
 
-    // Base shadow massing: deep Deakins obsidian stone separating left lit chamfer vs dark right flank
-    vec3 darkBase = mix(uFogCol * 0.14, uSkyTop * 0.26, 0.64) * panelVar * isCleft;
+    // Deep pitch-obsidian wet concrete massing so sky/smog contrast feels truly cinematic & half a km away
+    vec3 darkBase = mix(uFogCol * 0.085, uSkyTop * 0.22, 0.72) * panelVar * isCleft;
     vec3 megaCol = darkBase
-      + (uFogCol * 0.42 + uKeyCool * 0.10) * ndlSky * panelVar * isCleft
-      + uKeyWarm * ndlCity * 0.095 * smoothstep(260.0, 28.0, wp.y) * panelVar
-      + (uFogCol * 0.30 + uKeyCool * 0.08) * fres * (isSideFace ? 0.55 : 0.20) * isCleft;
+      + (uFogCol * 0.22 + uKeyCool * 0.04) * ndlSky * panelVar * isCleft
+      + uKeyWarm * ndlCity * 0.085 * smoothstep(260.0, 28.0, wp.y) * panelVar
+      + (uFogCol * 0.22 + uKeyCool * 0.05) * fres * (isSideFace ? 0.48 : 0.16) * isCleft;
 
     if (isSideFace) {
       // 3. Recessed horizontal mechanical refuge decks every ~38m (deep shadow ledges + hairline slits!)
       float deckP = fract(wp.y / 38.0);
-      float isRefuge = smoothstep(0.085, 0.055, deckP) + smoothstep(0.925, 0.960, deckP);
+      float isRefuge = smoothstep(0.075, 0.048, deckP) + smoothstep(0.935, 0.965, deckP);
       isRefuge = clamp(isRefuge, 0.0, 1.0);
-      megaCol *= (1.0 - 0.58 * isRefuge);
-      // Ultra-thin restrained warm/cool maintenance slit inside refuge deck (zero thick yellow stripes!)
-      float slitLine = smoothstep(0.014, 0.003, abs(deckP - 0.032));
-      float slitGate = smoothstep(0.15, 0.75, fract(cxRel * 0.038 + floor(wp.y / 38.0) * 0.41));
-      megaCol += mix(uKeyWarm, uKeyCool, step(0.72, hash11(floor(wp.y / 38.0) * 3.1))) * slitLine * slitGate * 0.22 * isCleft;
+      megaCol *= (1.0 - 0.64 * isRefuge);
+      float slitLine = smoothstep(0.012, 0.002, abs(deckP - 0.030));
+      float slitGate = smoothstep(0.18, 0.78, fract(cxRel * 0.045 + floor(wp.y / 38.0) * 0.41));
+      megaCol += mix(uKeyWarm, uKeyCool, step(0.76, hash11(floor(wp.y / 38.0) * 3.1))) * slitLine * slitGate * 0.18 * isCleft;
 
-      // 4. Symmetrical monumental diagonal exoskeleton mega-trusses (X-bracing!)
+      // 4. Sleeker monumental diagonal exoskeleton trusses & vertical pilasters (kilometer scale!)
       float adx = abs(cxRel);
-      float d1 = abs(fract((adx * 0.024 + wp.y * 0.019)) - 0.5);
-      float d2 = abs(fract((adx * 0.024 - wp.y * 0.019)) - 0.5);
-      float exoRib = max(smoothstep(0.455, 0.490, d1), smoothstep(0.455, 0.490, d2));
-      float vRib = smoothstep(0.46, 0.492, abs(fract(adx * 0.042) - 0.5));
-      megaCol = mix(megaCol, megaCol * 0.58 + uFogCol * (0.04 + 0.08 * ndlSky), max(exoRib * 0.85, vRib * 0.55));
+      float d1 = abs(fract((adx * 0.028 + wp.y * 0.022)) - 0.5);
+      float d2 = abs(fract((adx * 0.028 - wp.y * 0.022)) - 0.5);
+      float exoRib = max(smoothstep(0.472, 0.494, d1), smoothstep(0.472, 0.494, d2));
+      float vRib = smoothstep(0.468, 0.494, abs(fract(adx * 0.055) - 0.5));
+      megaCol = mix(megaCol, megaCol * 0.52 + uFogCol * (0.02 + 0.055 * ndlSky), max(exoRib * 0.82, vRib * 0.58));
 
       // 5. Recessed atrium cleft cross-girders & subtle vertical uplight spine (partId == 3!)
       if (partId == 3) {
         float girder = smoothstep(0.84, 0.96, fract(wp.y / 22.0));
-        float spineGlow = exp(-adx * adx * 0.009) * smoothstep(105.0, 220.0, wp.y) * smoothstep(298.0, 240.0, wp.y);
-        megaCol += mix(uKeyWarm, uKeyCool, 0.35) * spineGlow * 0.11 * (1.0 - girder * 0.78);
-        megaCol *= (1.0 - 0.55 * girder);
+        float spineGlow = exp(-adx * adx * 0.010) * smoothstep(105.0, 220.0, wp.y) * smoothstep(298.0, 240.0, wp.y);
+        megaCol += mix(uKeyWarm, uKeyCool, 0.35) * spineGlow * 0.12 * (1.0 - girder * 0.78);
+        megaCol *= (1.0 - 0.58 * girder);
       }
 
-      // 6. Kilometer-scale 1-2px analytically anti-aliased micro-window pinpoints (Ref 3 & Ref 4!)
+      // 6. High-density kilometer-scale 1-2px analytically AA micro-window pinpoints (Ref 3 & Ref 4!)
       if (partId != 4) {
-        vec2 winGrid = vec2(fUv.x * 0.28, wp.y * 0.26);
+        vec2 winGrid = vec2(fUv.x * 0.48, wp.y * 0.44);
         vec2 wid = floor(winGrid);
         vec2 wf = fract(winGrid);
-        // Suite-clustered realistic occupancy (cohesive lit floors/offices, NOT random static TV noise!)
-        float suiteH = hash12(vec2(floor(wid.x * 0.22), wid.y * 1.13 + float(partId) * 7.1));
+        float suiteH = hash12(vec2(floor(wid.x * 0.18), wid.y * 1.13 + float(partId) * 7.1));
         float cellH = hash12(wid + vec2(3.7, 9.1));
-        float occ = smoothstep(0.70, 0.88, suiteH * 0.58 + cellH * 0.42);
-        // Soft pixel-safe analytic box inside cell (zero shimmering, zero divergent fwidth!)
-        float wx = smoothstep(0.16, 0.32, wf.x) * smoothstep(0.84, 0.68, wf.x);
-        float wy = smoothstep(0.24, 0.38, wf.y) * smoothstep(0.76, 0.62, wf.y);
+        float occ = smoothstep(0.73, 0.91, suiteH * 0.55 + cellH * 0.45);
+        float wx = smoothstep(0.18, 0.35, wf.x) * smoothstep(0.82, 0.65, wf.x);
+        float wy = smoothstep(0.24, 0.40, wf.y) * smoothstep(0.76, 0.60, wf.y);
         float oblique = smoothstep(0.08, 0.42, abs(dot(bestN, V)));
-        float winMask = occ * wx * wy * (1.0 - isRefuge) * (1.0 - exoRib * 0.85) * oblique * smoothstep(18.0, 75.0, wp.y);
-        vec3 wTint = mix(uKeyWarm * vec3(1.0, 0.86, 0.62), mix(uKeyCool, vec3(0.92, 0.96, 1.0), 0.55), step(0.76, hash12(wid * 2.13)));
-        megaCol += wTint * winMask * (0.48 + 0.52 * cellH) * isCleft;
+        float winMask = occ * wx * wy * (1.0 - isRefuge) * (1.0 - exoRib * 0.85) * oblique * smoothstep(20.0, 72.0, wp.y);
+        vec3 wTint = mix(uKeyWarm * vec3(1.0, 0.84, 0.56), mix(uKeyCool, vec3(0.92, 0.96, 1.0), 0.60), step(0.78, hash12(wid * 2.13)));
+        megaCol += wTint * winMask * (0.45 + 0.55 * cellH) * isCleft * 0.92;
       }
 
       // 7. Crown deck subtle aviation rim line (partId == 4)
       if (partId == 4) {
-        float cRim = smoothstep(298.0, 306.0, wp.y) * (0.4 + 0.6 * smoothstep(0.2, 0.8, fract(wp.x * 0.22)));
-        megaCol += uKeyWarm * cRim * 0.16;
+        float cRim = smoothstep(300.0, 307.0, wp.y) * (0.4 + 0.6 * smoothstep(0.2, 0.8, fract(wp.x * 0.28)));
+        megaCol += uKeyWarm * cRim * 0.14;
       }
     }
 
-    float smogBase = exp(-max(0.0, wp.y - 32.0) * 0.0115) * (0.52 + 0.32 * uDustMode);
-    float smogBaseMix = clamp((0.18 + 0.36 * uDustMode) + smogBase * 0.54 * uSmog, 0.14, 0.88);
+    // Height-exponential street smog wrapping lower base + atmospheric aerial perspective!
+    float smogBase = exp(-max(0.0, wp.y - 26.0) * 0.0110) * (0.58 + 0.30 * uDustMode);
+    float smogBaseMix = clamp((0.20 + 0.40 * uDustMode) + smogBase * 0.54 * uSmog, 0.16, 0.90);
     col = mix(megaCol, sky, smogBaseMix);
   }
 
@@ -2562,6 +2560,49 @@ vec3 evalHorizonArcology(vec3 rd, vec3 sky) {
       }
     }
   }
+
+  // Drifting mid-altitude volumetric smog/cloud ribbons passing IN FRONT of upper arcology (v68!)
+  if (rd.z < -0.25 && partId > 0) {
+    vec3 wp = roA + rd * bestT;
+    float v1 = fbm3(vec2(wp.x * 0.0085 - uTime * 0.011, wp.y * 0.018 + 1.4));
+    float v2 = fbm3(vec2(wp.x * 0.014 + uTime * 0.008, wp.y * 0.026 + 5.7));
+    float band1 = smoothstep(138.0, 198.0, wp.y) * smoothstep(262.0, 202.0, wp.y);
+    float band2 = smoothstep(232.0, 276.0, wp.y) * smoothstep(330.0, 282.0, wp.y);
+    float veil = clamp((smoothstep(0.40, 0.86, v1) * band1 * 0.42 + smoothstep(0.46, 0.88, v2) * band2 * 0.30) * (0.55 + 0.45 * uSmog), 0.0, 0.62);
+    vec3 veilCol = mix(uFogCol * 0.88 + uKeyCool * 0.04, uSkyHor * 1.12, 0.38);
+    col = mix(col, veilCol, veil);
+  }
+  return col;
+}
+
+/* Multi-tier stepped distant horizon skyline replacing crude 2D side trapezoids (v68!) */
+vec3 evalHorizonSkyline(vec3 rd, vec3 bgCol) {
+  if (rd.z >= -0.15) return bgCol;
+  vec3 roS = vec3(uCamPos.x * 0.16, uCamPos.y, 0.0);
+  vec3 col = bgCol;
+  // Subtle smoky distant industrial dome glow hugging horizon line (Ref 4!)
+  if (rd.y > -0.02 && rd.y < 0.18) {
+    float gHor = exp(-abs(rd.y - 0.02) * 18.0) * exp(-abs(rd.x / (-rd.z)) * 2.2);
+    col += mix(uKeyWarm, uFogCol, 0.55) * gHor * 0.16 * (1.0 - 0.3 * uDustMode);
+  }
+  // Tier 2 (farther hazy silhouettes, z ~ -740m) then Tier 1 (closer stepped monoliths, z ~ -505m)
+  float bestT = 1e9; vec3 bestN = vec3(0.0, 0.0, 1.0); float tierMix = 0.0;
+  float th; vec3 nh;
+  if (hitBatteredPrism(roS, rd, vec3(-192.0, 0.0, -720.0), -10.0, 290.0, 62.0, 62.0, 0.05, 80.0, th, nh) && th < bestT) { bestT = th; bestN = nh; tierMix = 0.58; }
+  if (hitBatteredPrism(roS, rd, vec3( 212.0, 0.0, -750.0), -10.0, 315.0, 68.0, 68.0, 0.07, 84.0, th, nh) && th < bestT) { bestT = th; bestN = nh; tierMix = 0.60; }
+  if (hitBatteredPrism(roS, rd, vec3(-164.0, 0.0, -510.0), -10.0, 212.0, 44.0, 48.0, 0.08, 60.0, th, nh) && th < bestT) { bestT = th; bestN = nh; tierMix = 0.38; }
+  if (hitBatteredPrism(roS, rd, vec3( 186.0, 0.0, -495.0), -10.0, 232.0, 48.0, 50.0, 0.09, 62.0, th, nh) && th < bestT) { bestT = th; bestN = nh; tierMix = 0.36; }
+  if (bestT < 1e8) {
+    vec3 wp = roS + rd * bestT;
+    float ndl = smoothstep(0.0, 0.9, dot(bestN, normalize(vec3(-0.65, 0.45, 0.60))));
+    vec3 tCol = mix(uFogCol * 0.12, uSkyTop * 0.28, 0.65) + uFogCol * ndl * 0.16;
+    if (abs(bestN.y) < 0.7) {
+      vec2 wg = vec2((wp.x + wp.z * 0.5) * 0.38, wp.y * 0.36);
+      float wLit = step(0.88, hash12(floor(wg))) * step(0.32, fract(wg.x)) * step(fract(wg.x), 0.68) * step(0.35, fract(wg.y)) * step(fract(wg.y), 0.65);
+      tCol += mix(uKeyWarm, uKeyCool, step(0.65, hash12(floor(wg) * 2.1))) * wLit * 0.28 * (1.0 - tierMix * 0.45);
+    }
+    col = mix(tCol, bgCol, clamp(tierMix + exp(-max(0.0, wp.y - 20.0) * 0.012) * 0.42 * uSmog + 0.22 * uDustMode, 0.26, 0.90));
+  }
   return col;
 }
 
@@ -2593,25 +2634,8 @@ vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
   if (!includeMega) return sky;
 
   if (rd.z < -0.1) {
+    sky = evalHorizonSkyline(rd, sky);
     sky = evalHorizonArcology(rd, sky);
-    if (rd.y > -0.02) {
-      vec2 p = vec2(rd.x / (-rd.z), rd.y / (-rd.z));
-      // Secondary flanking distant monolithic slabs (upgraded to full 3D skyline in v68!)
-      float leftW = 0.14 - p.y * 0.16;
-      if (p.y < 0.38 && abs(p.x + 0.34) < leftW) {
-        vec3 sCol = mix(uFogCol * 0.28, uSkyTop * 0.45, 0.55);
-        float lit = step(0.94, hash12(floor(vec2(p.x * 95.0, p.y * 70.0))));
-        sCol += uKeyCool * lit * 0.18 * smoothstep(0.06, 0.2, p.y);
-        sky = mix(sCol, sky, 0.44);
-      }
-      float rightW = 0.14 - p.y * 0.20;
-      if (p.y < 0.42 && abs(p.x - 0.38) < rightW) {
-        vec3 sCol = mix(uFogCol * 0.30, uSkyTop * 0.45, 0.55);
-        float lit = step(0.93, hash12(floor(vec2(p.x * 85.0, p.y * 64.0))));
-        sCol += uKeyWarm * lit * 0.22 * smoothstep(0.06, 0.2, p.y);
-        sky = mix(sCol, sky, 0.40);
-      }
-    }
   }
   return sky;
 }
@@ -3585,12 +3609,19 @@ vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
   if (!includeMega) return sky;
   if (rd.z < -0.1 && rd.y > -0.02) {
     vec2 p = vec2(rd.x / (-rd.z), rd.y / (-rd.z));
-    float pyrW = 0.24 - p.y * 0.45;
-    if (p.y < 0.48 && abs(p.x - 0.015) < pyrW) {
-      vec3 megaCol = mix(uFogCol * 0.26, uSkyTop * 0.35, 0.65);
-      float strobe = 0.35 + 0.65 * smoothstep(0.0, 1.0, sin(uTime * 2.8));
-      megaCol += uSignAlt * exp(-length(p - vec2(0.015, 0.475)) * 210.0) * 3.2 * strobe;
-      sky = mix(megaCol, sky, clamp((0.34 + 0.36 * uDustMode) + 0.36 * exp(-max(0.0, p.y) * 4.2) * uSmog, 0.24, 0.88));
+    // Synced twin-wing chamfered brutalist arcology silhouette + pinpoint beacon (v68!)
+    float px = p.x - 0.014;
+    float inPlinth = step(p.y, 0.29) * step(abs(px), 0.275 - p.y * 0.28);
+    float inWings  = step(0.24, p.y) * step(p.y, 0.50) * step(abs(abs(px) - 0.082), 0.066 - (p.y - 0.24) * 0.12);
+    float inCrown  = step(0.47, p.y) * step(p.y, 0.55) * step(abs(px), 0.068 - (p.y - 0.47) * 0.22);
+    float hitArc   = max(inPlinth, max(inWings, inCrown));
+    if (hitArc > 0.5) {
+      vec3 megaCol = mix(uFogCol * 0.10, uSkyTop * 0.24, 0.72);
+      float wPin = step(0.92, hash12(floor(vec2(p.x * 165.0, p.y * 145.0)))) * step(0.08, p.y);
+      megaCol += mix(uKeyWarm, uKeyCool, 0.35) * wPin * 0.22;
+      float st = 0.25 + 0.75 * pow(max(0.0, sin(uTime * 2.4)), 4.0);
+      megaCol += uSignAlt * exp(-length(p - vec2(0.014, 0.630)) * 380.0) * 3.8 * st;
+      sky = mix(megaCol, sky, clamp((0.26 + 0.38 * uDustMode) + 0.40 * exp(-max(0.0, p.y) * 4.2) * uSmog, 0.22, 0.90));
     }
   }
   return sky;
