@@ -2889,6 +2889,32 @@ void evalColoredBounce(
   addSignBounce(p, N, viewDir, rough, baseIZ, nearSide, 22.0, diffOut, specOut);
   addSignBounce(p, N, viewDir, rough, baseIZ, -nearSide, 12.5, diffOut, specOut);
 
+  // 2b. Floating square building hologram ad colored wet-facade bounce (v76!)
+  if (uHolo > 0.05 && p.y > 6.0 && p.y < 42.0) {
+    float wzH = wrapIZ(int(baseIZ));
+    float czH = (baseIZ + 0.5) * CELL_Z;
+    float joiClr = abs(mod(czH - 112.0 + 192.0, 384.0) - 192.0);
+    float ledRollH = hash11(wzH * 4.71 + 0.9);
+    float ledSideH = (mod(wzH, 2.0) < 0.5) ? 1.0 : -1.0;
+    bool hasLEDH = (ledRollH > 0.54 && nearSide * ledSideH > 0.0);
+    float wpRollH = hash12(vec2(wzH * 2.13, nearSide * 5.7 + 1.1));
+    if (!hasLEDH && wpRollH > 0.18) {
+      float hzAd = baseIZ * CELL_Z + 16.0 + (hash12(vec2(wzH * 3.7, nearSide)) - 0.5) * 4.2;
+      float hyAd = 13.8 + fract(wpRollH * 5.1) * 13.5;
+      if (!(joiClr < 16.0 && hyAd > 20.0)) {
+        vec3 toAd = vec3(nearSide * 9.35, hyAd, hzAd) - p;
+        float ad2 = dot(toAd, toAd) + 6.5;
+        vec3 aDir = toAd * inversesqrt(ad2);
+        float cPickH = hash11((wzH * 1.37 + nearSide * 4.19 + 11.3) * 5.71 + 0.3);
+        vec3 aCol = cPickH < 0.44 ? uHoloCol : (cPickH < 0.80 ? uHoloAlt : uKeyWarm);
+        float aAtt = (16.5 / ad2) * uHolo * (1.0 - 0.20 * uDustMode);
+        float ndlA = max(0.0, dot(N, aDir)) * 0.78 + 0.22;
+        diffOut += aCol * ndlA * aAtt;
+        specOut += aCol * dualLobeSpec(N, viewDir, aDir, rough, wet * smoothstep(0.08, 0.55, 1.0 - rough)) * aAtt * 0.85;
+      }
+    }
+  }
+
   // 3. Towering Joi Hologram + floating 'JOI' wordmark dual-tone upper-wall bounce (v65!)
   if (uHolo > 0.05 && p.y > 4.0) {
     const float HOLO_PERIOD = 384.0;
@@ -5148,36 +5174,37 @@ vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
         }
       }
 
-      // 2. Cantilevered boulevard-facing (head-on) square hologram ad (|x| >= 7.05, clear of Spinner lanes & JOI!)
+      // 2. Cantilevered boulevard-facing (head-on) square hologram ad (|x| >= 7.05, clear of Spinner lanes, signs & JOI!)
       float cantRoll = hash12(vec2(wz * 3.91 + 0.7, sx * 2.7 + 8.3));
       float cantSide = (mod(wz, 2.0) < 0.5) ? -1.0 : 1.0;
-      if (cantRoll > 0.28 && sx * cantSide > 0.0 && br <= 0.72 && abs(rd.z) > 0.04 && joiClear > 28.0) {
+      bool rightBalance = (!hasLED && sx > 0.0 && cantRoll > 0.42);
+      if ((rightBalance || (cantRoll > 0.28 && sx * cantSide > 0.0)) && br <= 0.72 && abs(rd.z) > 0.04 && joiClear > 28.0) {
         float czAd = iz * CELL_Z + 12.0 + fract(cantRoll * 7.1) * 8.0;
         float tz = (czAd - ro.z) / rd.z;
         if (tz > 4.0 && tz < maxT && tz < 230.0) {
           vec3 hp = ro + rd * tz;
           float sz = 4.6 + fract(cantRoll * 11.7) * 1.0;
           float cxAd = sx * (7.05 + sz * 0.5);
-          float cyAd = 13.8 + fract(cantRoll * 4.3) * 13.0 + sin(uTime * 0.95 + cellSeed * 1.3) * 0.18;
+          float cyAd = 16.8 + fract(cantRoll * 4.3) * 12.0 + sin(uTime * 0.95 + cellSeed * 1.3) * 0.18;
           vec2 uv = vec2((hp.x - (cxAd - sz * 0.5)) / sz, (hp.y - (cyAd - sz * 0.5)) / sz);
           if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
-            acc += shadeSquareHoloPanel(uv, tz, cellSeed + 27.1, 1.12);
+            acc += shadeSquareHoloPanel(uv, tz, cellSeed + 27.1, 1.10);
           }
         }
       }
 
-      // 3. Rooftop corner ascending 2-3-tile square hologram mini-stack (echoes far arcology in 07 Spinner Lane!)
+      // 3. Rooftop corner ascending 2-3-tile square hologram mini-stack on visible parapet edge (07 Spinner Lane!)
       float stackRoll = hash12(vec2(wz * 6.13 + 2.7, sx * 3.9 + 5.1));
-      if (stackRoll > 0.42 && joiClear > 24.0 && abs(rd.z) > 0.04) {
+      if (stackRoll > 0.36 && joiClear > 24.0 && abs(rd.z) > 0.04) {
         float czSt = iz * CELL_Z + 10.0 + fract(stackRoll * 5.9) * 12.0;
         float tzSt = (czSt - ro.z) / rd.z;
         if (tzSt > 8.0 && tzSt < maxT && tzSt < 260.0) {
           vec3 sp = ro + rd * tzSt;
-          float sSz = 5.4 + fract(stackRoll * 3.7) * 1.4;
+          float sSz = 5.6 + fract(stackRoll * 3.7) * 1.4;
           float sPitch = sSz * 1.24;
-          float nTiles = stackRoll > 0.72 ? 3.0 : 2.0;
-          float xSt = sx * (13.4 + sSz * 0.5);
-          float yBase = 56.0 + fract(stackRoll * 13.1) * 16.0;
+          float nTiles = stackRoll > 0.68 ? 3.0 : 2.0;
+          float xSt = sx * (10.4 + sSz * 0.25);
+          float yBase = 50.0 + fract(stackRoll * 13.1) * 16.0;
           float stackH = nTiles * sPitch;
           float ly = sp.y - yBase;
           if (ly >= 0.0 && ly <= stackH && abs(sp.x - xSt) <= sSz * 0.5) {
@@ -5186,7 +5213,7 @@ vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
             float adV = (tV - 0.10) / 0.80;
             float uS = (sp.x - (xSt - sSz * 0.5)) / sSz;
             if (adV >= 0.0 && adV <= 1.0) {
-              acc += shadeSquareHoloPanel(vec2(uS, adV), tzSt, cellSeed + 41.3 + tIdx * 3.1, 0.94);
+              acc += shadeSquareHoloPanel(vec2(uS, adV), tzSt, cellSeed + 41.3 + tIdx * 3.1, 0.96);
             }
           }
         }
@@ -5398,8 +5425,8 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
       float izH = floor(p.z / CELL_Z);
       float wzH = wrapIZ(int(izH));
       float ledRoll = hash11(wzH * 4.71 + 0.9);
+      float ledSide = (mod(wzH, 2.0) < 0.5) ? 1.0 : -1.0;
       if (ledRoll > 0.54) {
-        float ledSide = (mod(wzH, 2.0) < 0.5) ? 1.0 : -1.0;
         vec3 lC = vec3(ledSide * 10.6, 29.0 + floor(hash11(wzH * 9.3) * 2.0) * 6.0, izH * CELL_Z + 15.8);
         vec3 dl = p - lC;
         float ld2 = dot(dl, dl) + 28.0;
@@ -5416,6 +5443,19 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
             float cP = hash12(vec2(sx, wzH) * 3.1 + sRoll * 9.7);
             vec3 hCol = cP < 0.44 ? uKeyCool : (cP < 0.78 ? uKeyWarm : uSignAlt);
             sum += hCol * (10.5 / sd2) * haze * 0.50 * dtW;
+          }
+        }
+        // Subtle localized colored fog halation hugging active building square holo-ads (v76!)
+        float wpRollV = hash12(vec2(wzH * 2.13, sx * 5.7 + 1.1));
+        bool hasLEDV = (ledRoll > 0.54 && sx * ledSide > 0.0);
+        if (uHolo > 0.05 && !hasLEDV && wpRollV > 0.18) {
+          vec3 haC = vec3(sx * 9.35, 13.8 + fract(wpRollV * 5.1) * 13.5, izH * CELL_Z + 16.0 + (hash12(vec2(wzH * 3.7, sx)) - 0.5) * 4.2);
+          vec3 dh = p - haC;
+          float hd2 = dot(dh, dh) + 18.0;
+          if (hd2 < 320.0) {
+            float cPickV = hash11((wzH * 1.37 + sx * 4.19 + 11.3) * 5.71 + 0.3);
+            vec3 hAdCol = cPickV < 0.44 ? uHoloCol : (cPickV < 0.80 ? uHoloAlt : uKeyWarm);
+            sum += hAdCol * (9.2 / hd2) * haze * 0.36 * uHolo * (1.0 - 0.25 * uDustMode) * dtW;
           }
         }
       }
