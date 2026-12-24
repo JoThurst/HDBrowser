@@ -2762,8 +2762,8 @@ vec3 shadeBrutalistFacade(vec3 pos, vec3 n, vec3 rd, vec2 cell, vec3 bInfo, floa
   float arch = bInfo.x;
   float hMain = bInfo.y;
   float isDark = isDarkBuilding(cell, arch);
-  // Base architectural palette differs cleanly per archetype AND dark obsidian vs weathered gray concrete!
-  vec3 concrete = isDark > 0.5 ? (arch < 1.5 ? vec3(0.013, 0.015, 0.020) : vec3(0.011, 0.014, 0.019)) :
+  // Deep architectural obsidian-charcoal base vs weathered light-gray brutalist concrete
+  vec3 concrete = isDark > 0.5 ? (arch < 1.5 ? vec3(0.011, 0.013, 0.018) : vec3(0.010, 0.012, 0.017)) :
                   arch < 0.5 ? vec3(0.030, 0.033, 0.038) :      // Arch 0: dark cast brutalist slate
                   arch < 1.5 ? vec3(0.038, 0.035, 0.032) :      // Arch 1: warm raw weathered limestone-concrete
                   arch < 2.5 ? vec3(0.028, 0.033, 0.040) :      // Arch 2: damp cool concrete slab
@@ -4605,10 +4605,10 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   float eyeZone = smoothstep(0.468, 0.486, uvG.x) * smoothstep(0.522, 0.504, uvG.x)
                 * smoothstep(0.280, 0.294, uvG.y) * smoothstep(0.314, 0.301, uvG.y);
 
-  // Rich velvety BR2049 dual-tone skin: deep plum-violet shadow -> saturated rose-magenta -> peach-pink key
-  vec3 skinDark = uHoloAlt * mix(vec3(0.14, 0.03, 0.22), vec3(0.28, 0.12, 0.05), uDustMode);
-  vec3 skinMid  = uHoloAlt * mix(vec3(0.76, 0.36, 0.64), vec3(0.86, 0.58, 0.42), uDustMode);
-  vec3 skinHot  = mix(uHoloAlt, vec3(1.0, 0.82, 0.88), 0.46 * (1.0 - 0.4 * uDustMode));
+  // Rich velvety BR2049 dual-tone skin (deeper copper-sienna contrast in bright Vegas Dust!)
+  vec3 skinDark = uHoloAlt * mix(vec3(0.14, 0.03, 0.22), vec3(0.18, 0.07, 0.025), uDustMode);
+  vec3 skinMid  = uHoloAlt * mix(vec3(0.76, 0.36, 0.64), vec3(0.68, 0.40, 0.26), uDustMode);
+  vec3 skinHot  = mix(uHoloAlt, vec3(1.0, 0.82, 0.88), 0.46 * (1.0 - 0.65 * uDustMode));
   float sTone = clamp(lum * 0.68 + wrapKey * 0.32, 0.0, 1.0);
   vec3 skinCol = mix(skinDark, skinMid, smoothstep(0.10, 0.62, sTone));
   skinCol = mix(skinCol, skinHot, smoothstep(0.64, 0.96, sTone));
@@ -4619,9 +4619,9 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   skinCol = mix(skinCol, lipCol, isLip * 0.80);
 
   // Silky icy-cyan/slate-indigo bob hair with live Kajiya-Kay-style anisotropic crown highlight
-  vec3 hairDark = uHoloCol * vec3(0.08, 0.16, 0.34);
-  vec3 hairMid  = uHoloCol * vec3(0.48, 0.72, 0.88);
-  vec3 hairHot  = mix(uHoloCol, vec3(0.84, 0.96, 1.0), 0.38);
+  vec3 hairDark = uHoloCol * mix(vec3(0.08, 0.16, 0.34), vec3(0.06, 0.10, 0.16), uDustMode);
+  vec3 hairMid  = uHoloCol * mix(vec3(0.48, 0.72, 0.88), vec3(0.36, 0.52, 0.64), uDustMode);
+  vec3 hairHot  = mix(uHoloCol, vec3(0.84, 0.96, 1.0), 0.38 * (1.0 - 0.55 * uDustMode));
   float hTone = clamp(lum * 0.74 + ndlRim * 0.28, 0.0, 1.0);
   vec3 hairCol = mix(hairDark, hairMid, smoothstep(0.12, 0.64, hTone));
   hairCol = mix(hairCol, hairHot, smoothstep(0.68, 0.98, hTone));
@@ -5723,13 +5723,13 @@ function bakeJoiAtlases() {
     ctx.quadraticCurveTo(...P(0.493, 0.306), ...P(0.468, 0.291));
     ctx.closePath();
   };
-  xLum.save(); traceEyeOpen(xLum); xLum.fillStyle = 'rgba(134,134,134,0.48)'; xLum.fill(); xLum.clip();
+  xLum.save(); traceEyeOpen(xLum); xLum.fillStyle = 'rgba(110,110,110,0.36)'; xLum.fill(); xLum.clip();
   // Deep expressive dark iris angled softly down-right toward her pointing fingertip!
-  softRad(xLum, 0.502, 0.298, 0.011, 0.011, 0, 'rgba(7,7,7,0.98)', 'rgba(20,20,20,0.92)');
+  softRad(xLum, 0.502, 0.298, 0.0125, 0.0125, 0, 'rgba(6,6,6,0.99)', 'rgba(16,16,16,0.94)');
   xLum.restore();
 
   xMat.save(); traceEyeOpen(xMat); xMat.clip();
-  softRad(xMat, 0.502, 0.298, 0.011, 0.012, 0, 'rgba(168,168,168,1)', 'rgba(168,168,168,0.8)');
+  softRad(xMat, 0.502, 0.298, 0.0125, 0.013, 0, 'rgba(168,168,168,1)', 'rgba(168,168,168,0.85)');
   xMat.restore();
 
   // Crisp upper lash line + delicate fanned curved eyelashes angled softly outward-right
