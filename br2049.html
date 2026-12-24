@@ -3803,6 +3803,33 @@ vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
       megaCol += uSignAlt * exp(-length(p - vec2(0.014, 0.630)) * 380.0) * 3.8 * st;
       sky = mix(megaCol, sky, clamp((0.26 + 0.38 * uDustMode) + 0.40 * exp(-max(0.0, p.y) * 4.2) * uSmog, 0.22, 0.90));
     }
+    // Synced twin-tip infinite ascending square hologram columns reflected on wet road (center px=0 clear!)
+    if (uHolo > 0.01 && p.y > 0.49) {
+      float inL = step(abs(px + 0.082), 0.019);
+      float inR = step(abs(px - 0.082), 0.019);
+      if (inL + inR > 0.5) {
+        float sideS = inR > 0.5 ? 1.0 : 0.0;
+        float fuR = inR > 0.5 ? (px - 0.063) / 0.038 : (px + 0.101) / 0.038;
+        float yScr = (p.y - 0.49) * 21.0 - uTime * 0.22;
+        float tIdx = floor(yScr);
+        float tV = fract(yScr);
+        float adV = (tV - 0.105) / 0.79;
+        float rail = smoothstep(0.08, 0.01, min(fuR, 1.0 - fuR)) * 0.55;
+        vec3 baseC = sideS < 0.5 ? uHoloCol : uHoloAlt;
+        vec3 altC  = sideS < 0.5 ? uHoloAlt : uHoloCol;
+        vec3 colH = baseC * rail;
+        if (adV >= 0.0 && adV <= 1.0) {
+          float pick = floor(hash12(vec2(tIdx + sideS * 19.7, sideS * 7.3 + 1.4)) * 16.0);
+          vec2 suv = (vec2(mod(pick, 4.0), floor(pick / 4.0)) + vec2(clamp(fuR, 0.02, 0.98), clamp(1.0 - adV, 0.02, 0.98))) * 0.25;
+          vec4 ad = texture(uTexHoloAds, suv);
+          float palSw = step(0.62, hash11(tIdx * 3.17 + sideS * 11.3));
+          vec3 cp = mix(baseC, altC, palSw * 0.80);
+          colH += (cp * (0.08 + ad.r * 1.15 + ad.b * 0.82) + altC * ad.g * 0.95) * (0.45 + 0.85 * ad.a);
+        }
+        float altF = exp(-max(0.0, p.y - 0.72) * 2.2) * uHolo * (1.0 - 0.18 * uDustMode);
+        sky += colH * altF;
+      }
+    }
   }
   return sky;
 }
@@ -3875,6 +3902,73 @@ vec3 evalJoiRefl(vec3 ro, vec3 rd, float maxT) {
   col += mix(uHoloAlt, uHoloCol, smoothstep(0.45, 0.15, u)) * mistFace * 0.22;
   col += mix(uHoloAlt, uHoloCol, 0.55) * mistWord * 0.18;
   return min(col * exp(-max(0.0, th - 55.0) * 0.0020) * uHolo * (1.0 - 0.26 * uDustMode), vec3(1.38));
+}
+
+/* Synced wet puddle reflections of floating square building hologram ads (v77!) */
+vec3 evalHoloAdsRefl(vec3 ro, vec3 rd, float maxT) {
+  if (uHolo < 0.01) return vec3(0.0);
+  vec3 acc = vec3(0.0);
+  float izStart = floor(ro.z / CELL_Z);
+  float dirZ = rd.z < 0.0 ? -1.0 : 1.0;
+  for (int d = 0; d < 5; d++) {
+    float iz = izStart + float(d) * dirZ;
+    float wz = wrapIZ(int(iz));
+    float cz = (iz + 0.5) * CELL_Z;
+    float joiClear = abs(mod(cz - 112.0 + 192.0, 384.0) - 192.0);
+    float ledRoll = hash11(wz * 4.71 + 0.9);
+    float ledSide = (mod(wz, 2.0) < 0.5) ? 1.0 : -1.0;
+    float br = hash11(wz * 3.17 + 1.2);
+    for (int s = -1; s <= 1; s += 2) {
+      float sx = float(s);
+      float cellSeed = wz * 1.37 + sx * 4.19;
+      bool hasLED = (ledRoll > 0.54 && sx * ledSide > 0.0);
+      float wpRoll = hash12(vec2(wz * 2.13, sx * 5.7 + 1.1));
+      if (!hasLED && wpRoll > 0.18 && abs(rd.x) > 0.05) {
+        float tx = (sx * 9.35 - ro.x) / rd.x;
+        float sz = 7.4 + fract(wpRoll * 9.3) * 1.8;
+        float hz = iz * CELL_Z + 16.0 + (hash12(vec2(wz * 3.7, sx)) - 0.5) * 4.2;
+        float hy = 13.8 + fract(wpRoll * 5.1) * 13.5;
+        if (!(joiClear < 16.0 && hy > 20.0) && tx > 2.0 && tx < maxT && tx < 160.0) {
+          vec3 hp = ro + rd * tx;
+          vec2 uv = vec2((hp.z - (hz - sz * 0.5)) / sz, (hp.y - (hy - sz * 0.5)) / sz);
+          if (sx < 0.0) uv.x = 1.0 - uv.x;
+          if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+            float seed = cellSeed + 11.3;
+            float pick = floor(hash12(vec2(seed * 7.3 + 1.9, seed * 13.7 + 4.1)) * 16.0);
+            vec4 ad = texture(uTexHoloAds, (vec2(mod(pick, 4.0), floor(pick / 4.0)) + vec2(uv.x, 1.0 - uv.y)) * 0.25);
+            float cp = hash11(seed * 5.71 + 0.3);
+            vec3 cP = cp < 0.44 ? uHoloCol : (cp < 0.80 ? uHoloAlt : uKeyWarm);
+            vec3 cA = cp < 0.44 ? uHoloAlt : (cp < 0.80 ? uHoloCol : uKeyCool);
+            acc += (cP * (0.08 + ad.r * 1.15 + ad.b * 0.85) + cA * ad.g * 1.05) * (0.42 + 0.85 * ad.a) * exp(-max(0.0, tx - 28.0) * 0.006);
+          }
+        }
+      }
+      float cantRoll = hash12(vec2(wz * 3.91 + 0.7, sx * 2.7 + 8.3));
+      float cantSide = (mod(wz, 2.0) < 0.5) ? -1.0 : 1.0;
+      bool rightBalance = (!hasLED && sx > 0.0 && cantRoll > 0.42);
+      if ((rightBalance || (cantRoll > 0.28 && sx * cantSide > 0.0)) && br <= 0.72 && abs(rd.z) > 0.05 && joiClear > 28.0) {
+        float czAd = iz * CELL_Z + 12.0 + fract(cantRoll * 7.1) * 8.0;
+        float tz = (czAd - ro.z) / rd.z;
+        if (tz > 4.0 && tz < maxT && tz < 160.0) {
+          vec3 hp = ro + rd * tz;
+          float sz = 4.6 + fract(cantRoll * 11.7) * 1.0;
+          float cxAd = sx * (7.05 + sz * 0.5);
+          float cyAd = 16.8 + fract(cantRoll * 4.3) * 12.0;
+          vec2 uv = vec2((hp.x - (cxAd - sz * 0.5)) / sz, (hp.y - (cyAd - sz * 0.5)) / sz);
+          if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+            float seed = cellSeed + 27.1;
+            float pick = floor(hash12(vec2(seed * 7.3 + 1.9, seed * 13.7 + 4.1)) * 16.0);
+            vec4 ad = texture(uTexHoloAds, (vec2(mod(pick, 4.0), floor(pick / 4.0)) + vec2(uv.x, 1.0 - uv.y)) * 0.25);
+            float cp = hash11(seed * 5.71 + 0.3);
+            vec3 cP = cp < 0.44 ? uHoloCol : (cp < 0.80 ? uHoloAlt : uKeyWarm);
+            vec3 cA = cp < 0.44 ? uHoloAlt : (cp < 0.80 ? uHoloCol : uKeyCool);
+            acc += (cP * (0.09 + ad.r * 1.25 + ad.b * 0.90) + cA * ad.g * 1.15) * (0.45 + 0.88 * ad.a) * exp(-max(0.0, tz - 28.0) * 0.006);
+          }
+        }
+      }
+    }
+  }
+  return min(acc * uHolo * (1.0 - 0.18 * uDustMode), vec3(1.45));
 }
 
 vec3 evalSpinnersRefl(vec3 ro, vec3 rd, float maxT) {
@@ -4055,7 +4149,7 @@ vec3 shadeReflectionRay(vec3 ro, vec3 rd) {
     else rc = vec3(0.012, 0.015, 0.020);
     rc = mix(rc, mix(uFogCol, rSkyHaze, clamp(rh.t / 190.0, 0.0, 1.0)), clamp(1.0 - exp(-max(0.0, rh.t - 8.0) * 0.0080 * uSmog), 0.0, 0.92));
   }
-  rc += evalJoiRefl(ro, rd, rDist) * 0.85 + evalSpinnersRefl(ro, rd, rDist) * 0.75;
+  rc += evalJoiRefl(ro, rd, rDist) * 0.85 + evalHoloAdsRefl(ro, rd, rDist) * 0.78 + evalSpinnersRefl(ro, rd, rDist) * 0.75;
   return rc;
 }
 
@@ -8220,6 +8314,7 @@ function renderFrame(now) {
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, fboAOBlur.tex);
   gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, texSigns);
   gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, texJoiColor);
+  gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, texHoloAds);
   gl.uniform1i(uRD.uGBuf0, 0);
   gl.uniform1i(uRD.uGBuf1, 1);
   gl.uniform1i(uRD.uBaseTex, 2);
@@ -8228,6 +8323,7 @@ function renderFrame(now) {
   gl.uniform1i(uRD.uTexAO, 5);
   gl.uniform1i(uRD.uTexSigns, 6);
   gl.uniform1i(uRD.uTexJoi, 7);
+  gl.uniform1i(uRD.uTexHoloAds, 8);
   gl.uniform2f(uRD.uRes, rtW, rtH);
   gl.uniform1f(uRD.uTime, state.simTime);
   gl.uniform3f(uRD.uCamPos, finalX, finalAlt, state.worldZ);
