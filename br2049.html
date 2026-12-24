@@ -2568,7 +2568,7 @@ vec3 evalHorizonArcology(vec3 rd, vec3 sky) {
     float v2 = fbm3(vec2(wp.x * 0.014 + uTime * 0.008, wp.y * 0.026 + 5.7));
     float band1 = smoothstep(138.0, 198.0, wp.y) * smoothstep(262.0, 202.0, wp.y);
     float band2 = smoothstep(232.0, 276.0, wp.y) * smoothstep(330.0, 282.0, wp.y);
-    float veil = clamp((smoothstep(0.40, 0.86, v1) * band1 * 0.42 + smoothstep(0.46, 0.88, v2) * band2 * 0.30) * (0.55 + 0.45 * uSmog), 0.0, 0.62);
+    float veil = clamp((smoothstep(0.40, 0.86, v1) * band1 * 0.42 + smoothstep(0.46, 0.88, v2) * band2 * 0.30) * (0.55 + 0.45 * uSmog) * (1.0 - 0.35 * uDustMode), 0.0, 0.62);
     vec3 veilCol = mix(uFogCol * 0.88 + uKeyCool * 0.04, uSkyHor * 1.12, 0.38);
     col = mix(col, veilCol, veil);
   }
@@ -4863,7 +4863,7 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
     float wGrad = clamp((uvG.x - 0.56) / 0.33, 0.0, 1.0);
     vec3 wTint = mix(uHoloAlt, uHoloCol, 0.22 + 0.60 * wGrad);
     vec3 wCore = mix(wTint, vec3(1.0, 0.93, 0.98), smoothstep(0.45, 0.96, lum) * (0.58 - 0.32 * uDustMode));
-    vec3 wCol = mix(wTint * 0.72, wCore * 1.18, smoothstep(0.18, 0.90, lum));
+    vec3 wCol = mix(wTint * mix(0.72, 0.52, uDustMode), wCore * 1.18, smoothstep(0.18, 0.90, lum));
     wCol += mix(uHoloCol, vec3(0.95, 0.98, 1.0), 0.45) * fres * 0.32;
     baseCol = mix(baseCol, wCol, isWord);
   }
@@ -6236,7 +6236,7 @@ function bakeJoiAtlases() {
     xLum.fillRect(bx * S, 0.614 * S, bw * S, 0.0042 * S);
   }
   xAlp.restore(); xLum.restore();
-  // Ultra-subtle corner registration ticks flanking JOI air (keeps face 100% pure & uncluttered!)
+  // Ultra-subtle corner registration ticks flanking JOI air (keeps face 100% pure & uncluttered — removed speckled forehead arc in v69b!)
   drawAccentStroke((c) => {
     c.beginPath();
     // top-left & bottom-right fine L-brackets around wordmark
@@ -6244,12 +6244,7 @@ function bakeJoiAtlases() {
     c.moveTo(...P(0.892, 0.582)); c.lineTo(...P(0.892, 0.596)); c.lineTo(...P(0.878, 0.596));
     // whisper-subtle vertical optical tick leading from right cheek/gaze axis toward 'J'
     c.moveTo(...P(0.556, 0.491)); c.lineTo(...P(0.568, 0.491));
-  }, 1.5, 0.36, 200);
-  // Subtle right-side curved orbital framing arc in open air behind hair/face (u=0.555..0.58, v=0.22..0.37)
-  drawAccentStroke((c) => {
-    c.beginPath();
-    c.arc(...P(0.455, 0.335), 0.125 * S, -0.82, -0.18);
-  }, 1.3, 0.24, 188);
+  }, 1.6, 0.38, 204);
 
   // Soft vignette fade on far-left edge, subtle right-bust edge dissolve & deep smooth vertical mist dissolve
   const edgeG = xAlp.createLinearGradient(0, 0, S * 0.16, 0);
