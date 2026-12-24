@@ -2423,40 +2423,108 @@ vec3 evalHorizonArcology(vec3 rd, vec3 sky) {
   int partId = 0;
   float th; vec3 nh;
 
-  // Vol A: Monumental lower battered ziggurat plinth (y = 0..162m)
-  if (hitBatteredPrism(roA, rd, vec3(8.0, 0.0, -560.0), -10.0, 162.0, 152.0, 130.0, 0.30, 162.0, th, nh) && th < bestT) {
+  // Vol A: Monumental lower battered ziggurat plinth (y = 0..164m, flush wide foundation!)
+  if (hitBatteredPrism(roA, rd, vec3(8.0, 0.0, -560.0), -10.0, 164.0, 158.0, 138.0, 0.28, 168.0, th, nh) && th < bestT) {
     bestT = th; bestN = nh; partId = 1;
   }
-  // Vol B1: Left upper battered wing (y = 148..282m)
-  if (hitBatteredPrism(roA, rd, vec3(-38.0, 0.0, -554.0), 148.0, 282.0, 36.0, 88.0, 0.14, 72.0, th, nh) && th < bestT) {
+  // Vol B1: Left upper battered wing — seated deep inside Vol A (yMin = 110m, zero overhanging floating lip!)
+  if (hitBatteredPrism(roA, rd, vec3(-38.0, 0.0, -564.0), 110.0, 284.0, 38.0, 74.0, 0.16, 68.0, th, nh) && th < bestT) {
     bestT = th; bestN = nh; partId = 2;
   }
-  // Vol B2: Right upper battered wing (y = 148..282m)
-  if (hitBatteredPrism(roA, rd, vec3(54.0, 0.0, -554.0), 148.0, 282.0, 36.0, 88.0, 0.14, 72.0, th, nh) && th < bestT) {
+  // Vol B2: Right upper battered wing — seated deep inside Vol A (yMin = 110m, zero overhanging floating lip!)
+  if (hitBatteredPrism(roA, rd, vec3(54.0, 0.0, -564.0), 110.0, 284.0, 38.0, 74.0, 0.16, 68.0, th, nh) && th < bestT) {
     bestT = th; bestN = nh; partId = 2;
   }
   // Vol C: Recessed dark inner central atrium spine visible inside the vertical cleft!
-  if (hitBatteredPrism(roA, rd, vec3(8.0, 0.0, -592.0), 100.0, 298.0, 30.0, 64.0, 0.08, 60.0, th, nh) && th < bestT) {
+  if (hitBatteredPrism(roA, rd, vec3(8.0, 0.0, -592.0), 96.0, 298.0, 32.0, 62.0, 0.08, 60.0, th, nh) && th < bestT) {
     bestT = th; bestN = nh; partId = 3;
   }
-  // Vol D: Stepped brutalist crown penthouse deck (y = 276..308m)
-  if (hitBatteredPrism(roA, rd, vec3(8.0, 0.0, -564.0), 276.0, 308.0, 36.0, 52.0, 0.22, 48.0, th, nh) && th < bestT) {
+  // Vol D: Stepped brutalist crown penthouse deck (seated cleanly into twin wings, y = 266..308m)
+  if (hitBatteredPrism(roA, rd, vec3(8.0, 0.0, -566.0), 266.0, 308.0, 38.0, 52.0, 0.22, 48.0, th, nh) && th < bestT) {
     bestT = th; bestN = nh; partId = 4;
   }
 
   vec3 col = sky;
   if (partId > 0) {
     vec3 wp = roA + rd * bestT;
-    // Basic v66 directional 3D lighting so faceted geometry reads crystal clear before v67 facade detail!
-    vec3 Lsky = normalize(vec3(-0.58, 0.54, 0.61));
-    vec3 Lcity = normalize(vec3(0.18, -0.62, 0.76));
-    float ndlSky = max(0.0, dot(bestN, Lsky));
+    float cxRel = wp.x - 8.0;
+    bool isSideFace = abs(bestN.y) < 0.72;
+
+    // 1. World-projected weathered dark basalt/obsidian architectural cladding (uTexDarkD)
+    vec2 fUv = vec2(wp.x * 0.78 + wp.z * 0.62, wp.y);
+    vec4 dTex = texture(uTexDarkD, fUv * 0.016);
+    float panelVar = 0.72 + 0.56 * dTex.r;
+
+    // 2. True 3D directional chiaroscuro lighting + grazing Fresnel chamfer rim!
+    vec3 Lsky = normalize(vec3(-0.62, 0.50, 0.60));
+    vec3 Lcity = normalize(vec3(0.16, -0.58, 0.80));
+    vec3 V = -rd;
+    float ndlSky = smoothstep(-0.08, 0.92, dot(bestN, Lsky));
     float ndlCity = max(0.0, dot(bestN, Lcity));
-    float isCleft = (partId == 3) ? 0.55 : 1.0;
-    vec3 darkBase = mix(uFogCol * 0.16, uSkyTop * 0.30, 0.62) * isCleft;
-    vec3 megaCol = darkBase + uFogCol * ndlSky * 0.34 * isCleft + uKeyWarm * ndlCity * 0.10 * smoothstep(260.0, 40.0, wp.y);
-    float smogBase = exp(-max(0.0, wp.y - 35.0) * 0.011) * (0.48 + 0.34 * uDustMode);
-    float smogBaseMix = clamp((0.20 + 0.36 * uDustMode) + smogBase * 0.52 * uSmog, 0.16, 0.88);
+    float fres = pow(1.0 - clamp(abs(dot(bestN, V)), 0.0, 1.0), 3.2);
+    float isCleft = (partId == 3) ? 0.52 : 1.0;
+
+    // Base shadow massing: deep Deakins obsidian stone separating left lit chamfer vs dark right flank
+    vec3 darkBase = mix(uFogCol * 0.14, uSkyTop * 0.26, 0.64) * panelVar * isCleft;
+    vec3 megaCol = darkBase
+      + (uFogCol * 0.42 + uKeyCool * 0.10) * ndlSky * panelVar * isCleft
+      + uKeyWarm * ndlCity * 0.095 * smoothstep(260.0, 28.0, wp.y) * panelVar
+      + (uFogCol * 0.30 + uKeyCool * 0.08) * fres * (isSideFace ? 0.55 : 0.20) * isCleft;
+
+    if (isSideFace) {
+      // 3. Recessed horizontal mechanical refuge decks every ~38m (deep shadow ledges + hairline slits!)
+      float deckP = fract(wp.y / 38.0);
+      float isRefuge = smoothstep(0.085, 0.055, deckP) + smoothstep(0.925, 0.960, deckP);
+      isRefuge = clamp(isRefuge, 0.0, 1.0);
+      megaCol *= (1.0 - 0.58 * isRefuge);
+      // Ultra-thin restrained warm/cool maintenance slit inside refuge deck (zero thick yellow stripes!)
+      float slitLine = smoothstep(0.014, 0.003, abs(deckP - 0.032));
+      float slitGate = smoothstep(0.15, 0.75, fract(cxRel * 0.038 + floor(wp.y / 38.0) * 0.41));
+      megaCol += mix(uKeyWarm, uKeyCool, step(0.72, hash11(floor(wp.y / 38.0) * 3.1))) * slitLine * slitGate * 0.22 * isCleft;
+
+      // 4. Symmetrical monumental diagonal exoskeleton mega-trusses (X-bracing!)
+      float adx = abs(cxRel);
+      float d1 = abs(fract((adx * 0.024 + wp.y * 0.019)) - 0.5);
+      float d2 = abs(fract((adx * 0.024 - wp.y * 0.019)) - 0.5);
+      float exoRib = max(smoothstep(0.455, 0.490, d1), smoothstep(0.455, 0.490, d2));
+      float vRib = smoothstep(0.46, 0.492, abs(fract(adx * 0.042) - 0.5));
+      megaCol = mix(megaCol, megaCol * 0.58 + uFogCol * (0.04 + 0.08 * ndlSky), max(exoRib * 0.85, vRib * 0.55));
+
+      // 5. Recessed atrium cleft cross-girders & subtle vertical uplight spine (partId == 3!)
+      if (partId == 3) {
+        float girder = smoothstep(0.84, 0.96, fract(wp.y / 22.0));
+        float spineGlow = exp(-adx * adx * 0.009) * smoothstep(105.0, 220.0, wp.y) * smoothstep(298.0, 240.0, wp.y);
+        megaCol += mix(uKeyWarm, uKeyCool, 0.35) * spineGlow * 0.11 * (1.0 - girder * 0.78);
+        megaCol *= (1.0 - 0.55 * girder);
+      }
+
+      // 6. Kilometer-scale 1-2px analytically anti-aliased micro-window pinpoints (Ref 3 & Ref 4!)
+      if (partId != 4) {
+        vec2 winGrid = vec2(fUv.x * 0.28, wp.y * 0.26);
+        vec2 wid = floor(winGrid);
+        vec2 wf = fract(winGrid);
+        // Suite-clustered realistic occupancy (cohesive lit floors/offices, NOT random static TV noise!)
+        float suiteH = hash12(vec2(floor(wid.x * 0.22), wid.y * 1.13 + float(partId) * 7.1));
+        float cellH = hash12(wid + vec2(3.7, 9.1));
+        float occ = smoothstep(0.70, 0.88, suiteH * 0.58 + cellH * 0.42);
+        // Soft pixel-safe analytic box inside cell (zero shimmering, zero divergent fwidth!)
+        float wx = smoothstep(0.16, 0.32, wf.x) * smoothstep(0.84, 0.68, wf.x);
+        float wy = smoothstep(0.24, 0.38, wf.y) * smoothstep(0.76, 0.62, wf.y);
+        float oblique = smoothstep(0.08, 0.42, abs(dot(bestN, V)));
+        float winMask = occ * wx * wy * (1.0 - isRefuge) * (1.0 - exoRib * 0.85) * oblique * smoothstep(18.0, 75.0, wp.y);
+        vec3 wTint = mix(uKeyWarm * vec3(1.0, 0.86, 0.62), mix(uKeyCool, vec3(0.92, 0.96, 1.0), 0.55), step(0.76, hash12(wid * 2.13)));
+        megaCol += wTint * winMask * (0.48 + 0.52 * cellH) * isCleft;
+      }
+
+      // 7. Crown deck subtle aviation rim line (partId == 4)
+      if (partId == 4) {
+        float cRim = smoothstep(298.0, 306.0, wp.y) * (0.4 + 0.6 * smoothstep(0.2, 0.8, fract(wp.x * 0.22)));
+        megaCol += uKeyWarm * cRim * 0.16;
+      }
+    }
+
+    float smogBase = exp(-max(0.0, wp.y - 32.0) * 0.0115) * (0.52 + 0.32 * uDustMode);
+    float smogBaseMix = clamp((0.18 + 0.36 * uDustMode) + smogBase * 0.54 * uSmog, 0.14, 0.88);
     col = mix(megaCol, sky, smogBaseMix);
   }
 
