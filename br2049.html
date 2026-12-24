@@ -1106,7 +1106,7 @@ const PRESETS = [
   { key: '3', idx: '03', name: 'Alleyway Market',    sub: 'Cross-alley shutters & cables',  alt: 1.85, lat: -4.4, pitch: 0.14, yaw: -0.46, roll: 0,  zoom: 0.88, speed: 0.0,  zOff: -12 },
   { key: '4', idx: '04', name: 'Megatower Spire',    sub: 'Upward fins, skybridges & haze', alt: 2.10, lat: 1.8,  pitch: 0.72, yaw: -0.14, roll: -2, zoom: 0.78, speed: 1.1,  zOff: 6 },
   { key: '5', idx: '05', name: 'Skybridge Overlook', sub: 'Elevated avenue perspective',    alt: 18.0, lat: 0.0,  pitch: -0.08,yaw: 0.0,   roll: 0,  zoom: 0.88, speed: 2.2,  zOff: -8 },
-  { key: '6', idx: '06', name: 'Hologram Plaza',     sub: 'Orbital parallax beneath Joi',   alt: 3.85, lat: 0.0,  pitch: 0.34, yaw: 0.0,   roll: 0,  zoom: 0.84, speed: 0.0,  zOff: -28, orbitArc: 1 },
+  { key: '6', idx: '06', name: 'Hologram Plaza',     sub: 'Orbital parallax beneath Joi',   alt: 3.85, lat: 0.0,  pitch: 0.36, yaw: 0.0,   roll: 0,  zoom: 1.04, speed: 0.0,  zOff: -26, orbitArc: 1 },
   { key: '7', idx: '07', name: 'Spinner Lane',       sub: 'Banked aerial canyon glide',     alt: 58.0, lat: 2.0,  pitch: -0.15,yaw: -0.05, roll: -5, zoom: 0.80, speed: 9.5,  zOff: 0,   aerialBank: 1 },
   { key: '8', idx: '08', name: 'Anamorphic Tele',    sub: '2.1× compressed light layers',   alt: 2.30, lat: 1.2,  pitch: 0.10, yaw: -0.04, roll: 0,  zoom: 2.05, speed: 1.2,  zOff: 0 },
   { key: '9', idx: '09', name: 'Rain Watch',         sub: 'Sheltered doorway stillness',    alt: 1.72, lat: -8.6, pitch: 0.10, yaw: -0.22, roll: 0,  zoom: 0.96, speed: 0.0,  zOff: 10 },
@@ -2441,20 +2441,21 @@ void evalColoredBounce(
   addSignBounce(p, N, viewDir, rough, baseIZ, nearSide, 22.0, diffOut, specOut);
   addSignBounce(p, N, viewDir, rough, baseIZ, -nearSide, 12.5, diffOut, specOut);
 
-  // 3. Towering Joi Hologram monumental cyan/rose upper-wall fill
+  // 3. Towering Joi Hologram monumental dual-tone magenta-violet / cyan upper-wall bounce (v48!)
   if (uHolo > 0.05 && p.y > 4.0) {
     const float HOLO_PERIOD = 384.0;
     float hz = floor((p.z - 42.0) / HOLO_PERIOD) * HOLO_PERIOD + 112.0;
     if (hz > p.z - 12.0) hz -= HOLO_PERIOD;
-    vec3 toH = vec3(0.0, 44.0, hz) - p;
-    float hd2 = dot(toH, toH) + 80.0;
-    if (hd2 < 20000.0) {
+    vec3 toH = vec3(-0.8, 38.5, hz) - p;
+    float hd2 = dot(toH, toH) + 72.0;
+    if (hd2 < 24000.0) {
       vec3 hDir = toH * inversesqrt(hd2);
-      float ndl = max(0.0, dot(N, hDir)) * 0.72 + 0.28;
-      vec3 hCol = mix(uHoloAlt, uHoloCol, clamp((p.y - 12.0) / 52.0, 0.0, 1.0));
-      float hAtt = (145.0 / hd2) * uHolo * (1.0 - 0.35 * uDustMode);
+      float ndl = max(0.0, dot(N, hDir)) * 0.76 + 0.24;
+      float upMix = clamp((p.y - 34.0) / 24.0, 0.0, 1.0) * smoothstep(2.0, -9.0, p.x);
+      vec3 hCol = mix(uHoloAlt * 1.15, uHoloCol, upMix);
+      float hAtt = (195.0 / hd2) * uHolo * (1.0 - 0.32 * uDustMode);
       diffOut += hCol * ndl * hAtt;
-      specOut += hCol * ggxSpec(N, viewDir, hDir, rough) * hAtt * 1.25;
+      specOut += hCol * ggxSpec(N, viewDir, hDir, rough) * hAtt * 1.45;
     }
   }
   specOut *= (0.18 + 0.82 * wet);
@@ -3330,22 +3331,29 @@ vec3 evalJoiRefl(vec3 ro, vec3 rd, float maxT) {
   const float HOLO_PERIOD = 384.0;
   float baseZ = floor((ro.z - 42.0) / HOLO_PERIOD) * HOLO_PERIOD + 112.0;
   while (baseZ > ro.z - 34.0) baseZ -= HOLO_PERIOD;
-  vec3 origin = vec3(-0.3, 24.5 + sin(uTime * 0.55) * 0.4, baseZ);
-  float halfW = 14.0, hH = 42.0;
+  // Synced 1:1 with JOI_FS world placement & dual-tone texJoiColor packing (v48!)
+  vec3 origin = vec3(-0.8, 24.5 + sin(uTime * 0.52) * 0.25, baseZ);
+  float halfW = 14.2, hH = 28.4;
   float th = (baseZ - ro.z) / rd.z;
-  if (th <= 10.0 || th >= maxT || th > 340.0) return vec3(0.0);
+  if (th <= 10.0 || th >= maxT || th > 360.0) return vec3(0.0);
   vec3 wp = ro + rd * th;
   float u = (wp.x - origin.x) / (halfW * 2.0) + 0.5;
   float v = 1.0 - (wp.y - origin.y) / hH;
-  if (u < -0.15 || u > 1.15 || v < -0.1 || v > 1.1) return vec3(0.0);
+  if (u < -0.08 || u > 1.08 || v < -0.05 || v > 1.05) return vec3(0.0);
   vec4 j = texture(uTexJoi, clamp(vec2(u, v), 0.0, 1.0));
-  float inBox = step(0.0, u) * step(u, 1.0) * step(0.0, v) * step(v, 1.0);
-  float baseFade = smoothstep(1.0, 0.72, v) * inBox;
-  float scan = mix(0.14, 1.0, smoothstep(0.38, 0.62, fract(wp.y * 1.95 - uTime * 0.85)));
-  vec3 coreCyan = uHoloCol;
-  vec3 col = mix(coreCyan * 0.85, mix(coreCyan, vec3(0.88, 0.99, 1.0), 0.72), j.b) * (j.r * 0.62 + j.b * 1.35) * scan * baseFade;
-  col += coreCyan * j.a * smoothstep(1.05, 0.62, v) * 0.28;
-  return min(col * exp(-max(0.0, th - 55.0) * 0.0024) * uHolo * (1.0 - 0.30 * uDustMode), vec3(1.35));
+  float edgeFade = smoothstep(0.0, 0.06, u) * smoothstep(1.0, 0.94, u)
+                 * smoothstep(0.0, 0.03, v) * smoothstep(1.0, 0.84, v);
+  float alp = j.a * edgeFade;
+  float isHair = smoothstep(0.68, 0.80, j.g);
+  vec3 skinC = mix(uHoloAlt * 0.45, mix(uHoloAlt, vec3(1.0, 0.82, 0.90), 0.42), j.r);
+  vec3 hairC = mix(uHoloCol * 0.42, mix(uHoloCol, vec3(0.84, 0.96, 1.0), 0.40), j.r);
+  vec3 col = mix(skinC, hairC, isHair) * (alp * 0.85 + j.b * 0.55);
+  float scan = mix(0.62, 1.0, smoothstep(0.28, 0.56, fract(wp.y * 5.2 - uTime * 0.62)));
+  col *= scan;
+  // Soft left cyan trail + magenta-violet mist reflection glow in puddles
+  float mistRefl = exp(-dot(vec2(u - 0.42, v - 0.48), vec2(u - 0.42, v - 0.48)) * 3.8);
+  col += mix(uHoloAlt, uHoloCol, smoothstep(0.45, 0.15, u)) * mistRefl * 0.24;
+  return min(col * exp(-max(0.0, th - 55.0) * 0.0020) * uHolo * (1.0 - 0.26 * uDustMode), vec3(1.38));
 }
 
 vec3 evalSpinnersRefl(vec3 ro, vec3 rd, float maxT) {
@@ -4766,15 +4774,23 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
         sum += backlit * clEnv * 0.24 * uSmog * dtW;
       }
     }
-    // Wide localized cyan volumetric fog halation pouring out from Joi into surrounding rainy mist (Ref 1!)
-    if (uHolo > 0.05 && p.y > 14.0 && p.y < 72.0 && abs(p.x) < 24.0) {
+    // Wide localized dual-tone volumetric fog halation pouring from Joi:
+    // Billowing magenta-violet mist around face/hand/lower canyon + cool cyan mist sweeping upper-left (v48!)
+    if (uHolo > 0.05 && p.y > 12.0 && p.y < 68.0 && abs(p.x) < 26.0) {
       float jBaseZ = floor((ro.z - 42.0) / 384.0) * 384.0 + 112.0;
       if (jBaseZ > ro.z - 34.0) jBaseZ -= 384.0;
-      vec3 dj = p - vec3(-0.3, 46.0, jBaseZ);
-      float jd2 = dot(dj, dj) + 95.0;
-      if (jd2 < 2400.0) {
-        vec3 hCyan = uHoloCol;
-        sum += hCyan * (42.0 / jd2) * haze * 0.42 * uHolo * (1.0 - 0.35 * uDustMode) * dtW;
+      // Lower/mid billowing magenta-violet mist envelope around face, pointing hand & bridge canyon
+      vec3 djM = p - vec3(1.2, 34.0, jBaseZ - 2.0);
+      float jdM2 = dot(djM, djM) + 110.0;
+      if (jdM2 < 3200.0) {
+        vec3 hMag = mix(uHoloAlt, vec3(0.68, 0.16, 0.88), 0.28 * (1.0 - uDustMode));
+        sum += hMag * (64.0 / jdM2) * haze * 0.54 * uHolo * (1.0 - 0.32 * uDustMode) * dtW;
+      }
+      // Upper-left icy cyan-blue mist trail sweeping off her bob hair crown
+      vec3 djC = p - vec3(-6.2, 46.5, jBaseZ);
+      float jdC2 = dot(djC, djC) + 90.0;
+      if (jdC2 < 2400.0) {
+        sum += uHoloCol * (46.0 / jdC2) * haze * 0.44 * uHolo * (1.0 - 0.35 * uDustMode) * dtW;
       }
     }
   }
