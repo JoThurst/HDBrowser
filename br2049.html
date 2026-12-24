@@ -3979,411 +3979,243 @@ vec3 normPolice(vec3 p, bool policeLights) {
   );
 }
 
-bool evalSpinnerPolice(
-  vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, bool policeLights,
-  inout float bestT, inout vec3 outCol
-) {
-  vec3 lp, ld;
-  toLocal(ro, rd, center, yaw, pitch, bank, lp, ld);
-  vec3 bn;
-  vec2 env = boxHit(lp, ld, vec3(-1.26, -0.02, -2.55), vec3(1.26, 1.18, 2.55), bn);
-  if (env.y < 0.05 || env.x > bestT) return false;
-
-  float t = max(0.05, env.x);
-  float tEnd = min(env.y, bestT);
-  int matId = -1;
-  bool hit = false;
-  for (int i = 0; i < 28; i++) {
-    float d = mapPoliceBody(lp + ld * t, policeLights, matId);
-    if (d < 0.0035) { hit = true; break; }
-    t += d;
-    if (t > tEnd) break;
-  }
-  if (!hit || t >= bestT) return false;
-
-  vec3 hp = lp + ld * t;
-  vec3 nHit = normPolice(hp, policeLights);
-  float wetS = uWetness * (1.0 - uDustMode * 0.85);
-  vec3 col = vec3(0.0);
-
-  if (matId == 1) {
-    // Bubble cockpit glass with crisp A-pillars, B-pillars, roof spine, rear fastback louvers & glowing HUD!
-    float isSpine   = step(abs(hp.x), 0.045) * step(0.84, hp.y);
-    float isBPillar = step(0.46, abs(hp.x)) * step(abs(hp.z - 0.10), 0.055);
-    float isAPillar = step(0.48, abs(hp.x)) * step(hp.z, -0.58) * step(0.68, hp.y);
-    float isLouver  = (hp.z > 0.36 && hp.y > 0.62 && nHit.z > 0.25) ? step(0.46, fract(hp.y * 16.0)) : 0.0;
-    if (max(max(isSpine, isBPillar), max(isAPillar, isLouver)) > 0.5 || (hp.y > 0.96 && abs(hp.z + 0.08) < 0.42)) {
-      col = shadeVehPBR(hp, nHit, ld, vec3(0.006, 0.008, 0.011), 0.24, wetS, 0.0, t);
-    } else {
-      col = shadeVehPBR(hp, nHit, ld, vec3(0.001, 0.002, 0.004), 0.06, wetS, 1.0, t);
-      if (hp.z < 0.22 && hp.y > 0.60 && hp.y < 0.82 && nHit.z < 0.15) {
-        float hud = smoothstep(0.42, 0.04, abs(hp.x)) * smoothstep(0.11, 0.02, abs(hp.y - 0.70));
-        col += mix(uKeyCool, uKeyWarm, step(0.0, hp.x)) * hud * (policeLights ? 0.55 : 0.24);
-      }
-    }
-  } else if (matId == 2) {
-    // Tucked dark rubber tire & subtle brushed dark-gunmetal spinner hub rim
-    vec2 wF = vec2(hp.z + 1.36, hp.y - 0.24);
-    vec2 wR = vec2(hp.z - 1.26, hp.y - 0.26);
-    float rW = hp.z < 0.0 ? length(wF) : length(wR);
-    float hub = smoothstep(0.15, 0.135, rW);
-    float rimRing = smoothstep(0.018, 0.004, abs(rW - 0.132));
-    col = mix(vec3(0.003, 0.003, 0.004), vec3(0.022, 0.026, 0.032), hub * 0.7) + vec3(0.05, 0.06, 0.07) * rimRing;
-  } else if (matId == 3) {
-    // Low-profile LAPD alternating red/blue police strobe lightbar
-    float strobe = sin(uTime * 28.0);
-    vec3 barCol = hp.x < 0.0
-      ? vec3(1.0, 0.14, 0.22) * (strobe > 0.0 ? 6.5 : 0.8)
-      : vec3(0.14, 0.62, 1.0) * (strobe > 0.0 ? 0.8 : 6.5);
-    col = (abs(hp.x) < 0.09 || nHit.y > 0.75) ? vec3(0.006, 0.008, 0.011) : barCol;
-  } else {
-    // Sleek dark obsidian-slate LAPD bodywork with subtle crisp door trim & shutlines
-    vec3 bodyBase = vec3(0.009, 0.012, 0.016);
-    // Subtle LAPD slate door accent strip along lower waist
-    if (abs(nHit.x) > 0.55 && abs(hp.y - 0.34) < 0.026 && abs(hp.z) < 0.75) {
-      bodyBase = vec3(0.038, 0.048, 0.058);
-    }
-    col = shadeVehPBR(hp, nHit, ld, bodyBase, 0.26, wetS, 0.0, t);
-
-    // Subtle crisp panel shutlines on nose & doors
-    float shut = smoothstep(0.016, 0.004, abs(hp.z + 0.55)) + smoothstep(0.016, 0.004, abs(hp.z - 0.62));
-    col *= (1.0 - 0.45 * clamp(shut, 0.0, 1.0));
-
-    // Recessed front outboard headlamp lenses & amber fog slits (-Z)
-    if (nHit.z < -0.50 && hp.z < -1.95) {
-      float dx = abs(abs(hp.x) - 0.90);
-      float hl = smoothstep(0.17, 0.06, dx) * smoothstep(0.048, 0.016, abs(hp.y - 0.30));
-      float fogL = smoothstep(0.12, 0.04, dx) * smoothstep(0.032, 0.012, abs(hp.y - 0.16));
-      col += vec3(0.92, 0.97, 1.0) * hl * (policeLights ? 6.5 : 4.2);
-      col += uKeyWarm * fogL * (policeLights ? 3.0 : 1.9);
-      // Central low nose intake slats
-      if (abs(hp.x) < 0.52 && hp.y > 0.20 && hp.y < 0.35) {
-        col = vec3(0.002, 0.003, 0.004) * (0.35 + 0.65 * step(0.45, fract(hp.y * 24.0)));
-      }
-    }
-    // Recessed circular amber-white rear turbine jet exhaust bells (+Z)
-    if (nHit.z > 0.42 && hp.z > 1.95) {
-      float rJet = length(vec2(abs(hp.x) - 0.86, hp.y - 0.40));
-      float cavity = smoothstep(0.20, 0.14, rJet);
-      float ring = exp(-pow((rJet - 0.135) * 32.0, 2.0));
-      float core = exp(-rJet * rJet * 72.0);
-      col = mix(col, vec3(0.002, 0.003, 0.004), cavity * 0.95);
-      col += mix(uKeyWarm, vec3(1.0, 0.92, 0.78), 0.55) * (ring * 2.4 + core * (policeLights ? 5.2 : 2.8));
-      // Razor-thin full-width recessed crimson LED tailbar across central rear fascia
-      if (abs(hp.x) < 0.68 && abs(hp.y - 0.46) < 0.022) {
-        col += uSignAlt * 4.8;
-      }
-    }
-    // Crisp side amber front & crimson rear fender clearance markers
-    if (abs(nHit.x) > 0.65) {
-      if (abs(hp.y - 0.32) < 0.018 && abs(hp.z + 1.92) < 0.11) col += uKeyWarm * 2.4;
-      if (abs(hp.y - 0.36) < 0.018 && abs(hp.z - 1.88) < 0.12) col += uSignAlt * 2.6;
-    }
-    // Pitch-obsidian belly with recessed cyan anti-grav thruster rings
-    if (nHit.y < -0.58) {
-      float dR = min(length(vec2(abs(hp.x) - 0.90, hp.z + 1.32)), length(vec2(abs(hp.x) - 0.86, hp.z - 1.30)));
-      float ring = exp(-pow((dR - 0.16) * 26.0, 2.0));
-      col = vec3(0.002, 0.003, 0.004) + vec3(0.28, 0.78, 1.0) * ring * (policeLights ? 2.2 : 1.15);
-    }
-  }
-
-  outCol = applyVehFog(col, t, center.y + hp.y);
-  bestT = t;
-  return true;
-}
-
-/* =====================================================================
-   ARCHETYPE 2: K'S "2049" MATTE-OBSIDIAN STEALTH WEDGE COUPE (Ref 2!)
-   Wide low-slung brutalist wedge, sharp front splitter & twin intakes,
-   flared fender haunches w/ 4 tucked dark wheels & turbine rims,
-   fastback cooling louvers, hairline crimson LED tailbar & laser slits.
-   ===================================================================== */
+/* ARCHETYPE 2: K's 2049 Matte-Obsidian Stealth Wedge Coupe (Ref 2!) */
 float mapStealthBody(vec3 p, bool parkedWheels, out int matId) {
   vec3 mp = vec3(abs(p.x), p.y, p.z);
   float zN = clamp((p.z + 2.40) / 4.80, 0.0, 1.0);
-
-  // 1. Ultra-wide low-slung stealth wedge body (drops sharply toward front nose splitter!)
   vec3 cp = p - vec3(0.0, 0.36, 0.0);
   cp.y += smoothstep(0.42, 0.0, zN) * 0.14;
   float wTaper = mix(0.90, 1.0, smoothstep(0.0, 0.28, zN)) * mix(1.0, 0.94, smoothstep(0.76, 1.0, zN));
   float dBody = sdRoundBox(cp, vec3(0.92 * wTaper, 0.18, 2.28), 0.09);
-
-  // 2. Sharp low front aero splitter lip
   float dSplit = sdRoundBox(p - vec3(0.0, 0.145, -2.30), vec3(0.96, 0.032, 0.22), 0.018);
-  // 3. Aggressive flared front & rear fender haunches
   float dFendF = sdRoundBox(mp - vec3(0.93, 0.33, -1.38), vec3(0.16, 0.18, 0.62), 0.09);
   float dFendR = sdRoundBox(mp - vec3(0.97, 0.38,  1.28), vec3(0.17, 0.21, 0.72), 0.10);
-  float dHull = smin(dBody, dFendF, 0.09);
-  dHull = smin(dHull, dFendR, 0.09);
+  float dHull = smin(smin(dBody, dFendF, 0.09), dFendR, 0.09);
   dHull = min(dHull, dSplit);
-
-  // 4. Sleek swept fastback glass greenhouse
   vec3 gp = p - vec3(0.0, 0.69, 0.08);
   gp.y *= 1.0 + max(0.0, -gp.z - 0.12) * 0.44;
   gp.y *= 1.0 + max(0.0,  gp.z - 0.28) * 0.24;
   gp.x *= 1.0 + max(0.0,  gp.y - 0.04) * 0.78;
   float dGlass = sdRoundBox(gp, vec3(0.68, 0.24, 1.46), 0.13);
-
-  // 5. Recessed horizontal rear diffuser carve
-  float dDiff = sdRoundBox(p - vec3(0.0, 0.19, 2.40), vec3(0.76, 0.11, 0.14), 0.03);
-  dHull = max(dHull, -dDiff);
-
-  float d = dHull;
-  matId = 0; // matte-obsidian bodywork
+  dHull = max(dHull, -sdRoundBox(p - vec3(0.0, 0.19, 2.40), vec3(0.76, 0.11, 0.14), 0.03));
+  float d = dHull; matId = 0;
   if (dGlass < d) { d = dGlass; matId = 1; }
   if (parkedWheels) {
-    float dWF = sdCylX(mp - vec3(1.01, 0.26, -1.38), 0.255, 0.115);
-    float dWR = sdCylX(mp - vec3(1.05, 0.28,  1.28), 0.275, 0.130);
-    float dW = min(dWF, dWR);
+    float dW = min(sdCylX(mp - vec3(1.01, 0.26, -1.38), 0.255, 0.115), sdCylX(mp - vec3(1.05, 0.28, 1.28), 0.275, 0.130));
     if (dW < d) { d = dW; matId = 2; }
   }
   return d;
 }
 
-vec3 normStealth(vec3 p, bool parkedWheels) {
-  int dummy;
-  vec2 e = vec2(0.004, -0.004);
-  return normalize(
-    e.xyy * mapStealthBody(p + e.xyy, parkedWheels, dummy) +
-    e.yyx * mapStealthBody(p + e.yyx, parkedWheels, dummy) +
-    e.yxy * mapStealthBody(p + e.yxy, parkedWheels, dummy) +
-    e.xxx * mapStealthBody(p + e.xxx, parkedWheels, dummy)
-  );
-}
-
-bool evalSpinnerStealth(
-  vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, bool parkedWheels,
-  inout float bestT, inout vec3 outCol
-) {
-  vec3 lp, ld;
-  toLocal(ro, rd, center, yaw, pitch, bank, lp, ld);
-  vec3 bn;
-  vec2 env = boxHit(lp, ld, vec3(-1.20, -0.02, -2.60), vec3(1.20, 1.12, 2.55), bn);
-  if (env.y < 0.05 || env.x > bestT) return false;
-
-  float t = max(0.05, env.x);
-  float tEnd = min(env.y, bestT);
-  int matId = -1;
-  bool hit = false;
-  for (int i = 0; i < 28; i++) {
-    float d = mapStealthBody(lp + ld * t, parkedWheels, matId);
-    if (d < 0.0035) { hit = true; break; }
-    t += d;
-    if (t > tEnd) break;
-  }
-  if (!hit || t >= bestT) return false;
-
-  vec3 hp = lp + ld * t;
-  vec3 nHit = normStealth(hp, parkedWheels);
-  float wetS = uWetness * (1.0 - uDustMode * 0.85);
-  vec3 col = vec3(0.0);
-
-  if (matId == 1) {
-    // Sleek stealth canopy: matte louver slats on fastback deck, dark pillar frames, faint amber cabin glow
-    float isLouver = (hp.z > 0.34 && nHit.z > 0.18 && nHit.y > 0.25) ? step(0.45, fract(hp.z * 11.0)) : 0.0;
-    float isBPillar = step(0.48, abs(hp.x)) * step(abs(hp.z - 0.16), 0.055);
-    float isRoof = step(0.88, hp.y) * step(abs(hp.z - 0.05), 0.44);
-    if (max(max(isLouver, isBPillar), isRoof) > 0.5) {
-      col = shadeVehPBR(hp, nHit, ld, vec3(0.005, 0.006, 0.008), 0.34, wetS, 0.0, t);
-    } else {
-      col = shadeVehPBR(hp, nHit, ld, vec3(0.001, 0.002, 0.003), 0.05, wetS, 1.0, t);
-      if (hp.z < 0.18 && hp.y > 0.58 && hp.y < 0.78 && nHit.z < 0.1) {
-        float dash = smoothstep(0.38, 0.05, abs(hp.x)) * smoothstep(0.09, 0.02, abs(hp.y - 0.66));
-        col += uKeyWarm * dash * 0.26;
-      }
-    }
-  } else if (matId == 2) {
-    vec2 wF = vec2(hp.z + 1.38, hp.y - 0.26);
-    vec2 wR = vec2(hp.z - 1.28, hp.y - 0.28);
-    float rW = hp.z < 0.0 ? length(wF) : length(wR);
-    float ang = atan(hp.z < 0.0 ? wF.y : wR.y, hp.z < 0.0 ? wF.x : wR.x);
-    float spoke = step(0.35, sin(ang * 5.0)) * smoothstep(0.18, 0.06, rW) * smoothstep(0.04, 0.07, rW);
-    float rim = smoothstep(0.015, 0.003, abs(rW - 0.175));
-    col = vec3(0.003, 0.003, 0.004) + vec3(0.036, 0.040, 0.046) * (spoke * 0.65 + rim);
-  } else {
-    // Deep matte-obsidian brutalist carbon-steel paint w/ sharp clearcoat wet highlights
-    col = shadeVehPBR(hp, nHit, ld, vec3(0.006, 0.007, 0.010), 0.30, wetS, 0.0, t);
-    float shut = smoothstep(0.014, 0.003, abs(hp.z + 0.62)) + smoothstep(0.014, 0.003, abs(hp.z - 0.66));
-    col *= (1.0 - 0.48 * clamp(shut, 0.0, 1.0));
-    // Razor-thin cyan-white laser-slit headlamps & twin dark front intake channels (-Z)
-    if (nHit.z < -0.50 && hp.z < -2.15) {
-      float hl = smoothstep(0.36, 0.10, abs(abs(hp.x) - 0.62)) * smoothstep(0.022, 0.008, abs(hp.y - 0.34));
-      col += mix(uKeyCool, vec3(0.95, 0.99, 1.0), 0.72) * hl * 5.2;
-      if (abs(abs(hp.x) - 0.56) < 0.24 && hp.y > 0.19 && hp.y < 0.28) {
-        col = vec3(0.001, 0.002, 0.003);
-      }
-    }
-    // Signature full-width hairline wrap-around crimson LED tailbar (+Z)
-    if (nHit.z > 0.45 && hp.z > 2.08) {
-      float tb = smoothstep(0.020, 0.006, abs(hp.y - 0.46)) * smoothstep(0.98, 0.88, abs(hp.x));
-      col += uSignAlt * tb * 5.6;
-      // Subtle rear diffuser vertical strakes
-      if (hp.y < 0.28 && abs(hp.x) < 0.72) {
-        float strake = step(0.84, fract(hp.x * 6.5));
-        col = mix(vec3(0.002, 0.002, 0.003), col * 0.6, strake);
-      }
-    }
-    // Wrap-around tail corner accents & amber front markers
-    if (abs(nHit.x) > 0.65) {
-      if (abs(hp.y - 0.46) < 0.018 && hp.z > 1.75) col += uSignAlt * 3.2;
-      if (abs(hp.y - 0.31) < 0.016 && abs(hp.z + 1.98) < 0.10) col += uKeyWarm * 2.2;
-    }
-    // Pitch-obsidian undertray
-    if (nHit.y < -0.58) {
-      col = vec3(0.002, 0.003, 0.004);
-      if (!parkedWheels) {
-        float dR = min(length(vec2(abs(hp.x) - 0.68, hp.z + 1.25)), length(vec2(abs(hp.x) - 0.68, hp.z - 1.25)));
-        col += vec3(0.26, 0.76, 1.0) * exp(-pow((dR - 0.15) * 28.0, 2.0)) * 1.4;
-      }
-    }
-  }
-
-  outCol = applyVehFog(col, t, center.y + hp.y);
-  bestT = t;
-  return true;
-}
-
-/* =====================================================================
-   ARCHETYPE 3: HEAVY INDUSTRIAL UTILITY HOVER-CARGO / HOPPER (Ref 3!)
-   Armored chamfered hull, 4 corner articulated VTOL thruster pods w/
-   glowing annular cyan/white hover rings, recessed panoramic visor w/
-   warm amber cabin light, dorsal ribs & twin chin searchlight lenses.
-   ===================================================================== */
+/* ARCHETYPE 3: Heavy Industrial Utility Hover-Cargo / Hopper (Ref 3!) */
 float mapHopperBody(vec3 p, out int matId) {
   vec3 mp = vec3(abs(p.x), p.y, p.z);
-  // 1. Chamfered armored utilitarian fuselage + lower cargo skirt (subtle inward roof taper, Ref 3!)
   vec3 hpHull = p - vec3(0.0, 0.96, 0.0);
   hpHull.x *= 1.0 + max(0.0, hpHull.y) * 0.24;
   float dHull = sdRoundBox(hpHull, vec3(0.92, 0.66, 2.28), 0.16);
   float dSkirt = sdRoundBox(p - vec3(0.0, 0.42, 0.0), vec3(0.84, 0.22, 2.02), 0.10);
-  // Armored eyebrow visor overhang
   float dVisorHood = sdRoundBox(p - vec3(0.0, 1.38, -2.14), vec3(0.80, 0.12, 0.34), 0.06);
-  float dBody = smin(dHull, dSkirt, 0.08);
-  dBody = smin(dBody, dVisorHood, 0.06);
-  // Recessed panoramic bridge glass slit carved cleanly beneath eyebrow
-  float dVisorRecess = sdRoundBox(p - vec3(0.0, 1.12, -2.32), vec3(0.76, 0.16, 0.16), 0.04);
-  dBody = max(dBody, -dVisorRecess * 0.65);
-
-  // 2. Four corner articulated VTOL thruster pods pushed out +0.10m for unbroken 360-deg rings!
-  vec3 qP = vec3(mp.x - 1.26, p.y - 0.54, abs(p.z) - 1.56);
-  float dPods = sdRoundBox(qP, vec3(0.24, 0.26, 0.38), 0.10);
-  // Horizontal armored strut arms connecting pods solidly into hull
-  vec3 qStrut = vec3(mp.x - 1.02, p.y - 0.58, abs(p.z) - 1.56);
-  float dStruts = sdRoundBox(qStrut, vec3(0.28, 0.11, 0.20), 0.04);
-  dBody = smin(dBody, dStruts, 0.05);
-
-  // 3. Recessed bridge glass pane
+  float dBody = smin(smin(dHull, dSkirt, 0.08), dVisorHood, 0.06);
+  dBody = max(dBody, -sdRoundBox(p - vec3(0.0, 1.12, -2.32), vec3(0.76, 0.16, 0.16), 0.04) * 0.65);
+  float dPods = sdRoundBox(vec3(mp.x - 1.26, p.y - 0.54, abs(p.z) - 1.56), vec3(0.24, 0.26, 0.38), 0.10);
+  dBody = smin(dBody, sdRoundBox(vec3(mp.x - 1.02, p.y - 0.58, abs(p.z) - 1.56), vec3(0.28, 0.11, 0.20), 0.04), 0.05);
   float dGlass = sdRoundBox(p - vec3(0.0, 1.12, -2.21), vec3(0.74, 0.145, 0.09), 0.03);
-  // 4. Dorsal cooling spine & twin utility cargo pods
-  float dRoof = sdRoundBox(p - vec3(0.0, 1.66, 0.35), vec3(0.56, 0.09, 1.38), 0.05);
-  dBody = smin(dBody, dRoof, 0.04);
-
-  float d = dBody;
-  matId = 0; // heavy industrial armor
+  dBody = smin(dBody, sdRoundBox(p - vec3(0.0, 1.66, 0.35), vec3(0.56, 0.09, 1.38), 0.05), 0.04);
+  float d = dBody; matId = 0;
   if (dPods < d) { d = dPods; matId = 1; }
   if (dGlass < d) { d = dGlass; matId = 2; }
   return d;
 }
 
-vec3 normHopper(vec3 p) {
+// Unified single-site SDF evaluator (eliminates FXC 3x loop unrolling!)
+float mapVehicle(vec3 p, int vType, bool flag, out int matId) {
+  if (vType == 0) return mapPoliceBody(p, flag, matId);
+  if (vType == 1) return mapStealthBody(p, flag, matId);
+  return mapHopperBody(p, matId);
+}
+
+vec3 normVehicle(vec3 p, int vType, bool flag) {
   int dummy;
-  vec2 e = vec2(0.005, -0.005);
+  vec2 e = vec2(0.0045, -0.0045);
   return normalize(
-    e.xyy * mapHopperBody(p + e.xyy, dummy) +
-    e.yyx * mapHopperBody(p + e.yyx, dummy) +
-    e.yxy * mapHopperBody(p + e.yxy, dummy) +
-    e.xxx * mapHopperBody(p + e.xxx, dummy)
+    e.xyy * mapVehicle(p + e.xyy, vType, flag, dummy) +
+    e.yyx * mapVehicle(p + e.yyx, vType, flag, dummy) +
+    e.yxy * mapVehicle(p + e.yxy, vType, flag, dummy) +
+    e.xxx * mapVehicle(p + e.xxx, vType, flag, dummy)
   );
 }
 
-bool evalHoverHopper(
-  vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank,
+bool evalVehicle(
+  vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, int vType, bool flag,
   inout float bestT, inout vec3 outCol
 ) {
   vec3 lp, ld;
   toLocal(ro, rd, center, yaw, pitch, bank, lp, ld);
   vec3 bn;
-  vec2 env = boxHit(lp, ld, vec3(-1.62, 0.12, -2.55), vec3(1.62, 1.85, 2.55), bn);
+  vec3 bmin = vType == 2 ? vec3(-1.62, 0.12, -2.55) : (vType == 1 ? vec3(-1.20, -0.02, -2.60) : vec3(-1.26, -0.02, -2.55));
+  vec3 bmax = vType == 2 ? vec3( 1.62, 1.85,  2.55) : (vType == 1 ? vec3( 1.20,  1.12,  2.55) : vec3( 1.26,  1.18,  2.55));
+  vec2 env = boxHit(lp, ld, bmin, bmax, bn);
   if (env.y < 0.05 || env.x > bestT) return false;
 
   float t = max(0.05, env.x);
   float tEnd = min(env.y, bestT);
   int matId = -1;
   bool hit = false;
-  for (int i = 0; i < 24; i++) {
-    float d = mapHopperBody(lp + ld * t, matId);
-    if (d < 0.0045) { hit = true; break; }
+  int i0 = min(0, int(uTime)); // defeats D3D11 FXC full loop unroll -> huge compile win!
+  int maxSteps = t > 90.0 ? 16 : 24;
+  for (int i = i0; i < 24; i++) {
+    if (i >= maxSteps) break;
+    float d = mapVehicle(lp + ld * t, vType, flag, matId);
+    if (d < (t > 65.0 ? 0.012 : 0.004)) { hit = true; break; }
     t += d;
     if (t > tEnd) break;
   }
   if (!hit || t >= bestT) return false;
 
   vec3 hp = lp + ld * t;
-  vec3 nHit = normHopper(hp);
+  vec3 nHit = normVehicle(hp, vType, flag);
   float wetS = uWetness * (1.0 - uDustMode * 0.85);
   vec3 col = vec3(0.0);
 
-  if (matId == 2) {
-    // Panoramic dark bridge visor with warm amber interior cabin illumination (Ref 3!)
-    col = shadeVehPBR(hp, nHit, ld, vec3(0.002, 0.003, 0.005), 0.07, wetS, 1.0, t);
-    float cabin = smoothstep(0.68, 0.18, abs(hp.x)) * smoothstep(0.11, 0.02, abs(hp.y - 1.10));
-    float mullion = step(0.03, abs(hp.x)) * step(0.025, abs(abs(hp.x) - 0.38));
-    col += mix(uKeyWarm, vec3(1.0, 0.78, 0.45), 0.45) * cabin * mullion * 1.15;
-  } else if (matId == 1) {
-    // 4 Corner VTOL Thruster Pods w/ bright glowing annular cyan-white/amber rings!
-    col = shadeVehPBR(hp, nHit, ld, vec3(0.012, 0.015, 0.019), 0.36, wetS, 0.0, t);
-    float rRingXZ = length(vec2(abs(hp.x) - 1.26, abs(hp.z) - 1.56));
-    if (nHit.y < -0.45) {
-      float ring = exp(-pow((rRingXZ - 0.16) * 28.0, 2.0));
-      col = vec3(0.003, 0.004, 0.006) + mix(uKeyCool, vec3(0.88, 0.96, 1.0), 0.45) * (ring * 3.6 + exp(-rRingXZ * rRingXZ * 38.0) * 1.4);
+  if (vType == 0) {
+    bool policeLights = flag;
+    if (matId == 1) {
+      float isSpine   = step(abs(hp.x), 0.045) * step(0.84, hp.y);
+      float isBPillar = step(0.46, abs(hp.x)) * step(abs(hp.z - 0.10), 0.055);
+      float isAPillar = step(0.48, abs(hp.x)) * step(hp.z, -0.58) * step(0.68, hp.y);
+      float isLouver  = (hp.z > 0.36 && hp.y > 0.62 && nHit.z > 0.25) ? step(0.46, fract(hp.y * 16.0)) : 0.0;
+      if (max(max(isSpine, isBPillar), max(isAPillar, isLouver)) > 0.5 || (hp.y > 0.96 && abs(hp.z + 0.08) < 0.42)) {
+        col = shadeVehPBR(hp, nHit, ld, vec3(0.006, 0.008, 0.011), 0.24, wetS, 0.0, t);
+      } else {
+        col = shadeVehPBR(hp, nHit, ld, vec3(0.001, 0.002, 0.004), 0.06, wetS, 1.0, t);
+        if (hp.z < 0.22 && hp.y > 0.60 && hp.y < 0.82 && nHit.z < 0.15) {
+          float hud = smoothstep(0.42, 0.04, abs(hp.x)) * smoothstep(0.11, 0.02, abs(hp.y - 0.70));
+          col += mix(uKeyCool, uKeyWarm, step(0.0, hp.x)) * hud * (policeLights ? 0.55 : 0.24);
+        }
+      }
+    } else if (matId == 2) {
+      vec2 wF = vec2(hp.z + 1.36, hp.y - 0.19);
+      vec2 wR = vec2(hp.z - 1.26, hp.y - 0.21);
+      float rW = hp.z < 0.0 ? length(wF) : length(wR);
+      float hub = smoothstep(0.16, 0.145, rW);
+      float rimRing = smoothstep(0.018, 0.004, abs(rW - 0.142));
+      col = mix(vec3(0.003, 0.003, 0.004), vec3(0.022, 0.026, 0.032), hub * 0.7) + vec3(0.05, 0.06, 0.07) * rimRing;
+    } else if (matId == 3) {
+      float strobe = sin(uTime * 28.0);
+      vec3 barCol = hp.x < 0.0
+        ? vec3(1.0, 0.14, 0.22) * (strobe > 0.0 ? 6.5 : 0.8)
+        : vec3(0.14, 0.62, 1.0) * (strobe > 0.0 ? 0.8 : 6.5);
+      col = (abs(hp.x) < 0.09 || nHit.y > 0.75) ? vec3(0.006, 0.008, 0.011) : barCol;
+    } else {
+      vec3 bodyBase = vec3(0.009, 0.012, 0.016);
+      if (abs(nHit.x) > 0.55 && abs(hp.y - 0.34) < 0.026 && abs(hp.z) < 0.75) bodyBase = vec3(0.038, 0.048, 0.058);
+      col = shadeVehPBR(hp, nHit, ld, bodyBase, 0.26, wetS, 0.0, t);
+      float shut = smoothstep(0.016, 0.004, abs(hp.z + 0.55)) + smoothstep(0.016, 0.004, abs(hp.z - 0.62));
+      col *= (1.0 - 0.45 * clamp(shut, 0.0, 1.0));
+      if (nHit.z < -0.50 && hp.z < -1.95) {
+        float dx = abs(abs(hp.x) - 0.90);
+        col += vec3(0.92, 0.97, 1.0) * smoothstep(0.17, 0.06, dx) * smoothstep(0.048, 0.016, abs(hp.y - 0.30)) * (policeLights ? 6.5 : 4.2);
+        col += uKeyWarm * smoothstep(0.12, 0.04, dx) * smoothstep(0.032, 0.012, abs(hp.y - 0.16)) * (policeLights ? 3.0 : 1.9);
+        if (abs(hp.x) < 0.52 && hp.y > 0.20 && hp.y < 0.35) col = vec3(0.002, 0.003, 0.004) * (0.35 + 0.65 * step(0.45, fract(hp.y * 24.0)));
+      }
+      if (nHit.z > 0.42 && hp.z > 1.95) {
+        float rJet = length(vec2(abs(hp.x) - 0.86, hp.y - 0.40));
+        col = mix(col, vec3(0.002, 0.003, 0.004), smoothstep(0.20, 0.14, rJet) * 0.95);
+        col += mix(uKeyWarm, vec3(1.0, 0.92, 0.78), 0.55) * (exp(-pow((rJet - 0.135) * 32.0, 2.0)) * 2.4 + exp(-rJet * rJet * 72.0) * (policeLights ? 5.2 : 2.8));
+        if (abs(hp.x) < 0.68 && abs(hp.y - 0.46) < 0.022) col += uSignAlt * 4.8;
+      }
+      if (abs(nHit.x) > 0.65) {
+        if (abs(hp.y - 0.32) < 0.018 && abs(hp.z + 1.92) < 0.11) col += uKeyWarm * 2.4;
+        if (abs(hp.y - 0.36) < 0.018 && abs(hp.z - 1.88) < 0.12) col += uSignAlt * 2.6;
+      }
+      if (nHit.y < -0.58) {
+        float dR = min(length(vec2(abs(hp.x) - 0.90, hp.z + 1.32)), length(vec2(abs(hp.x) - 0.86, hp.z - 1.30)));
+        col = vec3(0.002, 0.003, 0.004) + vec3(0.28, 0.78, 1.0) * exp(-pow((dR - 0.16) * 26.0, 2.0)) * (policeLights ? 2.2 : 1.15);
+      }
     }
-    if (abs(nHit.z) > 0.55) {
-      float rFace = length(vec2(abs(hp.x) - 1.26, hp.y - 0.54));
-      float ring = exp(-pow((rFace - 0.145) * 32.0, 2.0));
-      vec3 rCol = nHit.z < 0.0 ? mix(uKeyCool, vec3(0.88, 0.96, 1.0), 0.45) : uSignAlt;
-      col = mix(col, vec3(0.002, 0.003, 0.005), smoothstep(0.18, 0.12, rFace) * 0.9);
-      col += rCol * ring * 3.2;
-    }
-    if (abs(nHit.x) > 0.65 && abs(hp.y - 0.54) < 0.025) {
-      col += (hp.z < 0.0 ? uKeyWarm : uSignAlt) * 1.6;
+  } else if (vType == 1) {
+    bool parkedWheels = flag;
+    if (matId == 1) {
+      float isLouver = (hp.z > 0.34 && nHit.z > 0.18 && nHit.y > 0.25) ? step(0.45, fract(hp.z * 11.0)) : 0.0;
+      float isBPillar = step(0.48, abs(hp.x)) * step(abs(hp.z - 0.16), 0.055);
+      float isRoof = step(0.88, hp.y) * step(abs(hp.z - 0.05), 0.44);
+      if (max(max(isLouver, isBPillar), isRoof) > 0.5) {
+        col = shadeVehPBR(hp, nHit, ld, vec3(0.005, 0.006, 0.008), 0.34, wetS, 0.0, t);
+      } else {
+        col = shadeVehPBR(hp, nHit, ld, vec3(0.001, 0.002, 0.003), 0.05, wetS, 1.0, t);
+        if (hp.z < 0.18 && hp.y > 0.58 && hp.y < 0.78 && nHit.z < 0.1) {
+          col += uKeyWarm * smoothstep(0.38, 0.05, abs(hp.x)) * smoothstep(0.09, 0.02, abs(hp.y - 0.66)) * 0.26;
+        }
+      }
+    } else if (matId == 2) {
+      vec2 wF = vec2(hp.z + 1.38, hp.y - 0.26);
+      vec2 wR = vec2(hp.z - 1.28, hp.y - 0.28);
+      float rW = hp.z < 0.0 ? length(wF) : length(wR);
+      float ang = atan(hp.z < 0.0 ? wF.y : wR.y, hp.z < 0.0 ? wF.x : wR.x);
+      float spoke = step(0.35, sin(ang * 5.0)) * smoothstep(0.18, 0.06, rW) * smoothstep(0.04, 0.07, rW);
+      col = vec3(0.003, 0.003, 0.004) + vec3(0.036, 0.040, 0.046) * (spoke * 0.65 + smoothstep(0.015, 0.003, abs(rW - 0.175)));
+    } else {
+      col = shadeVehPBR(hp, nHit, ld, vec3(0.006, 0.007, 0.010), 0.30, wetS, 0.0, t);
+      float shut = smoothstep(0.014, 0.003, abs(hp.z + 0.62)) + smoothstep(0.014, 0.003, abs(hp.z - 0.66));
+      col *= (1.0 - 0.48 * clamp(shut, 0.0, 1.0));
+      if (nHit.z < -0.50 && hp.z < -2.15) {
+        col += mix(uKeyCool, vec3(0.95, 0.99, 1.0), 0.72) * smoothstep(0.36, 0.10, abs(abs(hp.x) - 0.62)) * smoothstep(0.022, 0.008, abs(hp.y - 0.34)) * 5.2;
+        if (abs(abs(hp.x) - 0.56) < 0.24 && hp.y > 0.19 && hp.y < 0.28) col = vec3(0.001, 0.002, 0.003);
+      }
+      if (nHit.z > 0.45 && hp.z > 2.08) {
+        col += uSignAlt * smoothstep(0.020, 0.006, abs(hp.y - 0.46)) * smoothstep(0.98, 0.88, abs(hp.x)) * 5.6;
+        if (hp.y < 0.28 && abs(hp.x) < 0.72) col = mix(vec3(0.002, 0.002, 0.003), col * 0.6, step(0.84, fract(hp.x * 6.5)));
+      }
+      if (abs(nHit.x) > 0.65) {
+        if (abs(hp.y - 0.46) < 0.018 && hp.z > 1.75) col += uSignAlt * 3.2;
+        if (abs(hp.y - 0.31) < 0.016 && abs(hp.z + 1.98) < 0.10) col += uKeyWarm * 2.2;
+      }
+      if (nHit.y < -0.58) {
+        col = vec3(0.002, 0.003, 0.004);
+        if (!parkedWheels) {
+          float dR = min(length(vec2(abs(hp.x) - 0.68, hp.z + 1.25)), length(vec2(abs(hp.x) - 0.68, hp.z - 1.25)));
+          col += vec3(0.26, 0.76, 1.0) * exp(-pow((dR - 0.15) * 28.0, 2.0)) * 1.4;
+        }
+      }
     }
   } else {
-    // Weathered industrial charcoal-gunmetal armor panels w/ vertical ribs & subtle hazard trim
-    float rib = 0.78 + 0.22 * smoothstep(0.32, 0.52, fract(hp.z * 2.2));
-    float hazard = (abs(nHit.x) > 0.65 && abs(hp.y - 0.46) < 0.045 && abs(hp.z) < 1.15) ? step(0.5, fract((hp.z + hp.y) * 5.0)) : 0.0;
-    vec3 armorBase = mix(vec3(0.015, 0.018, 0.023) * rib, vec3(0.11, 0.072, 0.024), hazard * 0.65);
-    col = shadeVehPBR(hp, nHit, ld, armorBase, 0.42, wetS, 0.0, t);
-    // Chin twin white searchlight lenses (-Z)
-    if (nHit.z < -0.55 && hp.z < -2.10) {
-      float hl = smoothstep(0.18, 0.06, abs(abs(hp.x) - 0.56)) * smoothstep(0.08, 0.025, abs(hp.y - 0.62));
-      col += vec3(0.94, 0.97, 1.0) * hl * 4.8;
-    }
-    // Rear cargo door seam & twin vertical amber/crimson taillights (+Z)
-    if (nHit.z > 0.55 && hp.z > 2.10) {
-      float tl = smoothstep(0.05, 0.015, abs(abs(hp.x) - 0.72)) * smoothstep(0.28, 0.14, abs(hp.y - 1.02));
-      col += uSignAlt * tl * 4.2;
-      if (abs(hp.x) < 0.025 && hp.y > 0.45 && hp.y < 1.48) col *= 0.25;
-    }
-    // Blinking dorsal corner clearance beacons
-    if (nHit.y > 0.65 && abs(hp.x) > 0.45 && abs(hp.z - 1.55) < 0.18) {
-      float blink = 0.25 + 0.75 * smoothstep(0.2, 0.9, sin(uTime * 3.8 + center.z));
-      col += uSignAlt * blink * 4.2;
+    if (matId == 2) {
+      col = shadeVehPBR(hp, nHit, ld, vec3(0.002, 0.003, 0.005), 0.07, wetS, 1.0, t);
+      float cabin = smoothstep(0.68, 0.18, abs(hp.x)) * smoothstep(0.11, 0.02, abs(hp.y - 1.10));
+      float mullion = step(0.03, abs(hp.x)) * step(0.025, abs(abs(hp.x) - 0.38));
+      col += mix(uKeyWarm, vec3(1.0, 0.78, 0.45), 0.45) * cabin * mullion * 1.15;
+    } else if (matId == 1) {
+      col = shadeVehPBR(hp, nHit, ld, vec3(0.012, 0.015, 0.019), 0.36, wetS, 0.0, t);
+      float rRingXZ = length(vec2(abs(hp.x) - 1.26, abs(hp.z) - 1.56));
+      if (nHit.y < -0.45) {
+        float ring = exp(-pow((rRingXZ - 0.16) * 28.0, 2.0));
+        col = vec3(0.003, 0.004, 0.006) + mix(uKeyCool, vec3(0.88, 0.96, 1.0), 0.45) * (ring * 3.6 + exp(-rRingXZ * rRingXZ * 38.0) * 1.4);
+      }
+      if (abs(nHit.z) > 0.55) {
+        float rFace = length(vec2(abs(hp.x) - 1.26, hp.y - 0.54));
+        vec3 rCol = nHit.z < 0.0 ? mix(uKeyCool, vec3(0.88, 0.96, 1.0), 0.45) : uSignAlt;
+        col = mix(col, vec3(0.002, 0.003, 0.005), smoothstep(0.18, 0.12, rFace) * 0.9);
+        col += rCol * exp(-pow((rFace - 0.145) * 32.0, 2.0)) * 3.4;
+      }
+      if (abs(nHit.x) > 0.65 && abs(hp.y - 0.54) < 0.025) col += (hp.z < 0.0 ? uKeyWarm : uSignAlt) * 1.6;
+    } else {
+      float rib = 0.78 + 0.22 * smoothstep(0.32, 0.52, fract(hp.z * 2.2));
+      float hazard = (abs(nHit.x) > 0.65 && abs(hp.y - 0.46) < 0.045 && abs(hp.z) < 1.15) ? step(0.5, fract((hp.z + hp.y) * 5.0)) : 0.0;
+      col = shadeVehPBR(hp, nHit, ld, mix(vec3(0.015, 0.018, 0.023) * rib, vec3(0.11, 0.072, 0.024), hazard * 0.65), 0.42, wetS, 0.0, t);
+      if (nHit.z < -0.55 && hp.z < -2.10) col += vec3(0.94, 0.97, 1.0) * smoothstep(0.18, 0.06, abs(abs(hp.x) - 0.56)) * smoothstep(0.08, 0.025, abs(hp.y - 0.62)) * 4.8;
+      if (nHit.z > 0.55 && hp.z > 2.10) {
+        col += uSignAlt * smoothstep(0.05, 0.015, abs(abs(hp.x) - 0.72)) * smoothstep(0.28, 0.14, abs(hp.y - 1.02)) * 4.2;
+        if (abs(hp.x) < 0.025 && hp.y > 0.45 && hp.y < 1.48) col *= 0.25;
+      }
+      if (nHit.y > 0.65 && abs(hp.x) > 0.45 && abs(hp.z - 1.55) < 0.18) {
+        col += uSignAlt * (0.25 + 0.75 * smoothstep(0.2, 0.9, sin(uTime * 3.8 + center.z))) * 4.2;
+      }
     }
   }
 
   outCol = applyVehFog(col, t, center.y + hp.y);
   bestT = t;
   return true;
-}
-
-// Vehicle dispatcher (0 = LAPD Police Spinner, 1 = 2049 Stealth Wedge, 2 = Industrial Hover-Hopper)
-bool evalVehicle(
-  vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, float vType, bool policeLights,
-  inout float bestT, inout vec3 outCol
-) {
-  if (vType > 1.5) return evalHoverHopper(ro, rd, center, yaw, pitch, bank, bestT, outCol);
-  if (vType > 0.5) return evalSpinnerStealth(ro, rd, center, yaw, pitch, bank, center.y < 1.5, bestT, outCol);
-  return evalSpinnerPolice(ro, rd, center, yaw, pitch, bank, policeLights, bestT, outCol);
 }
 
 void main() {
@@ -4397,33 +4229,74 @@ void main() {
   vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
   vec3 ro = uCamPos;
 
-  // Deterministic curbside parked vehicles (synced with SHADE_ROAD_FS contact shadows & pools!)
   float iz0 = floor(ro.z / CELL_Z);
-  for (int i = -1; i <= 3; i++) {
-    float dz = rd.z > 0.25 ? float(i) : -float(i);
-    float iz = iz0 + dz;
-    float wz = wrapIZ(int(iz));
-    float sRoll = hash11(wz * 5.73 + 2.1);
-    if (sRoll < 0.22) continue;
-    float side = sRoll > 0.61 ? 1.0 : -1.0;
-    float sz = iz * CELL_Z + 17.0 + (hash11(wz * 11.3) - 0.5) * 5.2;
-    if (abs(sz - 950.0) < 12.0 || (side < 0.0 && abs(sz - 964.0) < 9.0)) continue;
-    float sx = side * 5.38;
-    float vType = mod(wz, 3.0);
-    float yaw = (side > 0.0 ? 0.0 : PI) + (hash11(wz * 23.7) - 0.5) * 0.07;
-    float hover = vType > 1.5 ? (0.30 + 0.03 * sin(uTime * 1.6 + wz * 2.3)) : (vType > 0.5 ? 0.0 : 0.06);
-    evalVehicle(ro, rd, vec3(sx, hover, sz), yaw, 0.0, 0.0, vType, false, bestT, col);
-  }
+  int slot0 = min(0, int(uTime));
+  // ONE unified candidate loop (slots 0..4=parked, 5..12=4 solid aerial lanes, 13=hero, 14=E-flyby)
+  for (int slot = slot0; slot < 15; slot++) {
+    vec3 center = vec3(0.0);
+    float yaw = 0.0, pitch = 0.0, bank = 0.0;
+    int vType = 0;
+    bool flag = false;
+    bool valid = true;
 
-  // Hero banking flyer (flanking corridor so it never parks awkwardly across Joi's face!)
-  vec3 heroPos = vec3(5.2 + sin(uTime * 0.28) * 1.1, 24.5 + sin(uTime * 0.52) * 1.2, ro.z - 54.0 - 16.0 * sin(uTime * 0.17));
-  evalVehicle(ro, rd, heroPos, cos(uTime * 0.28) * 0.12, -0.03, -cos(uTime * 0.28) * 0.24, 0.0, false, bestT, col);
-
-  // E-key Police Interceptor low-pass flyby
-  if (uFlybyStrength > 0.02) {
-    float fu = uFlybyPhase;
-    vec3 fPos = vec3(sin(fu * PI * 2.0) * 2.1, 6.2 + pow((fu - 0.35) * 2.1, 2.0) * 6.5, ro.z + mix(28.0, -145.0, fu));
-    evalVehicle(ro, rd, fPos, cos(fu * PI * 2.0) * 0.25, -0.08, -cos(fu * PI * 2.0) * 0.32, 0.0, true, bestT, col);
+    if (slot < 5) {
+      int i = slot - 1;
+      float dz = rd.z > 0.25 ? float(i) : -float(i);
+      float iz = iz0 + dz;
+      float wz = wrapIZ(int(iz));
+      float sRoll = hash11(wz * 5.73 + 2.1);
+      if (sRoll < 0.22) valid = false;
+      else {
+        float side = sRoll > 0.61 ? 1.0 : -1.0;
+        float sz = iz * CELL_Z + 17.0 + (hash11(wz * 11.3) - 0.5) * 5.2;
+        if (abs(sz - 950.0) < 12.0 || (side < 0.0 && abs(sz - 964.0) < 9.0)) valid = false;
+        else {
+          vType = int(mod(wz, 3.0));
+          yaw = (side > 0.0 ? 0.0 : PI) + (hash11(wz * 23.7) - 0.5) * 0.07;
+          float hover = vType == 2 ? (0.30 + 0.03 * sin(uTime * 1.6 + wz * 2.3)) : (vType == 1 ? 0.0 : 0.06);
+          center = vec3(side * 5.38, hover, sz);
+          flag = (vType == 1); // parked wheels ON for Stealth Wedge
+        }
+      }
+    } else if (slot < 13) {
+      // 4 structured flanking canyon aerial lanes (keep central Joi silhouette completely clear!)
+      int aIdx = slot - 5;
+      int lane = aIdx / 2;
+      int k = aIdx - lane * 2;
+      float ly = lane == 0 ? 22.0 : (lane == 1 ? 36.0 : (lane == 2 ? 50.0 : 66.0));
+      float lx = lane == 0 ? -5.4 : (lane == 1 ? 5.6 : (lane == 2 ? -6.0 : 5.2));
+      float spd = lane == 0 ? -18.0 : (lane == 1 ? 22.0 : (lane == 2 ? -25.0 : 28.0));
+      float dir = spd < 0.0 ? -1.0 : 1.0;
+      float sz = ro.z - 18.0 - mod(uTime * spd + float(k) * 115.0 + float(lane) * 43.0, 230.0);
+      center = vec3(lx + sin(uTime * 0.45 + float(aIdx)) * 0.65, ly + sin(uTime * 0.8 + float(aIdx)) * 0.7, sz);
+      yaw = dir < 0.0 ? 0.0 : PI;
+      bank = cos(uTime * 0.45 + float(aIdx)) * 0.14;
+      vType = (lane + k) % 3;
+      flag = false; // airborne wheels retracted
+    } else if (slot == 13) {
+      // Hero banking canyon Spinner gliding cleanly past right-side LED billboard (Ref 2 & 4!)
+      center = vec3(5.6 + sin(uTime * 0.28) * 1.1, 26.0 + sin(uTime * 0.52) * 1.2, ro.z - 52.0 - 16.0 * sin(uTime * 0.17));
+      yaw = cos(uTime * 0.28) * 0.12;
+      pitch = -0.03;
+      bank = -cos(uTime * 0.28) * 0.24;
+      vType = 0;
+      flag = false;
+    } else {
+      // E-key Police Interceptor low-pass flyby
+      if (uFlybyStrength <= 0.02) valid = false;
+      else {
+        float fu = uFlybyPhase;
+        center = vec3(sin(fu * PI * 2.0) * 2.2, 5.8 + pow((fu - 0.35) * 2.1, 2.0) * 6.5, ro.z + mix(24.0, -145.0, fu));
+        yaw = cos(fu * PI * 2.0) * 0.25;
+        pitch = -0.08;
+        bank = -cos(fu * PI * 2.0) * 0.32;
+        vType = 0;
+        flag = true;
+      }
+    }
+    if (valid) {
+      evalVehicle(ro, rd, center, yaw, pitch, bank, vType, flag, bestT, col);
+    }
   }
 
   outCol = vec4(max(col, vec3(0.0)), 1.0);
@@ -4584,49 +4457,49 @@ vec3 evalJoiHologram(vec3 ro, vec3 rd, float maxT) {
 
 vec3 evalSpinners(vec3 ro, vec3 rd, float maxT) {
   vec3 acc = vec3(0.0);
+  // Subtle distant deep-canyon twin light flares beyond solid 3D hull range (seamless horizon traffic!)
   for (int lane = 0; lane < 3; lane++) {
     float ly = lane == 0 ? 30.0 : (lane == 1 ? 46.0 : 64.0);
-    float lx = lane == 0 ? -3.4 : (lane == 1 ? 3.8 : -0.8);
+    float lx = lane == 0 ? -5.8 : (lane == 1 ? 5.9 : -5.2);
     float spd = lane == 0 ? -24.0 : (lane == 1 ? 29.0 : -34.0);
-    float dir = spd < 0.0 ? -1.0 : 1.0;
-    vec3 lCol = dir < 0.0 ? uSignAlt : mix(uKeyWarm, vec3(0.95, 0.98, 1.0), 0.55);
+    vec3 lCol = spd < 0.0 ? uSignAlt : mix(uKeyWarm, vec3(0.95, 0.98, 1.0), 0.55);
     for (int k = 0; k < 2; k++) {
-      float zOff = mod(uTime * spd + float(k) * 145.0 + float(lane) * 61.0, 290.0);
-      float sz = ro.z - 25.0 - zOff;
+      float zOff = mod(uTime * spd + float(k) * 110.0 + float(lane) * 61.0, 220.0);
+      float sz = ro.z - 165.0 - zOff;
       for (int t = -1; t <= 1; t += 2) {
         vec3 sp = vec3(lx + float(t) * 0.85, ly + sin(uTime * 1.1 + float(lane + k)) * 0.45, sz);
         vec3 toS = sp - ro;
         float proj = dot(toS, rd);
-        if (proj > 4.0 && proj < maxT) {
+        if (proj > 140.0 && proj < maxT) {
           float perp = length(toS - rd * proj);
-          acc += lCol * exp(-perp * perp * 6.2) * (2.4 / (1.0 + proj * 0.024));
+          acc += lCol * exp(-perp * perp * 5.8) * (2.1 / (1.0 + proj * 0.020));
         }
       }
     }
   }
   if (uFlybyStrength > 0.01) {
     float u = uFlybyPhase;
-    float sz = ro.z + mix(28.0, -145.0, u);
-    float sy = 6.2 + pow((u - 0.35) * 2.1, 2.0) * 6.5;
-    float sx = sin(u * PI * 2.0) * 2.1;
+    float sz = ro.z + mix(24.0, -145.0, u);
+    float sy = 5.8 + pow((u - 0.35) * 2.1, 2.0) * 6.5;
+    float sx = sin(u * PI * 2.0) * 2.2;
     for (int t = -1; t <= 1; t += 2) {
-      vec3 sp = vec3(sx + float(t) * 1.15, sy, sz);
+      vec3 sp = vec3(sx + float(t) * 0.92, sy + 0.30, sz - 2.35);
       vec3 toS = sp - ro;
       float proj = dot(toS, rd);
       if (proj > 2.5 && proj < maxT) {
         float perp = length(toS - rd * proj);
-        acc += vec3(0.85, 0.94, 1.0) * exp(-perp * perp * 9.5) * 2.2 * uFlybyStrength;
+        acc += vec3(0.88, 0.95, 1.0) * exp(-perp * perp * 12.0) * 1.8 * uFlybyStrength;
       }
     }
     float strobe = sin(uTime * 28.0);
-    vec3 toB = vec3(sx, sy + 0.55, sz) - ro;
+    vec3 toB = vec3(sx, sy + 1.05, sz) - ro;
     float projB = dot(toB, rd);
     if (projB > 2.5 && projB < maxT) {
       float perpB = length(toB - rd * projB);
-      acc += (strobe > 0.0 ? vec3(1.0, 0.14, 0.22) : vec3(0.14, 0.58, 1.0)) * exp(-perpB * perpB * 11.0) * 2.8 * uFlybyStrength;
+      acc += (strobe > 0.0 ? vec3(1.0, 0.14, 0.22) : vec3(0.14, 0.58, 1.0)) * exp(-perpB * perpB * 14.0) * 2.4 * uFlybyStrength;
     }
   }
-  return min(acc, vec3(3.2));
+  return min(acc, vec3(3.0));
 }
 
 float skybridgeShadow(vec3 p, vec3 lightDir) {
@@ -4705,10 +4578,18 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
     if (uFlybyStrength > 0.02 && t < 130.0) {
       vec3 vp = p - spPos;
       float pr = dot(vp, spDir);
-      if (pr > 0.5 && pr < 42.0) {
+      if (pr > 0.5 && pr < 44.0) {
         float perp = length(vp - spDir * pr);
-        sum += vec3(0.75, 0.90, 1.0) * exp(-pow(perp / (0.48 + pr * 0.08), 2.0)) * exp(-pr * 0.055) * skybridgeShadow(p, -spDir) * 1.45 * uFlybyStrength * dtW;
+        sum += vec3(0.75, 0.90, 1.0) * exp(-pow(perp / (0.52 + pr * 0.085), 2.0)) * exp(-pr * 0.050) * skybridgeShadow(p, -spDir) * 1.65 * uFlybyStrength * dtW;
       }
+    }
+    // Volumetric twin headlight cone on hero banking Spinner (Ref 2 & 4!)
+    vec3 heroP = vec3(5.6 + sin(uTime * 0.28) * 1.1, 26.0 + sin(uTime * 0.52) * 1.2, ro.z - 52.0 - 16.0 * sin(uTime * 0.17));
+    vec3 hpV = p - heroP;
+    if (hpV.z < -2.0 && hpV.z > -32.0 && abs(hpV.x) < 6.5 && abs(hpV.y) < 5.5) {
+      float prH = -hpV.z - 2.0;
+      float rH = 0.72 + prH * 0.095;
+      sum += mix(uKeyCool, vec3(0.92, 0.97, 1.0), 0.65) * exp(-dot(hpV.xy, hpV.xy) / (rH * rH)) * exp(-prH * 0.085) * 0.85 * haze * dtW;
     }
     if (p.y > 14.0 && t > 18.0) {
       float sh = skybridgeShadow(p, vec3(0.0, 1.0, 0.0) * 0.5 + slD0 * 0.5);
