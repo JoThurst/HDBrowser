@@ -4386,15 +4386,16 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   // Living organic micro-animation (active continuously even when camera walk is paused!)
   float breath = sin(uTime * 1.15) * 0.0035 * smoothstep(0.42, 0.82, uv.y);
   float hairSway = sin(uTime * 1.45 + uv.y * 7.0) * 0.0030 * smoothstep(0.48, 0.16, uv.x) * smoothstep(0.28, 0.66, uv.y);
-  float tipDrift = sin(uTime * 0.92) * 0.0028 * smoothstep(0.58, 0.88, uv.x);
+  // Cohesive hand/thumb/index/fingers drift envelope (zero wrist shear!)
+  float tipDrift = sin(uTime * 0.92) * 0.0028 * smoothstep(0.54, 0.90, uv.x);
   vec2 uvAnim = vec2(uv.x + hairSway, uv.y + breath + tipDrift);
 
-  // Subtle horizontal glitch micro-jitter near her wrist/forearm (in flat uvPlane space!)
-  float glitchBand = smoothstep(0.64, 0.665, uvPlane.y) * smoothstep(0.735, 0.710, uvPlane.y)
-                   * smoothstep(0.50, 0.54, uvPlane.x) * smoothstep(0.69, 0.65, uvPlane.x);
+  // Subtle horizontal glitch micro-jitter synced beneath extended wrist & thumb pad (uvPlane space!)
+  float glitchBand = smoothstep(0.652, 0.672, uvPlane.y) * smoothstep(0.732, 0.710, uvPlane.y)
+                   * smoothstep(0.560, 0.595, uvPlane.x) * smoothstep(0.750, 0.712, uvPlane.x);
   float gTick = floor(uTime * 4.5);
   float gActive = smoothstep(0.55, 0.92, sin(uTime * 2.1) * 0.5 + 0.5);
-  float gShift = glitchBand * gActive * (hash11(floor(uvPlane.y * 68.0) + gTick * 3.7) - 0.5) * 0.011;
+  float gShift = glitchBand * gActive * (hash11(floor(uvPlane.y * 68.0) + gTick * 3.7) - 0.5) * 0.010;
   vec2 uvG = clamp(vec2(uvAnim.x + gShift, uvAnim.y), 0.0, 1.0);
 
   vec4 colD = texture(uTexJoiCol, uvG);
@@ -4417,14 +4418,14 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
     optFx += mix(uHoloAlt, uHoloCol, 0.25) * shStreak * 0.20 * (1.0 - alpha * 0.55);
   }
 
-  // Razor-straight horizontal hot-pink / white-rose anamorphic projector flares!
-  float flare1 = exp(-pow((uvPlane.y - 0.558) * 190.0, 2.0)) * smoothstep(0.0, 0.18, uvPlane.x) * smoothstep(0.64, 0.24, uvPlane.x);
-  float flare2 = exp(-pow((uvPlane.y - 0.654) * 215.0, 2.0)) * smoothstep(0.46, 0.58, uvPlane.x) * smoothstep(0.95, 0.72, uvPlane.x);
-  float flare3 = exp(-pow((uvPlane.y - 0.758) * 245.0, 2.0)) * smoothstep(0.12, 0.32, uvPlane.x) * smoothstep(0.84, 0.56, uvPlane.x);
+  // Razor-straight horizontal hot-pink / white-rose anamorphic projector flares synced to shoulder, thumb & curled tip!
+  float flare1 = exp(-pow((uvPlane.y - 0.558) * 195.0, 2.0)) * smoothstep(0.0, 0.18, uvPlane.x) * smoothstep(0.64, 0.24, uvPlane.x);
+  float flare2 = exp(-pow((uvPlane.y - 0.676) * 220.0, 2.0)) * smoothstep(0.48, 0.60, uvPlane.x) * smoothstep(0.95, 0.72, uvPlane.x);
+  float flare3 = exp(-pow((uvPlane.y - 0.768) * 245.0, 2.0)) * smoothstep(0.14, 0.34, uvPlane.x) * smoothstep(0.86, 0.58, uvPlane.x);
   vec3 flareCol = mix(uHoloAlt, vec3(1.0, 0.88, 0.94), 0.50);
-  optFx += flareCol * (flare1 * 0.28 + flare2 * 0.34 + flare3 * 0.16);
+  optFx += flareCol * (flare1 * 0.26 + flare2 * 0.32 + flare3 * 0.16);
 
-  // Subtle translucent rectangular wrist glitch blocks
+  // Subtle translucent rectangular wrist/thumb glitch cubes (BR2049 bridge reference!)
   vec2 gCell = floor(vec2(uvPlane.x * 58.0, uvPlane.y * 46.0));
   float gHash = hash12(gCell + gTick * 0.73);
   float gBlk = glitchBand * smoothstep(0.76, 0.96, gHash) * (0.45 + 0.55 * gActive);
