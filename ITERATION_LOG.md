@@ -128,6 +128,7 @@
 
 | Pass | Date | Target Scope | Cold `tBoot` / FPS | Screenshot Paths | Honest Defects Spotted | Fixes Queued / Applied | Gate Status |
 |---|---|---|---|---|---|---|---|
+| v51 | 2026-12-24 | Anatomical hand silhouette overhaul: graceful forearm, fleshy palm, fuller rounded index, extended horizontal thumb & 4-joint rounded curled fingers (`cfccf37`) | **`120 FPS`** (P06 & P08; `reqCount=1`, `0` errs) | `step_10_shot_1_v51_p06_plaza.png`, `final_step_12.png` | HUGE leap — witch claws 100% gone! **Honest defects caught at `2.05×`:** (1) thumb-to-index cleft too pale/faint (reads slightly mitten-like in P06); (2) flat `fillPart` heightfield gives flat paper normals instead of rounded 3D cylinders; (3) ring & pinky fingers tucked almost completely behind middle finger; (4) slight boxy dorsal wrist corner & slightly clubbed middle fingertip. | Build true cylindrical 3D finger heightfields, smooth continuous wrist S-curve, crisp index-thumb cleft & inter-finger contact AO, and fan middle/ring/pinky subtly apart with sleek feminine widths (`v52`). | PASS w/ Fixes |
 
 ---
 

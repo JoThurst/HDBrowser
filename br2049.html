@@ -5798,28 +5798,42 @@ function bakeJoiAtlases() {
   softRad(xLum, 0.26, 0.52, 0.08, 0.18, 0.05, 'rgba(30,30,30,0.45)', 'rgba(30,30,30,0)');
   xLum.restore();
 
-  // --- 6. Sculpted Anatomical Forearm, Wrist, Fleshy Palm, Pointing Index, Extended Thumb & 3 Rounded Curled Fingers (v51!) ---
+  // --- 6. Sculpted Anatomical Forearm, Smooth Wrist, Cylindrical 3D Fingers, Inter-Finger AO & Extended Thumb (v52!) ---
   const traceForearm = (ctx) => {
     ctx.beginPath();
     ctx.moveTo(...P(0.415, 0.99));
-    ctx.bezierCurveTo(...P(0.468, 0.845), ...P(0.515, 0.728), ...P(0.556, 0.640));
-    ctx.bezierCurveTo(...P(0.568, 0.614), ...P(0.592, 0.606), ...P(0.625, 0.610));
-    ctx.lineTo(...P(0.635, 0.682));
-    ctx.bezierCurveTo(...P(0.608, 0.706), ...P(0.580, 0.768), ...P(0.542, 0.862));
-    ctx.lineTo(...P(0.502, 0.99));
+    ctx.bezierCurveTo(...P(0.466, 0.848), ...P(0.514, 0.728), ...P(0.556, 0.646));
+    // Silky sweeping wrist curve transitioning seamlessly into dorsal hand arch (zero boxy corner!)
+    ctx.bezierCurveTo(...P(0.569, 0.620), ...P(0.594, 0.612), ...P(0.628, 0.612));
+    ctx.lineTo(...P(0.634, 0.680));
+    ctx.bezierCurveTo(...P(0.606, 0.708), ...P(0.578, 0.772), ...P(0.540, 0.866));
+    ctx.lineTo(...P(0.500, 0.99));
     ctx.closePath();
   };
-  fillPart(traceForearm, { lum: 138, mat: 38, zc: 0.56, zt: 0.30, hgt: 185, blurH: 20 });
+  fillPart(traceForearm, { lum: 136, mat: 38, zc: 0.56, zt: 0.30, hgt: 130, blurH: 14 });
+  // True rounded cylindrical cross-section heightfield along diagonal forearm!
+  xHgt.save(); traceForearm(xHgt); xHgt.clip();
+  for (let pass = 0; pass < 7; pass++) {
+    const f = pass / 6;
+    const hV = Math.round(115 + Math.sin(f * Math.PI * 0.5) * 125);
+    const wPx = (0.095 - f * 0.082) * S;
+    xHgt.beginPath();
+    xHgt.moveTo(...P(0.462, 0.99));
+    xHgt.bezierCurveTo(...P(0.510, 0.84), ...P(0.552, 0.72), ...P(0.596, 0.645));
+    xHgt.lineWidth = wPx; xHgt.lineCap = 'round';
+    xHgt.strokeStyle = `rgb(${hV},${hV},${hV})`;
+    xHgt.stroke();
+  }
+  xHgt.restore();
   xLum.save(); traceForearm(xLum); xLum.clip();
-  softRad(xLum, 0.555, 0.675, 0.058, 0.092, -0.45, 'rgba(255,255,255,0.48)', 'rgba(255,255,255,0)'); // top wrist key
-  softRad(xLum, 0.540, 0.815, 0.032, 0.145, -0.40, 'rgba(255,220,235,0.52)', 'rgba(255,220,235,0)'); // outer right rim
-  softRad(xLum, 0.488, 0.865, 0.050, 0.140, -0.40, 'rgba(42,42,42,0.56)', 'rgba(42,42,42,0)');     // underside shadow
+  softRad(xLum, 0.560, 0.668, 0.058, 0.088, -0.45, 'rgba(255,255,255,0.48)', 'rgba(255,255,255,0)'); // top wrist key
+  softRad(xLum, 0.538, 0.818, 0.028, 0.145, -0.40, 'rgba(255,220,238,0.56)', 'rgba(255,220,238,0)'); // luminous right rim
+  softRad(xLum, 0.485, 0.865, 0.048, 0.145, -0.40, 'rgba(38,38,38,0.60)', 'rgba(38,38,38,0)');     // deep underside shadow
   xLum.restore();
 
-  // Helper: 4-joint articulated phalangeal finger builder with Catmull-Rom smoothing & rounded semicircular fingertip cap!
+  // Helper: 4-joint articulated phalangeal finger builder with cylindrical 3D heightfield & rounded fingertip pad!
   const drawAnatomicalFinger = (joints, widths, opts) => {
-    const { lum: lumV, zc: zcV, hgt: hgtV, blurH = 8, isThumb = false, nail = true } = opts;
-    // Catmull-Rom interpolation across 4 joints [mcp, pip, dip, tip]
+    const { lum: lumV, zc: zcV, hgt: hgtV, isThumb = false, nail = true, darkCrease = 0.0 } = opts;
     const getPt = (idx) => joints[Math.max(0, Math.min(3, idx))];
     const catmull = (p0, p1, p2, p3, t) => {
       const t2 = t * t, t3 = t2 * t;
@@ -5830,25 +5844,24 @@ function bakeJoiAtlases() {
     };
     const evalSpine = (u) => {
       const seg = Math.min(2, Math.floor(u * 3));
-      const lt = u * 3 - seg;
-      return catmull(getPt(seg - 1), getPt(seg), getPt(seg + 1), getPt(seg + 2), lt);
+      return catmull(getPt(seg - 1), getPt(seg), getPt(seg + 1), getPt(seg + 2), u * 3 - seg);
     };
     const evalWidth = (u) => {
       const seg = Math.min(2, Math.floor(u * 3));
       const lt = u * 3 - seg;
       const base = widths[seg] + (widths[seg + 1] - widths[seg]) * lt;
-      // Subtle anatomical knuckle swell at PIP (u≈0.33) and DIP (u≈0.67)
-      const pip = 0.065 * Math.exp(-Math.pow((u - 0.34) * 7.5, 2));
-      const dip = 0.045 * Math.exp(-Math.pow((u - 0.67) * 8.0, 2));
+      const pip = 0.055 * Math.exp(-Math.pow((u - 0.34) * 8.0, 2));
+      const dip = 0.038 * Math.exp(-Math.pow((u - 0.67) * 8.5, 2));
       return base * (1.0 + pip + dip);
     };
 
-    const steps = 20;
-    const L = [], R = [];
+    const steps = 22;
+    const spine = [], L = [], R = [];
     let tipP = joints[3], tipTx = 1, tipTy = 0;
     for (let i = 0; i <= steps; i++) {
       const u = i / steps;
       const p = evalSpine(u);
+      spine.push(p);
       const pn = evalSpine(Math.min(1, u + 0.025));
       const pp = evalSpine(Math.max(0, u - 0.025));
       let tx = pn[0] - pp[0], ty = pn[1] - pp[1];
@@ -5863,9 +5876,7 @@ function bakeJoiAtlases() {
     const tipR = widths[3] * 0.5;
     const startAng = Math.atan2(L[steps][1] - tipP[1], L[steps][0] - tipP[0]);
     const endAng   = Math.atan2(R[steps][1] - tipP[1], R[steps][0] - tipP[0]);
-    // Ensure cap sweeps forward along tip tangent (+tipTx, +tipTy)
-    let sweep = endAng - startAng;
-    const midAng = startAng + sweep * 0.5;
+    const midAng = startAng + (endAng - startAng) * 0.5;
     const anticlockwise = (Math.cos(midAng) * tipTx + Math.sin(midAng) * tipTy) < 0;
 
     const tracePoly = (ctx) => {
@@ -5874,63 +5885,107 @@ function bakeJoiAtlases() {
       for (let i = 1; i <= steps; i++) ctx.lineTo(...P(L[i][0], L[i][1]));
       ctx.arc(tipP[0] * S, tipP[1] * S, tipR * S, startAng, endAng, anticlockwise);
       for (let i = steps - 1; i >= 0; i--) ctx.lineTo(...P(R[i][0], R[i][1]));
-      // Rounded semicircular base cap inside palm so joints blend seamlessly
-      const bR = widths[0] * 0.5;
-      const bP = joints[0];
-      const bStart = Math.atan2(R[0][1] - bP[1], R[0][0] - bP[0]);
-      const bEnd = Math.atan2(L[0][1] - bP[1], L[0][0] - bP[0]);
-      ctx.arc(bP[0] * S, bP[1] * S, bR * S, bStart, bEnd, false);
+      const bR = widths[0] * 0.5, bP = joints[0];
+      ctx.arc(bP[0] * S, bP[1] * S, bR * S, Math.atan2(R[0][1] - bP[1], R[0][0] - bP[0]), Math.atan2(L[0][1] - bP[1], L[0][0] - bP[0]), false);
       ctx.closePath();
     };
-    fillPart(tracePoly, { lum: lumV, mat: 36, zc: zcV, zt: isThumb ? 0.22 : 0.17, hgt: hgtV, blurH });
+    fillPart(tracePoly, { lum: lumV, mat: 36, zc: zcV, zt: isThumb ? 0.24 : 0.17, hgt: 105, blurH: 4 });
 
-    // Soft dorsal knuckle highlights & delicate rounded fingertip pad glow
+    // TRUE 3D CYLINDRICAL CROSS-SECTION HEIGHTFIELD (dark edges -> rounded bright dorsal ridge -> knuckle domes!)
+    xHgt.save(); tracePoly(xHgt); xHgt.clip();
+    const layers = 7;
+    const avgW = (widths[0] + widths[2]) * 0.5;
+    for (let k = 0; k < layers; k++) {
+      const f = k / (layers - 1);
+      const prof = Math.sqrt(Math.max(0.0, 1.0 - Math.pow(1.0 - f, 2)));
+      const hVal = Math.round(92 + prof * (hgtV - 92));
+      const strokeW = avgW * (1.06 - f * 0.88) * S;
+      xHgt.beginPath();
+      xHgt.moveTo(...P(spine[0][0], spine[0][1]));
+      for (let i = 1; i <= steps; i++) xHgt.lineTo(...P(spine[i][0], spine[i][1]));
+      xHgt.lineWidth = Math.max(1.5, strokeW);
+      xHgt.lineCap = 'round'; xHgt.lineJoin = 'round';
+      xHgt.strokeStyle = `rgb(${hVal},${hVal},${hVal})`;
+      xHgt.stroke();
+    }
+    // Spherical 3D dome swells at PIP, DIP & rounded fingertip pad!
+    softRad(xHgt, joints[1][0], joints[1][1], widths[1] * 0.55, widths[1] * 0.55, 0, 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0)');
+    softRad(xHgt, joints[2][0], joints[2][1], widths[2] * 0.52, widths[2] * 0.52, 0, 'rgba(255,255,255,0.24)', 'rgba(255,255,255,0)');
+    softRad(xHgt, tipP[0], tipP[1], tipR * 1.15, tipR * 1.15, 0, 'rgba(255,255,255,0.32)', 'rgba(255,255,255,0)');
+    xHgt.restore();
+
+    // Soft cylindrical edge AO + dorsal ridge light + volar flexion creases + delicate nail glint!
     xLum.save(); tracePoly(xLum); xLum.clip();
+    // Subtle dark outer edge curve to separate overlapping fingers crisply
+    xLum.beginPath(); tracePoly(xLum);
+    xLum.lineWidth = Math.max(2.0, widths[2] * 0.24 * S);
+    xLum.strokeStyle = 'rgba(28,28,28,0.42)'; xLum.stroke();
+
     const pPip = joints[1], pDip = joints[2];
-    softRad(xLum, pPip[0], pPip[1], widths[1] * 0.95, widths[1] * 0.72, 0.2, 'rgba(255,255,255,0.38)', 'rgba(255,255,255,0)');
-    softRad(xLum, pDip[0], pDip[1], widths[2] * 0.85, widths[2] * 0.65, 0.2, 'rgba(255,255,255,0.34)', 'rgba(255,255,255,0)');
-    softRad(xLum, tipP[0], tipP[1], tipR * 1.6, tipR * 1.6, 0.0, 'rgba(248,248,248,0.42)', 'rgba(248,248,248,0)');
+    softRad(xLum, pPip[0], pPip[1], widths[1] * 0.90, widths[1] * 0.68, 0.2, 'rgba(255,255,255,0.42)', 'rgba(255,255,255,0)');
+    softRad(xLum, pDip[0], pDip[1], widths[2] * 0.80, widths[2] * 0.60, 0.2, 'rgba(255,255,255,0.36)', 'rgba(255,255,255,0)');
+    softRad(xLum, tipP[0], tipP[1], tipR * 1.5, tipR * 1.5, 0.0, 'rgba(250,250,250,0.44)', 'rgba(250,250,250,0)');
+    if (darkCrease > 0.01) {
+      // Subtle inner volar flexion crease shading inside PIP & DIP joint bends
+      softRad(xLum, pPip[0] - widths[1] * 0.35, pPip[1] + widths[1] * 0.22, widths[1] * 0.42, widths[1] * 0.22, 0.5, `rgba(28,28,28,${darkCrease})`, 'rgba(28,28,28,0)');
+      softRad(xLum, pDip[0] - widths[2] * 0.32, pDip[1] + widths[2] * 0.14, widths[2] * 0.38, widths[2] * 0.20, 0.3, `rgba(28,28,28,${darkCrease * 0.9})`, 'rgba(28,28,28,0)');
+    }
     if (nail) {
-      const nX = tipP[0] - tipTx * tipR * 0.35;
-      const nY = tipP[1] - tipTy * tipR * 0.35;
-      softRad(xLum, nX, nY, tipR * 0.85, tipR * 0.55, Math.atan2(tipTy, tipTx), 'rgba(255,255,255,0.52)', 'rgba(255,255,255,0)');
+      const nX = tipP[0] - tipTx * tipR * 0.36;
+      const nY = tipP[1] - tipTy * tipR * 0.36;
+      softRad(xLum, nX, nY, tipR * 0.85, tipR * 0.52, Math.atan2(tipTy, tipTx), 'rgba(255,255,255,0.56)', 'rgba(255,255,255,0)');
     }
     xLum.restore();
 
     xSpc.save(); tracePoly(xSpc); xSpc.clip();
-    softRad(xSpc, pPip[0], pPip[1], widths[1] * 0.55, widths[1] * 0.42, 0.2, 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)');
+    softRad(xSpc, pPip[0], pPip[1], widths[1] * 0.55, widths[1] * 0.42, 0.2, 'rgba(255,255,255,0.24)', 'rgba(255,255,255,0)');
     if (nail) {
-      const nX = tipP[0] - tipTx * tipR * 0.3;
-      const nY = tipP[1] - tipTy * tipR * 0.3;
-      softRad(xSpc, nX, nY, tipR * 0.65, tipR * 0.42, Math.atan2(tipTy, tipTx), 'rgba(255,255,255,0.50)', 'rgba(255,255,255,0)');
+      const nX = tipP[0] - tipTx * tipR * 0.30;
+      const nY = tipP[1] - tipTy * tipR * 0.30;
+      softRad(xSpc, nX, nY, tipR * 0.65, tipR * 0.42, Math.atan2(tipTy, tipTx), 'rgba(255,255,255,0.55)', 'rgba(255,255,255,0)');
     }
     xSpc.restore();
   };
 
-  // Fleshy metacarpal palm & back-of-hand + full-width rounded pointing index finger!
+  // Smooth fleshy metacarpal palm & back-of-hand (continuous S-curve from wrist!)
   const tracePalm = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.585, 0.625));
-    ctx.bezierCurveTo(...P(0.628, 0.608), ...P(0.680, 0.607), ...P(0.728, 0.616));
-    ctx.bezierCurveTo(...P(0.748, 0.624), ...P(0.752, 0.654), ...P(0.732, 0.674));
-    ctx.bezierCurveTo(...P(0.692, 0.690), ...P(0.642, 0.690), ...P(0.604, 0.682));
-    ctx.bezierCurveTo(...P(0.584, 0.672), ...P(0.576, 0.644), ...P(0.585, 0.625));
+    ctx.moveTo(...P(0.588, 0.625));
+    ctx.bezierCurveTo(...P(0.626, 0.612), ...P(0.678, 0.611), ...P(0.726, 0.618));
+    ctx.bezierCurveTo(...P(0.746, 0.624), ...P(0.750, 0.652), ...P(0.734, 0.672));
+    ctx.bezierCurveTo(...P(0.696, 0.687), ...P(0.646, 0.687), ...P(0.606, 0.680));
+    ctx.bezierCurveTo(...P(0.585, 0.671), ...P(0.578, 0.642), ...P(0.588, 0.625));
     ctx.closePath();
   };
-  fillPart(tracePalm, { lum: 168, mat: 36, zc: 0.74, zt: 0.25, hgt: 214, blurH: 14 });
+  fillPart(tracePalm, { lum: 162, mat: 36, zc: 0.74, zt: 0.25, hgt: 145, blurH: 10 });
+  xHgt.save(); tracePalm(xHgt); xHgt.clip();
+  softRad(xHgt, 0.665, 0.642, 0.088, 0.042, 0.04, 'rgba(235,235,235,0.88)', 'rgba(130,130,130,0)');
+  xHgt.restore();
   xLum.save(); tracePalm(xLum); xLum.clip();
-  softRad(xLum, 0.665, 0.615, 0.068, 0.018, 0.04, 'rgba(255,255,255,0.60)', 'rgba(255,255,255,0)'); // dorsal hand arch
-  softRad(xLum, 0.668, 0.668, 0.064, 0.022, 0.08, 'rgba(58,58,58,0.42)', 'rgba(58,58,58,0)');      // palm hollow crease
+  softRad(xLum, 0.665, 0.616, 0.072, 0.016, 0.04, 'rgba(255,255,255,0.62)', 'rgba(255,255,255,0)'); // luminous dorsal ridge
+  softRad(xLum, 0.678, 0.656, 0.068, 0.018, 0.06, 'rgba(32,32,32,0.58)', 'rgba(32,32,32,0)');      // deep cleft between palm/index & thumb!
   xLum.restore();
 
-  // Back-to-front anatomical finger overlap (pinky -> ring -> middle -> pointing index -> forefront horizontal thumb!)
-  drawAnatomicalFinger([[0.738, 0.672], [0.783, 0.696], [0.794, 0.728], [0.780, 0.752]], [0.0160, 0.0145, 0.0130, 0.0118], { lum: 98,  zc: 0.62, hgt: 172, blurH: 7 }); // pinky
-  drawAnatomicalFinger([[0.734, 0.668], [0.788, 0.695], [0.791, 0.738], [0.772, 0.768]], [0.0185, 0.0168, 0.0152, 0.0136], { lum: 118, zc: 0.68, hgt: 186, blurH: 7 }); // ring
-  drawAnatomicalFinger([[0.718, 0.664], [0.774, 0.694], [0.772, 0.744], [0.746, 0.782]], [0.0210, 0.0190, 0.0172, 0.0152], { lum: 146, zc: 0.75, hgt: 204, blurH: 8 }); // middle (hero curled!)
-  // Full-thickness proportional horizontal pointing index finger (true rounded pad, ~2.2x fuller than v50!)
-  drawAnatomicalFinger([[0.718, 0.629], [0.792, 0.632], [0.854, 0.634], [0.896, 0.636]], [0.0275, 0.0242, 0.0216, 0.0198], { lum: 182, zc: 0.80, hgt: 226, blurH: 8 });
+  // Back-to-front anatomical finger overlap with clear distinct spacing (pinky -> ring -> middle -> index -> forefront thumb!)
+  drawAnatomicalFinger([[0.718, 0.678], [0.752, 0.704], [0.754, 0.732], [0.740, 0.752]], [0.0145, 0.0132, 0.0120, 0.0108], { lum: 92,  zc: 0.61, hgt: 175, darkCrease: 0.45 }); // pinky (inner-back)
+  drawAnatomicalFinger([[0.754, 0.670], [0.804, 0.696], [0.816, 0.730], [0.806, 0.760]], [0.0168, 0.0152, 0.0138, 0.0124], { lum: 122, zc: 0.69, hgt: 196, darkCrease: 0.48 }); // ring (distinct right contour!)
+  // Soft shadow cast by middle finger over ring finger root
+  softRad(xLum, 0.766, 0.688, 0.016, 0.024, 0.35, 'rgba(22,22,22,0.42)', 'rgba(22,22,22,0)');
+  drawAnatomicalFinger([[0.736, 0.674], [0.780, 0.706], [0.782, 0.752], [0.762, 0.785]], [0.0185, 0.0168, 0.0150, 0.0135], { lum: 152, zc: 0.76, hgt: 218, darkCrease: 0.50 }); // middle (hero curled S-curve!)
+  // Sleek, fleshy, rounded horizontal pointing index finger (graceful feminine width, rounded pad!)
+  drawAnatomicalFinger([[0.712, 0.625], [0.788, 0.628], [0.854, 0.631], [0.902, 0.634]], [0.0230, 0.0205, 0.0185, 0.0168], { lum: 186, zc: 0.80, hgt: 236 });
+  // Crisp dark cleft contact occlusion strictly underneath pointing index finger & above thumb!
+  xLum.save();
+  xLum.beginPath();
+  xLum.moveTo(...P(0.658, 0.650));
+  xLum.quadraticCurveTo(...P(0.720, 0.650), ...P(0.772, 0.648));
+  xLum.lineWidth = 0.012 * S; xLum.lineCap = 'round';
+  xLum.strokeStyle = 'rgba(22,22,22,0.52)'; xLum.stroke();
+  xLum.restore();
   // Extended Horizontal Thumb — FOREFRONT hero anchor resting directly beneath index finger!
-  drawAnatomicalFinger([[0.622, 0.668], [0.682, 0.676], [0.738, 0.678], [0.776, 0.675]], [0.0300, 0.0252, 0.0226, 0.0216], { lum: 162, zc: 0.84, hgt: 234, blurH: 9, isThumb: true });
+  drawAnatomicalFinger([[0.612, 0.665], [0.678, 0.671], [0.736, 0.672], [0.778, 0.668]], [0.0270, 0.0235, 0.0210, 0.0195], { lum: 164, zc: 0.85, hgt: 244, isThumb: true });
+  // Crisp warm-pink lower palm/thumb hollow shadow defining the curled finger root emergence
+  softRad(xLum, 0.695, 0.688, 0.052, 0.014, 0.05, 'rgba(24,24,24,0.48)', 'rgba(24,24,24,0)');
 
   // Soft vignette fade on far-left edge so hair/shoulder trails dissolve seamlessly
   const edgeG = xAlp.createLinearGradient(0, 0, S * 0.14, 0);
