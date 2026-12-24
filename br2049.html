@@ -1022,7 +1022,7 @@ const PALETTES = [
     keyCool: [0.18, 0.78, 0.96],    // icy cyan hologram / signage
     signAlt: [0.95, 0.26, 0.20],    // sparse crimson beacon / kanji accent
     holoCol: [0.16, 0.86, 1.00],    // electric Ref-1 cyan hologram
-    holoAlt: [1.00, 0.42, 0.68],    // subtle magenta-rose fringe
+    holoAlt: [1.00, 0.26, 0.62],    // lush BR2049 magenta-rose skin / mist
     searchCol: [0.68, 0.86, 1.00],
     wetMul: 1.0,
     dustMode: 0.0,
@@ -4352,42 +4352,39 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   vec2 uv = vec2((wp.x - origin.x) / (halfW * 2.0) + 0.5, 1.0 - (wp.y - origin.y) / hH);
   if (uv.x < -0.22 || uv.x > 1.22 || uv.y < -0.22 || uv.y > 1.22) return vec3(0.0);
 
-  // Iterative parallax surface lock using baked zCenter (true 3D hand/face/shoulder shift, zero pancake echoes!)
+  // Iterative parallax surface lock using smoothly-blurred zCenter (zero hard-edge artifacts!)
   float tHit = tPlane;
-  float zSurf = 0.0;
-  for (int k = 0; k < 4; k++) {
+  for (int k = 0; k < 3; k++) {
     vec2 cuv = clamp(uv, 0.0, 1.0);
     float zc = texture(uTexJoiGeom, cuv).r * 2.0 - 1.0;
-    // Subtle convex cylinder wrapping around canyon center for volumetric bust curvature
-    float bow = cos((cuv.x - 0.5) * 2.1) * 0.9;
+    float bow = cos((cuv.x - 0.5) * 2.1) * 0.85;
     float targetZ = baseZ + zc * halfD + bow;
     float tNext = (targetZ - ro.z) / rd.z;
-    tHit = mix(tHit, tNext, 0.72);
+    tHit = mix(tHit, tNext, 0.58);
     wp = ro + rd * tHit;
     uv = vec2((wp.x - origin.x) / (halfW * 2.0) + 0.5, 1.0 - (wp.y - origin.y) / hH);
-    zSurf = zc;
   }
 
   if (tHit <= 2.0 || tHit >= maxT || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec3(0.0);
 
   vec4 colD = texture(uTexJoiCol, uv);
   vec4 geoD = texture(uTexJoiGeom, uv);
-  float edgeFade = smoothstep(0.0, 0.08, uv.x) * smoothstep(1.0, 0.94, uv.x)
-                 * smoothstep(0.0, 0.04, uv.y) * smoothstep(1.0, 0.85, uv.y);
+  float edgeFade = smoothstep(0.0, 0.06, uv.x) * smoothstep(1.0, 0.94, uv.x)
+                 * smoothstep(0.0, 0.03, uv.y) * smoothstep(1.0, 0.84, uv.y);
   float alpha = colD.a * edgeFade;
   if (alpha < 0.005) return vec3(0.0);
 
-  // Soft secondary volumetric depth echo slightly behind surface (authentic projection thickness, zero hard slices!)
-  vec2 uvBack = uv + (rd.xy / max(0.15, abs(rd.z))) * (1.25 / (halfW * 2.0));
+  // Soft secondary volumetric depth echo slightly behind surface
+  vec2 uvBack = uv + (rd.xy / max(0.18, abs(rd.z))) * (0.95 / (halfW * 2.0));
   float backAlpha = (uvBack.x > 0.0 && uvBack.x < 1.0 && uvBack.y > 0.0 && uvBack.y < 1.0)
-                  ? texture(uTexJoiCol, uvBack).a * edgeFade * 0.24 : 0.0;
+                  ? texture(uTexJoiCol, uvBack).a * edgeFade * 0.18 : 0.0;
 
   vec2 nxy = geoD.ba * 2.0 - 1.0;
-  float nz = sqrt(max(0.06, 1.0 - dot(nxy, nxy)));
+  float nz = sqrt(max(0.08, 1.0 - dot(nxy, nxy)));
   vec3 N = normalize(vec3(nxy.x, -nxy.y, nz));
   vec3 V = -rd;
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-  float fres = pow(1.0 - ndv, 2.2);
+  float fres = pow(1.0 - ndv, 2.3);
 
   float lum   = colD.r;
   float matId = colD.g;
@@ -4397,45 +4394,46 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   float isEye  = smoothstep(0.54, 0.62, matId) * (1.0 - isHair);
   float isLip  = smoothstep(0.36, 0.44, matId) * (1.0 - smoothstep(0.50, 0.57, matId));
 
-  // Rich velvety Ref-1 dual-tone dichotomy: deep plum-magenta shadows -> peach-rose highlights;
-  // slate-cyan hair shadows -> luminous icy mint-cyan strands (zero pastel whiteout!)
-  vec3 skinDark = uHoloAlt * vec3(0.34, 0.14, 0.36);
-  vec3 skinMid  = uHoloAlt * vec3(0.92, 0.72, 0.86);
-  vec3 skinHot  = mix(uHoloAlt, vec3(1.0, 0.84, 0.90), 0.58);
-  vec3 skinCol  = mix(skinDark, skinMid, smoothstep(0.18, 0.66, lum));
-  skinCol = mix(skinCol, skinHot, smoothstep(0.68, 0.96, lum));
+  // Rich velvety BR2049 dual-tone dichotomy: deep plum-magenta shadows -> vivid rose -> soft peach highlight
+  vec3 skinDark = uHoloAlt * vec3(0.20, 0.05, 0.24);
+  vec3 skinMid  = uHoloAlt * vec3(0.84, 0.56, 0.78);
+  vec3 skinHot  = mix(uHoloAlt, vec3(1.0, 0.84, 0.90), 0.50);
+  vec3 skinCol  = mix(skinDark, skinMid, smoothstep(0.14, 0.68, lum));
+  skinCol = mix(skinCol, skinHot, smoothstep(0.70, 0.98, lum));
 
-  // Richer rose-crimson lips with soft highlights
-  vec3 lipCol = mix(uHoloAlt * vec3(0.45, 0.10, 0.28), vec3(1.0, 0.58, 0.76), smoothstep(0.25, 0.85, lum));
-  skinCol = mix(skinCol, lipCol, isLip * 0.78);
+  vec3 lipCol = mix(uHoloAlt * vec3(0.32, 0.06, 0.20), vec3(1.0, 0.52, 0.72), smoothstep(0.22, 0.86, lum));
+  skinCol = mix(skinCol, lipCol, isLip * 0.82);
 
-  vec3 hairDark = uHoloCol * vec3(0.18, 0.30, 0.46);
-  vec3 hairMid  = uHoloCol * vec3(0.68, 0.86, 0.96);
-  vec3 hairHot  = mix(uHoloCol, vec3(0.84, 0.96, 1.0), 0.45);
-  vec3 hairCol  = mix(hairDark, hairMid, smoothstep(0.14, 0.62, lum));
+  // Silky icy-cyan/slate-indigo bob hair with live Kajiya-Kay-style anisotropic crown highlight
+  vec3 hairDark = uHoloCol * vec3(0.11, 0.20, 0.36);
+  vec3 hairMid  = uHoloCol * vec3(0.56, 0.76, 0.90);
+  vec3 hairHot  = mix(uHoloCol, vec3(0.84, 0.96, 1.0), 0.42);
+  vec3 hairCol  = mix(hairDark, hairMid, smoothstep(0.12, 0.64, lum));
   hairCol = mix(hairCol, hairHot, smoothstep(0.68, 0.98, lum));
+  vec3 hairT = normalize(vec3(0.08, 1.0, 0.14));
+  vec3 H = normalize(V + normalize(vec3(0.25, 0.52, 0.82)));
+  float tDotH = dot(hairT, H);
+  float aniso = pow(sqrt(max(0.0, 1.0 - tDotH * tDotH)), 14.0) * smoothstep(0.35, 0.85, lum);
+  hairCol += mix(uHoloCol, vec3(0.90, 0.98, 1.0), 0.60) * aniso * 0.42 * isHair;
 
   vec3 baseCol = mix(skinCol, hairCol, isHair);
-  // Crisp dark expressive eye iris/lashes/brow (letting catchlight in specM shine razor-bright!)
-  baseCol = mix(baseCol, vec3(0.06, 0.02, 0.10) + uHoloAlt * 0.06, isEye * 0.86);
+  baseCol = mix(baseCol, vec3(0.05, 0.015, 0.08) + uHoloAlt * 0.04, isEye * 0.88);
 
-  // Specular highlights (catchlight, lower-lip gloss, nose bridge, cheekbone, hair crown sheen)
-  vec3 specTint = mix(mix(uHoloAlt, vec3(1.0, 0.95, 0.98), 0.72), mix(uHoloCol, vec3(0.92, 0.99, 1.0), 0.65), isHair);
-  baseCol += specTint * (specM * 0.92 + fres * 0.36);
+  vec3 specTint = mix(mix(uHoloAlt, vec3(1.0, 0.92, 0.96), 0.62), mix(uHoloCol, vec3(0.90, 0.98, 1.0), 0.58), isHair);
+  baseCol += specTint * (specM * 0.68 + fres * 0.32);
 
-  // Fine anti-aliased horizontal holographic scanlines (preserves crisp facial features!)
-  float scanPhase = wp.y * 5.2 - uTime * 0.65;
+  // Fine anti-aliased horizontal scanlines (delicate holographic texture!)
+  float scanPhase = wp.y * 5.6 - uTime * 0.65;
   float scanAA = max(0.05, fwidth(scanPhase) * 0.65);
-  float scan = mix(0.76, 1.0, smoothstep(0.25 - scanAA, 0.55 + scanAA, fract(scanPhase)));
+  float scan = mix(0.76, 1.0, smoothstep(0.24 - scanAA, 0.54 + scanAA, fract(scanPhase)));
 
-  // Semi-transparent interior letting dark night city glow organically through body shadows
-  float bodyOpacity = clamp(alpha * mix(0.58, 0.92, smoothstep(0.25, 0.85, lum) * 0.55 + fres * 0.45 + isEye * 0.4 + isHair * 0.2), 0.0, 0.96);
-  vec3 backGlow = mix(uHoloAlt, uHoloCol, isHair) * backAlpha * 0.32;
+  float bodyOpacity = clamp(alpha * mix(0.56, 0.92, smoothstep(0.20, 0.88, lum) * 0.55 + fres * 0.35 + isEye * 0.42 + isHair * 0.24), 0.0, 0.95);
+  vec3 backGlow = mix(uHoloAlt, uHoloCol, isHair) * backAlpha * 0.26;
 
   vec3 outHolo = (baseCol * bodyOpacity + backGlow) * scan;
-  outHolo = (vec3(1.0) - exp(-outHolo * 1.15)) * 1.12;
+  outHolo = (vec3(1.0) - exp(-outHolo * 1.12)) * 1.08;
   float distFade = exp(-max(0.0, tHit - 55.0) * 0.0020);
-  return min(outHolo * distFade * uHolo * (1.0 - 0.22 * uDustMode), vec3(1.45));
+  return min(outHolo * distFade * uHolo * (1.0 - 0.22 * uDustMode), vec3(1.40));
 }
 
 void main() {
@@ -5415,26 +5413,26 @@ function bakeJoiAtlases() {
   // Continuous multi-layer anatomical face shading & heightfield domes (zero dark cartoon lines!)
   xLum.save(); traceFace(xLum); xLum.clip();
   // Soft base shadow along hair margin & jaw underside
-  softRad(xLum, 0.40, 0.38, 0.08, 0.16, 0.12, 'rgba(110,110,110,0.45)', 'rgba(110,110,110,0)');
-  softRad(xLum, 0.45, 0.49, 0.09, 0.04, 0.10, 'rgba(95,95,95,0.52)', 'rgba(95,95,95,0)');
-  // Luminous rounded forehead & temple glow
-  softRad(xLum, 0.505, 0.235, 0.048, 0.036, 0.28, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0)');
-  // Sculpted cheekbone highlight dome (Ref-1 key light!)
-  softRad(xLum, 0.472, 0.352, 0.044, 0.032, 0.35, 'rgba(255,255,255,0.86)', 'rgba(255,255,255,0)');
+  softRad(xLum, 0.40, 0.38, 0.09, 0.18, 0.12, 'rgba(85,85,85,0.50)', 'rgba(85,85,85,0)');
+  softRad(xLum, 0.45, 0.49, 0.09, 0.05, 0.10, 'rgba(72,72,72,0.55)', 'rgba(72,72,72,0)');
+  // Luminous rounded forehead & temple glow (wide soft falloff — zero sticker ovals!)
+  softRad(xLum, 0.502, 0.242, 0.068, 0.048, 0.24, 'rgba(248,248,248,0.44)', 'rgba(248,248,248,0)');
+  // Soft sculpted cheekbone light dome (feathered photographic falloff!)
+  softRad(xLum, 0.478, 0.354, 0.064, 0.048, 0.32, 'rgba(246,246,246,0.46)', 'rgba(246,246,246,0)');
   // Subtle hollow under cheekbone for lifelike sculpted depth
-  softRad(xLum, 0.448, 0.412, 0.036, 0.042, 0.25, 'rgba(115,115,115,0.46)', 'rgba(115,115,115,0)');
-  // Luminous bridge of nose & soft nose tip glow
-  softRad(xLum, 0.542, 0.340, 0.012, 0.042, -0.36, 'rgba(255,255,255,0.82)', 'rgba(255,255,255,0)');
-  softRad(xLum, 0.552, 0.371, 0.014, 0.011, 0.1, 'rgba(255,255,255,0.92)', 'rgba(255,255,255,0)');
+  softRad(xLum, 0.448, 0.415, 0.046, 0.052, 0.25, 'rgba(90,90,90,0.46)', 'rgba(90,90,90,0)');
+  // Delicate bridge of nose & soft nose tip glow
+  softRad(xLum, 0.542, 0.340, 0.015, 0.048, -0.36, 'rgba(255,255,255,0.54)', 'rgba(255,255,255,0)');
+  softRad(xLum, 0.551, 0.371, 0.017, 0.013, 0.1, 'rgba(255,255,255,0.68)', 'rgba(255,255,255,0)');
   // Delicate nostril wing & alar crease shadow
-  softRad(xLum, 0.527, 0.382, 0.013, 0.008, -0.22, 'rgba(52,52,52,0.72)', 'rgba(52,52,52,0)');
-  softRad(xLum, 0.540, 0.386, 0.010, 0.005, 0.10, 'rgba(80,80,80,0.65)', 'rgba(80,80,80,0)');
-  // Soft eye socket / orbital hollow shadow & under-eye softness
-  softRad(xLum, 0.492, 0.292, 0.036, 0.022, 0.24, 'rgba(82,82,82,0.68)', 'rgba(82,82,82,0)');
-  softRad(xLum, 0.486, 0.312, 0.026, 0.010, 0.20, 'rgba(215,215,215,0.42)', 'rgba(215,215,215,0)');
+  softRad(xLum, 0.527, 0.382, 0.014, 0.008, -0.22, 'rgba(42,42,42,0.72)', 'rgba(42,42,42,0)');
+  softRad(xLum, 0.540, 0.386, 0.011, 0.005, 0.10, 'rgba(70,70,70,0.62)', 'rgba(70,70,70,0)');
+  // Soft eye socket / orbital hollow shadow & subtle lower lid glow
+  softRad(xLum, 0.492, 0.292, 0.038, 0.025, 0.24, 'rgba(65,65,65,0.62)', 'rgba(65,65,65,0)');
+  softRad(xLum, 0.486, 0.312, 0.030, 0.012, 0.20, 'rgba(218,218,218,0.28)', 'rgba(218,218,218,0)');
   // Chin dome highlight & subtle dip beneath lower lip
-  softRad(xLum, 0.512, 0.468, 0.014, 0.007, 0.05, 'rgba(72,72,72,0.62)', 'rgba(72,72,72,0)');
-  softRad(xLum, 0.506, 0.486, 0.018, 0.014, 0.1, 'rgba(252,252,252,0.76)', 'rgba(252,252,252,0)');
+  softRad(xLum, 0.512, 0.468, 0.016, 0.008, 0.05, 'rgba(64,64,64,0.58)', 'rgba(64,64,64,0)');
+  softRad(xLum, 0.506, 0.486, 0.024, 0.018, 0.1, 'rgba(246,246,246,0.48)', 'rgba(246,246,246,0)');
   // Subtle philtrum groove & cheek blush tint
   softRad(xLum, 0.524, 0.402, 0.008, 0.014, -0.1, 'rgba(130,130,130,0.45)', 'rgba(130,130,130,0)');
   xLum.restore();
@@ -5523,9 +5521,9 @@ function bakeJoiAtlases() {
   xLum.moveTo(...P(0.474, 0.297));
   xLum.quadraticCurveTo(...P(0.495, 0.305), ...P(0.512, 0.301));
   xLum.lineWidth = 0.0022 * S; xLum.strokeStyle = 'rgba(70,70,70,0.55)'; xLum.stroke();
-  softRad(xSpc, 0.505, 0.292, 0.0042, 0.0042, 0, 'rgba(255,255,255,1)', 'rgba(255,255,255,0)');
-  softRad(xSpc, 0.553, 0.371, 0.011, 0.008, 0.1, 'rgba(255,255,255,0.68)', 'rgba(255,255,255,0)');
-  softRad(xSpc, 0.472, 0.352, 0.036, 0.022, 0.35, 'rgba(255,255,255,0.34)', 'rgba(255,255,255,0)');
+  softRad(xSpc, 0.505, 0.292, 0.0040, 0.0040, 0, 'rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
+  softRad(xSpc, 0.553, 0.371, 0.012, 0.008, 0.1, 'rgba(255,255,255,0.40)', 'rgba(255,255,255,0)');
+  softRad(xSpc, 0.478, 0.354, 0.050, 0.034, 0.32, 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0)');
   xMat.restore(); xLum.restore(); xSpc.restore();
 
   // --- Full Parted Rose Lips with Dark Mouth Interior & Glossy Lower Lip Specular ---
@@ -5563,32 +5561,133 @@ function bakeJoiAtlases() {
   // Lip height dome for crisp curved specular Fresnel
   xHgt.save(); traceUpperLip(xHgt); traceLowerLip(xHgt); xHgt.fillStyle = 'rgb(238,238,238)'; xHgt.fill(); xHgt.restore();
 
-  // --- 5. Front straight-cut bob curtain & blunt bangs (zCenter = +0.32) ---
-  const traceFrontHair = (ctx) => {
+  // --- 5. Iconic Straight-Cut Bob Hair, Feathery Blunt Bangs & 350+ Procedural Strands (v43!) ---
+  const hRand = (s) => { const x = Math.sin(s * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+  // Sculpted rounded head-hugging far-side & crown hair base (zero flat boxy top!)
+  const traceBackHairSmooth = (ctx) => {
     ctx.beginPath();
-    // Blunt bangs sweeping smoothly across forehead
-    ctx.moveTo(...P(0.28, 0.06));
-    ctx.bezierCurveTo(...P(0.38, 0.03), ...P(0.49, 0.07), ...P(0.555, 0.185));
-    ctx.lineTo(...P(0.560, 0.236));
-    ctx.bezierCurveTo(...P(0.505, 0.226), ...P(0.452, 0.218), ...P(0.415, 0.220));
-    // Thick cheek-framing straight bob descending to clean blunt bottom
-    ctx.bezierCurveTo(...P(0.425, 0.34), ...P(0.436, 0.50), ...P(0.438, 0.70));
-    ctx.lineTo(...P(0.262, 0.71));
-    ctx.bezierCurveTo(...P(0.244, 0.50), ...P(0.228, 0.30), ...P(0.240, 0.12));
+    ctx.moveTo(...P(0.08, 0.22));
+    ctx.bezierCurveTo(...P(0.14, 0.08), ...P(0.28, 0.03), ...P(0.41, 0.05));
+    ctx.bezierCurveTo(...P(0.50, 0.07), ...P(0.56, 0.14), ...P(0.55, 0.24));
+    ctx.lineTo(...P(0.51, 0.23));
+    ctx.bezierCurveTo(...P(0.49, 0.38), ...P(0.48, 0.52), ...P(0.49, 0.66));
+    ctx.lineTo(...P(0.39, 0.68));
+    ctx.bezierCurveTo(...P(0.26, 0.64), ...P(0.14, 0.46), ...P(0.08, 0.22));
     ctx.closePath();
   };
-  fillPart(traceFrontHair, { lum: 195, mat: 232, zc: 0.32, zt: 0.32, hgt: 198, blurH: 20 });
+  fillPart(traceBackHairSmooth, { lum: 98, mat: 222, zc: -0.14, zt: 0.38, hgt: 132, blurH: 28 });
 
-  // Crown sheen accent
-  xSpc.save();
-  const crownG = xSpc.createLinearGradient(...P(0.24, 0.12), ...P(0.50, 0.20));
-  crownG.addColorStop(0.0, 'rgba(255,255,255,0)');
-  crownG.addColorStop(0.5, 'rgba(255,255,255,0.65)');
-  crownG.addColorStop(1.0, 'rgba(255,255,255,0)');
-  xSpc.fillStyle = crownG;
-  traceFrontHair(xSpc);
-  xSpc.fill();
+  // Softly curved front bob cheek-framing mass (feathered bottom painted via strands!)
+  const traceFrontBob = (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(...P(0.23, 0.19));
+    ctx.bezierCurveTo(...P(0.26, 0.06), ...P(0.38, 0.025), ...P(0.48, 0.065));
+    ctx.bezierCurveTo(...P(0.535, 0.095), ...P(0.558, 0.165), ...P(0.558, 0.232));
+    // Slight curved fringe edge right above brow
+    ctx.bezierCurveTo(...P(0.512, 0.226), ...P(0.464, 0.222), ...P(0.422, 0.228));
+    // Straight sleek cheek curtain gently curving inward toward jaw & feathered bob cut
+    ctx.bezierCurveTo(...P(0.432, 0.35), ...P(0.440, 0.50), ...P(0.436, 0.645));
+    ctx.bezierCurveTo(...P(0.39, 0.665), ...P(0.31, 0.675), ...P(0.262, 0.660));
+    ctx.bezierCurveTo(...P(0.228, 0.51), ...P(0.214, 0.34), ...P(0.23, 0.19));
+    ctx.closePath();
+  };
+  fillPart(traceFrontBob, { lum: 122, mat: 232, zc: 0.26, zt: 0.34, hgt: 185, blurH: 22 });
+
+  // Helper to paint silky tapered multi-depth Bézier hair strands with clump depth contrast
+  const paintStrand = (x0, y0, cx1, cy1, cx2, cy2, x1, y1, wPx, lumV, spcV, alpV, matV = 236) => {
+    xLum.beginPath(); xLum.moveTo(...P(x0, y0)); xLum.bezierCurveTo(...P(cx1, cy1), ...P(cx2, cy2), ...P(x1, y1));
+    xLum.lineWidth = wPx; xLum.lineCap = 'round';
+    xLum.strokeStyle = `rgba(${lumV},${lumV},${lumV},${alpV})`; xLum.stroke();
+
+    xMat.beginPath(); xMat.moveTo(...P(x0, y0)); xMat.bezierCurveTo(...P(cx1, cy1), ...P(cx2, cy2), ...P(x1, y1));
+    xMat.lineWidth = wPx * 1.1; xMat.lineCap = 'round';
+    xMat.strokeStyle = `rgba(${matV},${matV},${matV},${Math.min(1, alpV * 1.1)})`; xMat.stroke();
+
+    xAlp.beginPath(); xAlp.moveTo(...P(x0, y0)); xAlp.bezierCurveTo(...P(cx1, cy1), ...P(cx2, cy2), ...P(x1, y1));
+    xAlp.lineWidth = wPx * 1.15; xAlp.lineCap = 'round';
+    xAlp.strokeStyle = `rgba(255,255,255,${Math.min(1, alpV * 0.95)})`; xAlp.stroke();
+
+    if (spcV > 0.02) {
+      xSpc.beginPath(); xSpc.moveTo(...P(x0, y0)); xSpc.bezierCurveTo(...P(cx1, cy1), ...P(cx2, cy2), ...P(x1, y1));
+      xSpc.lineWidth = Math.max(0.8, wPx * 0.6); xSpc.lineCap = 'round';
+      xSpc.strokeStyle = `rgba(255,255,255,${spcV})`; xSpc.stroke();
+    }
+  };
+
+  // A) Far-left sweeping motion-blurred hair trails dissolving into mist (110 strands!)
+  xLum.save(); xMat.save(); xAlp.save(); xSpc.save();
+  for (let i = 0; i < 110; i++) {
+    const f = i / 109;
+    const r = hRand(i * 1.73);
+    const sx = 0.24 + r * 0.14;
+    const sy = 0.07 + f * 0.20;
+    const ex = 0.03 + hRand(i * 3.1) * 0.18;
+    const ey = 0.12 + f * 0.44 + (hRand(i * 4.7) - 0.5) * 0.06;
+    const lumV = Math.round(70 + hRand(i * 2.3) * 145);
+    const alpV = 0.22 + (1.0 - Math.abs(f - 0.4)) * 0.42;
+    paintStrand(sx, sy, sx - 0.08, sy + 0.04, ex + 0.06, ey - 0.08, ex, ey, 1.4 + r * 2.6, lumV, lumV > 175 ? 0.16 : 0.0, alpV, 224);
+  }
+  xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
+
+  // B) Thick cheek-framing straight bob curtain (180 silky strands w/ dark clump crevices & feathered tips!)
+  xLum.save(); xMat.save(); xAlp.save(); xSpc.save();
+  for (let i = 0; i < 180; i++) {
+    const f = i / 179;
+    const r = hRand(i * 5.13 + 9.0);
+    const clump = Math.sin(f * Math.PI * 9.0 + r * 1.4) * 0.5 + 0.5;
+    const sx = 0.24 + f * 0.195;
+    const sy = 0.06 + Math.pow(f - 0.5, 2) * 0.14 + r * 0.035;
+    const tipCurve = 0.015 * (f - 0.35);
+    const ex = 0.248 + f * 0.192 + tipCurve + (r - 0.5) * 0.008;
+    const ey = 0.652 + (hRand(i * 7.7) - 0.5) * 0.055 + Math.sin(f * 3.14) * 0.025;
+    const baseShade = Math.round(52 + clump * 120 + r * 68);
+    // Subtle height sheen band across mid-crown
+    const isBright = clump > 0.62 && r > 0.38;
+    const spcV = isBright ? (0.14 + (r - 0.38) * 0.35) : 0.0;
+    paintStrand(sx, sy, sx - 0.012, sy + 0.18, ex - 0.006, ey - 0.14, ex, ey, 1.3 + r * 2.5, baseShade, spcV, 0.48 + clump * 0.36, 236);
+  }
+  xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
+
+  // C) Feathery straight-cut blunt bangs sweeping gently over forehead (75 strands!)
+  xLum.save(); xMat.save(); xAlp.save(); xSpc.save();
+  for (let i = 0; i < 75; i++) {
+    const f = i / 74;
+    const r = hRand(i * 8.31 + 21.0);
+    const clump = Math.sin(f * Math.PI * 6.5) * 0.5 + 0.5;
+    const sx = 0.37 + f * 0.155;
+    const sy = 0.06 + f * 0.08 + r * 0.02;
+    const ex = 0.415 + f * 0.145 + (r - 0.5) * 0.006;
+    const ey = 0.222 + (hRand(i * 9.9) - 0.5) * 0.028 + f * 0.016;
+    const lumV = Math.round(68 + clump * 115 + r * 58);
+    paintStrand(sx, sy, sx + 0.028, sy + 0.055, ex + 0.006, ey - 0.045, ex, ey, 1.1 + r * 2.0, lumV, clump > 0.68 ? 0.24 : 0.0, 0.52 + clump * 0.38, 240);
+  }
+  xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
+
+  // D) Far-side shorter cyan bob strands peeking behind jaw/throat (40 strands!)
+  xLum.save(); xMat.save(); xAlp.save(); xSpc.save();
+  for (let i = 0; i < 40; i++) {
+    const f = i / 39;
+    const r = hRand(i * 11.1 + 40.0);
+    const sx = 0.43 + f * 0.065;
+    const sy = 0.48 + r * 0.03;
+    const ex = 0.44 + f * 0.062;
+    const ey = 0.64 + (r - 0.5) * 0.045;
+    const lumV = Math.round(48 + r * 95);
+    paintStrand(sx, sy, sx + 0.004, sy + 0.06, ex - 0.004, ey - 0.05, ex, ey, 1.2 + r * 1.8, lumV, 0.0, 0.42 + r * 0.35, 226);
+  }
+  xLum.restore(); xMat.restore(); xAlp.restore(); xSpc.restore();
+
+  // Soft curved horizontal Kajiya-Kay hair crown sheen band (replaces blown-out vertical white bar!)
+  xSpc.save(); traceFrontBob(xSpc); xSpc.clip();
+  softRad(xSpc, 0.39, 0.16, 0.14, 0.032, 0.22, 'rgba(255,255,255,0.48)', 'rgba(255,255,255,0)');
+  softRad(xSpc, 0.34, 0.36, 0.11, 0.040, 0.08, 'rgba(255,255,255,0.20)', 'rgba(255,255,255,0)');
   xSpc.restore();
+
+  // Soft vertical depth darkening under bangs onto forehead & neck hair shadow
+  xLum.save(); traceFrontBob(xLum); xLum.clip();
+  softRad(xLum, 0.28, 0.55, 0.08, 0.16, 0.05, 'rgba(35,35,35,0.50)', 'rgba(35,35,35,0)');
+  xLum.restore();
 
   // --- 6. Extended pointing right forearm, hand, index finger & curled fingers (zCenter = +0.56 -> +0.82) ---
   const traceForearm = (ctx) => {
@@ -5634,12 +5733,19 @@ function bakeJoiAtlases() {
   xAlp.fillRect(0, S * 0.84, S, S * 0.16);
   xAlp.restore();
 
+  // Smoothly blur zCenter so parallax lookups across silhouette boundaries never produce dark contour artifacts!
+  const cZCSmooth = mk();
+  const xZCS = cZCSmooth.getContext('2d');
+  xZCS.filter = 'blur(22px)';
+  xZCS.drawImage(cZC, 0, 0);
+  xZCS.filter = 'none';
+
   // Pack texJoiColor (R=lum, G=matId, B=spec, A=alpha) & cGeomSrc (R=zCenter, G=zThick, B=height, A=alpha)
   const dLum = xLum.getImageData(0, 0, S, S).data;
   const dMat = xMat.getImageData(0, 0, S, S).data;
   const dSpc = xSpc.getImageData(0, 0, S, S).data;
   const dAlp = xAlp.getImageData(0, 0, S, S).data;
-  const dZC  = xZC.getImageData(0, 0, S, S).data;
+  const dZC  = xZCS.getImageData(0, 0, S, S).data;
   const dZT  = xZT.getImageData(0, 0, S, S).data;
   const dHgt = xHgt.getImageData(0, 0, S, S).data;
 
