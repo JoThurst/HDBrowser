@@ -4820,6 +4820,7 @@ uniform sampler2D uBaseTex;
 uniform sampler2D uDepthTex;
 uniform sampler2D uTexJoiCol;
 uniform sampler2D uTexJoiGeom;
+uniform sampler2D uTexHoloAds;
 
 uniform vec2  uRes;
 uniform float uTime;
@@ -4830,6 +4831,9 @@ uniform float uFramePhase;
 
 uniform vec3  uHoloCol;
 uniform vec3  uHoloAlt;
+uniform vec3  uKeyWarm;
+uniform vec3  uKeyCool;
+uniform vec3  uSignAlt;
 uniform float uHolo;
 uniform float uDustMode;
 uniform float uSmog;
@@ -5048,6 +5052,98 @@ vec3 evalJoiVolumetric(vec3 ro, vec3 rd, float maxT) {
   return min(outHolo * distFade * uHolo * (1.0 - 0.22 * uDustMode), vec3(1.38));
 }
 
+/* ---------- Floating Projected Square Hologram Ads on Canyon Buildings (v74!) ---------- */
+vec3 shadeSquareHoloPanel(vec2 uv, float hitT, float seed, float faceBoost) {
+  float pick = floor(hash12(vec2(seed * 7.3 + 1.9, seed * 13.7 + 4.1)) * 16.0);
+  float aCol = mod(pick, 4.0);
+  float aRow = floor(pick / 4.0);
+
+  vec2 tileBase = vec2(aCol, aRow) * 0.25;
+  vec2 suv = tileBase + vec2(clamp(uv.x, 0.01, 0.99), clamp(1.0 - uv.y, 0.01, 0.99)) * 0.25;
+  vec4 ad = texture(uTexHoloAds, suv);
+
+  // Subtle palette-pure corporate color pairing (zero rainbow soup!)
+  float cPick = hash11(seed * 5.71 + 0.3);
+  vec3 cPrim = cPick < 0.42 ? uHoloCol : (cPick < 0.78 ? uHoloAlt : uKeyWarm);
+  vec3 cAcc  = cPick < 0.42 ? uHoloAlt : (cPick < 0.78 ? uHoloCol : uKeyCool);
+
+  // Distance-safe analytic scanlines (ZERO divergent fwidth!)
+  float pxSpan = hitT * 0.0045;
+  float scanFade = smoothstep(2.0, 0.25, pxSpan);
+  float scan = mix(1.0, mix(0.74, 1.0, smoothstep(0.24, 0.54, fract(uv.y * 42.0 - uTime * 1.15))), scanFade);
+
+  float edgeFade = smoothstep(0.0, 0.03, uv.x) * smoothstep(1.0, 0.97, uv.x)
+                 * smoothstep(0.0, 0.03, uv.y) * smoothstep(1.0, 0.97, uv.y);
+
+  vec3 veil = cPrim * (0.075 + 0.03 * (1.0 - uv.y));
+  vec3 core = cPrim * (ad.r * 1.38 + ad.b * 0.98) + cAcc * (ad.g * 1.32);
+  float flick = 0.92 + 0.08 * sin(uTime * 2.4 + seed * 9.1);
+  float distFade = exp(-max(0.0, hitT - 28.0) * 0.0052);
+  return (veil + core * (0.38 + 0.94 * ad.a)) * edgeFade * scan * flick * distFade * faceBoost * uHolo * (1.0 - 0.16 * uDustMode);
+}
+
+vec3 evalBuildingHoloAds(vec3 ro, vec3 rd, float maxT) {
+  if (uHolo < 0.01) return vec3(0.0);
+  vec3 acc = vec3(0.0);
+  float izStart = floor(ro.z / CELL_Z);
+  float dirZ = rd.z < 0.0 ? -1.0 : 1.0;
+
+  for (int d = 0; d < 6; d++) {
+    float iz = izStart + float(d) * dirZ;
+    float wz = wrapIZ(int(iz));
+    float cz = (iz + 0.5) * CELL_Z;
+    float joiClear = abs(mod(cz - 112.0 + 192.0, 384.0) - 192.0);
+    if (joiClear < 36.0) continue; // Keep JOI portrait silhouette completely clear!
+
+    float ledRoll = hash11(wz * 4.71 + 0.9);
+    float ledSide = (mod(wz, 2.0) < 0.5) ? 1.0 : -1.0;
+    float br = hash11(wz * 3.17 + 1.2);
+
+    for (int s = -1; s <= 1; s += 2) {
+      float sx = float(s);
+      float cellSeed = wz * 1.37 + sx * 4.19;
+
+      // 1. Wall-parallel floating square hologram ad (~1.5m proud of dark concrete/obsidian facade!)
+      bool hasLED = (ledRoll > 0.54 && sx * ledSide > 0.0);
+      float wpRoll = hash12(vec2(wz * 2.13, sx * 5.7 + 1.1));
+      if (!hasLED && wpRoll > 0.42 && abs(rd.x) > 0.05) {
+        float px = sx * 9.55;
+        float tx = (px - ro.x) / rd.x;
+        if (tx > 2.0 && tx < maxT && tx < 195.0) {
+          vec3 hp = ro + rd * tx;
+          float sz = 7.6 + fract(wpRoll * 9.3) * 1.6;
+          float hz = iz * CELL_Z + 16.0 + (hash12(vec2(wz * 3.7, sx)) - 0.5) * 4.5;
+          float hy = 18.5 + fract(wpRoll * 5.1) * 12.0 + sin(uTime * 0.85 + cellSeed) * 0.16;
+          vec2 uv = vec2((hp.z - (hz - sz * 0.5)) / sz, (hp.y - (hy - sz * 0.5)) / sz);
+          if (sx < 0.0) uv.x = 1.0 - uv.x;
+          if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+            acc += shadeSquareHoloPanel(uv, tx, cellSeed + 11.3, 0.92);
+          }
+        }
+      }
+
+      // 2. Cantilevered boulevard-facing (head-on) square hologram ad (strictly |x| >= 7.15, clear of Spinner lanes!)
+      float cantRoll = hash12(vec2(wz * 3.91 + 0.7, sx * 2.7 + 8.3));
+      float cantSide = (mod(wz, 2.0) < 0.5) ? -1.0 : 1.0;
+      if (cantRoll > 0.46 && sx * cantSide > 0.0 && br <= 0.72 && abs(rd.z) > 0.05 && joiClear > 40.0) {
+        float czAd = iz * CELL_Z + 11.0 + fract(cantRoll * 7.1) * 9.0;
+        float tz = (czAd - ro.z) / rd.z;
+        if (tz > 3.5 && tz < maxT && tz < 195.0) {
+          vec3 hp = ro + rd * tz;
+          float sz = 4.2 + fract(cantRoll * 11.7) * 0.9;
+          float cxAd = sx * (7.15 + sz * 0.5);
+          float cyAd = 15.8 + fract(cantRoll * 4.3) * 13.5 + sin(uTime * 0.95 + cellSeed * 1.3) * 0.18;
+          vec2 uv = vec2((hp.x - (cxAd - sz * 0.5)) / sz, (hp.y - (cyAd - sz * 0.5)) / sz);
+          if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+            acc += shadeSquareHoloPanel(uv, tz, cellSeed + 27.1, 1.08);
+          }
+        }
+      }
+    }
+  }
+  return min(acc, vec3(1.65));
+}
+
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec3 col = texelFetch(uBaseTex, px, 0).rgb;
@@ -5059,6 +5155,7 @@ void main() {
   vec3 ro = uCamPos;
 
   col += evalJoiVolumetric(ro, rd, hitT);
+  col += evalBuildingHoloAds(ro, rd, hitT);
   fragColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
 
@@ -8104,10 +8201,12 @@ function renderFrame(now) {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex1);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texJoiColor);
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texJoiGeom);
+  gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, texHoloAds);
   gl.uniform1i(uJ.uBaseTex, 0);
   gl.uniform1i(uJ.uDepthTex, 1);
   gl.uniform1i(uJ.uTexJoiCol, 2);
   gl.uniform1i(uJ.uTexJoiGeom, 3);
+  gl.uniform1i(uJ.uTexHoloAds, 4);
   gl.uniform2f(uJ.uRes, rtW, rtH);
   gl.uniform1f(uJ.uTime, state.simTime);
   gl.uniform3f(uJ.uCamPos, finalX, finalAlt, state.worldZ);
@@ -8116,6 +8215,9 @@ function renderFrame(now) {
   gl.uniform1f(uJ.uFramePhase, (state.frameCount % 64) * 0.6180339);
   gl.uniform3fv(uJ.uHoloCol, pal.holoCol);
   gl.uniform3fv(uJ.uHoloAlt, pal.holoAlt);
+  gl.uniform3fv(uJ.uKeyWarm, pal.keyWarm);
+  gl.uniform3fv(uJ.uKeyCool, pal.keyCool);
+  gl.uniform3fv(uJ.uSignAlt, pal.signAlt);
   gl.uniform1f(uJ.uHolo, state.holo);
   gl.uniform1f(uJ.uDustMode, pal.dustMode);
   gl.uniform1f(uJ.uSmog, state.smog);
