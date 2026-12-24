@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>BLADE RUNNER 2049 Mobile • Endless Rain Boulevard</title>
+<meta name="description" content="Lightweight mobile WebGL 2 procedural brutalist cyberpunk boulevard with recessed 3D facades, puddle reflections, hologram, neon signage, and rain. Zero external dependencies.">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR4nGNgYeP8TwlmGNwGfF3mDcYDYwBUcxQU09kAmGb/ay9OgDA+Q6hvALpmQoZgMyAKjwFReA3AZTs+VzCgaybCABRD0A0gGtMnLxCDAdRqiqqTfH/XAAAAAElFTkSuQmCC">
+<style>
+  :root {
+    --glass: rgba(8, 11, 16, 0.62);
+    --border: rgba(215, 226, 236, 0.16);
+    --text: #eef1f3;
+    --dim: rgba(214, 222, 228, 0.66);
+    --accent: #f5a64b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #040609;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    overscroll-behavior: none;
+  }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity 0.35s ease; z-index: 10; }
+  #hud.hidden { opacity: 0; }
+  #hud.hidden * { pointer-events: none !important; }
+  .ix { pointer-events: auto; }
+  .top {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 34px; padding: 0 11px;
+    background: var(--glass);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 11px; color: var(--text);
+    text-decoration: none;
+  }
+  .brand { font-weight: 600; letter-spacing: 0.16em; }
+  .fps { font-family: ui-monospace, Menlo, monospace; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #52f2b0; box-shadow: 0 0 8px #52f2b0; }
+  .bot {
+    position: absolute;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .pal-row {
+    display: inline-flex; gap: 7px;
+    padding: 4px 7px;
+    background: var(--glass);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  .sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .sw.active { border-color: #fff; transform: scale(1.08); }
+  .bar {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 6px;
+    background: var(--glass);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.48);
+  }
+  .btn {
+    width: 38px; height: 38px; border: none; border-radius: 50%;
+    background: transparent; color: var(--dim);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 11px; font-weight: 600;
+  }
+  .btn.active { color: var(--accent); background: rgba(245,166,75,0.18); }
+  .btn.event { color: #ff8e66; background: rgba(232,93,58,0.22); }
+  .btn.play { background: #f2ece2; color: #0b0c0e; width: 40px; height: 40px; }
+  .btn svg { width: 17px; height: 17px; }
+  .hint { font-size: 10px; letter-spacing: 0.05em; color: rgba(224,230,234,0.56); text-shadow: 0 1px 6px rgba(0,0,0,0.8); }
+  #toast {
+    position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(8,11,16,0.86); border: 1px solid rgba(245,166,75,0.38);
+    font-size: 11px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 20; white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud">
+  <div class="top">
+    <div class="pill ix">
+      <svg width="16" height="16" viewBox="0 0 28 28" fill="none">
+        <polygon points="14,3 25,23 3,23" stroke="rgba(242,236,226,0.45)" stroke-width="1.6"/>
+        <polygon points="14,9 20,23 8,23" fill="rgba(245,166,75,0.22)" stroke="#f5a64b" stroke-width="1.4"/>
+      </svg>
+      <span class="brand">BR 2049</span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <a class="pill ix" href="br2049.html" title="Open desktop flagship">HD</a>
+      <div class="pill fps ix"><span class="dot" id="fdot"></span><span id="fps">-- FPS</span></div>
+    </div>
+  </div>
+  <div class="bot">
+    <div class="pal-row ix" id="palRow"></div>
+    <div class="bar ix">
+      <button class="btn play" id="bPlay" aria-label="Pause or resume">
+        <svg viewBox="0 0 24 24" fill="currentColor" id="iPlay"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
+      <button class="btn active" id="bWalk" title="Walk / Stand" aria-label="Toggle walking">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="13" cy="5" r="2"/><path d="M9 21l2.5-6 3 2v4M14 9l-2 4-4-1"/></svg>
+      </button>
+      <button class="btn" id="bFlyby" title="Spinner flyby" aria-label="Spinner flyby">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      </button>
+      <button class="btn" id="bVegas" title="Rain / Vegas Dust" aria-label="Compare Rain and Vegas Dust">K</button>
+      <button class="btn" id="bView" title="Cycle camera" aria-label="Cycle camera view">V1</button>
+      <button class="btn" id="bHide" title="Hide UI" aria-label="Hide HUD">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M17.94 17.94A10 10 0 0 1 12 20c-7 0-11-8-11-8a18 18 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+      </button>
+    </div>
+    <div class="hint">Drag to look · Pinch to zoom · Double-tap HUD</div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const PERIOD = 1024.0;
+const PALS = [
+  { name: '2049 Rain', swatch: 'linear-gradient(135deg,#0f1d28,#2b6274,#f5a64b)', skyT: [0.006,0.010,0.020], skyH: [0.032,0.056,0.082], fog: [0.042,0.072,0.098], warm: [1.0,0.62,0.25], cool: [0.18,0.78,0.96], alt: [0.95,0.26,0.20], holo: [0.30,0.84,1.0], holo2: [1.0,0.42,0.68], wet: 1.0, dust: 0.0, caust: 0.0, accent: '#f5a64b' },
+  { name: 'Vegas Dust', swatch: 'linear-gradient(135deg,#2a0d04,#b84b14,#ffb24d)', skyT: [0.09,0.026,0.006], skyH: [0.52,0.19,0.045], fog: [0.48,0.175,0.040], warm: [1.0,0.56,0.16], cool: [1.0,0.76,0.34], alt: [1.0,0.36,0.10], holo: [1.0,0.68,0.28], holo2: [1.0,0.36,0.16], wet: 0.08, dust: 1.0, caust: 0.0, accent: '#ff9436' },
+  { name: 'Wallace', swatch: 'linear-gradient(135deg,#0c0906,#6e4d20,#f0c167)', skyT: [0.012,0.009,0.006], skyH: [0.095,0.068,0.032], fog: [0.11,0.078,0.036], warm: [1.0,0.74,0.32], cool: [0.85,0.62,0.28], alt: [0.95,0.42,0.18], holo: [1.0,0.78,0.38], holo2: [0.92,0.52,0.20], wet: 0.92, dust: 0.22, caust: 1.0, accent: '#f0c167' },
+  { name: 'Chinatown', swatch: 'linear-gradient(135deg,#081c18,#129876,#ff2e4c)', skyT: [0.008,0.012,0.018], skyH: [0.038,0.052,0.064], fog: [0.052,0.062,0.072], warm: [1.0,0.58,0.18], cool: [0.10,0.95,0.68], alt: [1.0,0.16,0.28], holo: [0.18,0.96,0.78], holo2: [1.0,0.24,0.40], wet: 1.15, dust: 0.0, caust: 0.0, accent: '#ff425e' },
+  { name: 'Blackout', swatch: 'linear-gradient(135deg,#06070a,#394452,#c8d6e6)', skyT: [0.005,0.007,0.012], skyH: [0.030,0.038,0.052], fog: [0.040,0.048,0.064], warm: [0.92,0.78,0.54], cool: [0.72,0.84,0.98], alt: [0.95,0.28,0.22], holo: [0.76,0.86,0.98], holo2: [0.92,0.72,0.44], wet: 1.05, dust: 0.0, caust: 0.0, accent: '#c8d6e6' }
+];
+const VIEWS = [
+  { tag: 'V1', name: 'Boulevard Walk', alt: 1.72, lat: -1.4, pitch: 0.14, zoom: 0.86, spd: 1.4, zOff: 0 },
+  { tag: 'V2', name: 'Puddle Mirror',  alt: 0.30, lat: -4.2, pitch: 0.10, zoom: 0.90, spd: 0.7, zOff: 4 },
+  { tag: 'V3', name: 'Hologram Plaza', alt: 3.40, lat: -1.2, pitch: 0.30, zoom: 0.78, spd: 0.6, zOff: -28 },
+  { tag: 'V4', name: 'Skybridge',      alt: 16.5, lat: 0.0,  pitch: -0.06,zoom: 0.84, spd: 2.2, zOff: -8 }
+];
+
+const st = {
+  paused: false, walking: true, pal: 0, prevPal: 0, view: 0,
+  t: 0, z: 960.0, walkPhase: 0,
+  yaw: 0, pitch: 0, zoom: 1.0,
+  flyby: 0, flybyStr: 0, hudHidden: false,
+  frames: 0, acc: 0
+};
+
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
+if (!gl) { document.body.innerHTML = '<div style="padding:32px;color:#eee;font-family:sans-serif">WebGL 2 required.</div>'; return; }
+
+const VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform vec2 uRes;
+uniform float uTime, uTanFov, uWet, uDust, uCaust, uFlyP, uFlyS;
+uniform sampler2D uTexConc, uTexSign;
+uniform vec3 uCamPos;
+uniform mat3 uCamMat;
+uniform vec3 uSkyT, uSkyH, uFog, uWarm, uCool, uAlt, uHolo, uHolo2;
+
+const float CZ = 32.0, CX = 28.0, RW = 7.5, WW = 11.2, WH = 0.22;
+
+float h11(float p){ p=fract(p*0.1031); p*=p+33.33; return fract(p*(p+p)); }
+float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*0.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+vec2 h22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
+float n2(vec2 p){ vec2 i=floor(p),f=fract(p),u=f*f*(3.0-2.0*f); return mix(mix(h12(i),h12(i+vec2(1,0)),u.x),mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),u.x),u.y); }
+float fbm(vec2 p){ return n2(p)*0.55 + n2(p*2.13+3.1)*0.30 + n2(p*4.2+7.3)*0.15; }
+float wiz(int iz){ float f=mod(float(iz),32.0); return f<0.0?f+32.0:f; }
+int gcx(float x){ if(abs(x)<WW) return 0; return (x>0.0?1:-1)*(1+int(floor((abs(x)-WW)/CX))); }
+void cbx(int ix, out float x0, out float x1){ if(ix==0){x0=-WW;x1=WW;} else if(ix>0){x0=WW+float(ix-1)*CX;x1=x0+CX;} else{x1=-WW+float(ix+1)*CX;x0=x1-CX;} }
+vec2 rb(vec3 ro, vec3 ir, vec3 mn, vec3 mx, out vec3 n){
+  vec3 t0=(mn-ro)*ir, t1=(mx-ro)*ir, tn=min(t0,t1), tx=max(t0,t1);
+  float a=max(max(tn.x,tn.y),tn.z), b=min(min(tx.x,tx.y),tx.z);
+  vec3 s=vec3(ir.x<0.0?1.0:-1.0, ir.y<0.0?1.0:-1.0, ir.z<0.0?1.0:-1.0);
+  if(tn.x>=tn.y && tn.x>=tn.z) n=vec3(s.x,0,0); else if(tn.y>=tn.z) n=vec3(0,s.y,0); else n=vec3(0,0,s.z);
+  return vec2(a,b);
+}
+struct Hit { float t; vec3 n; int m; vec2 c; vec3 bi; };
+void tb(inout Hit h, vec3 ro, vec3 ir, vec3 mn, vec3 mx, int m, vec2 c, vec3 bi, float tm){
+  vec3 n; vec2 d=rb(ro,ir,mn,mx,n);
+  if(d.x>0.001 && d.x<d.y && d.x<h.t && d.x<tm){ h.t=d.x; h.n=n; h.m=m; h.c=c; h.bi=bi; }
+}
+void bld(inout Hit h, vec3 ro, vec3 ir, int ix, int iz, float tm){
+  float x0,x1; cbx(ix,x0,x1);
+  float wz=wiz(iz), z0=float(iz)*CZ, z1=z0+CZ;
+  vec2 cid=vec2(float(ix),wz);
+  float r=h12(cid*1.7+2.3);
+  float arch=floor(r*4.0);
+  float bh=44.0+r*48.0+(abs(ix)>1?24.0:0.0);
+  float sx0=x0+(ix>0?0.6:0.4), sx1=x1-(ix<0?0.6:0.4), sz0=z0+3.2, sz1=z1-3.2;
+  tb(h,ro,ir,vec3(sx0+0.6,0,sz0),vec3(sx1-0.6,5.8,sz1),3,cid,vec3(arch,bh,0),tm);
+  tb(h,ro,ir,vec3(sx0,5.8,sz0),vec3(sx1,9.4,sz1),3,cid,vec3(arch,bh,0),tm);
+  tb(h,ro,ir,vec3(sx0+(arch<0.5?0.45:0.15),9.4,sz0+0.25),vec3(sx1-(arch<0.5?0.45:0.15),bh,sz1-0.25),3,cid,vec3(arch,bh,0),tm);
+  tb(h,ro,ir,vec3(sx0+2.8,bh,sz0+3.0),vec3(sx1-2.8,bh+12.0,sz1-3.0),4,cid,vec3(arch,bh,0),tm);
+}
+Hit trace(vec3 ro, vec3 rd, float tm, int cells, bool fast){
+  Hit h; h.t=tm; h.n=vec3(0,1,0); h.m=0; h.c=vec2(0); h.bi=vec3(0);
+  vec3 sr=vec3(abs(rd.x)<1e-5?(rd.x<0.0?-1e-5:1e-5):rd.x, abs(rd.y)<1e-5?(rd.y<0.0?-1e-5:1e-5):rd.y, abs(rd.z)<1e-5?(rd.z<0.0?-1e-5:1e-5):rd.z);
+  vec3 ir=1.0/sr;
+  if(rd.y<-1e-4){ float tg=-ro.y/rd.y; if(tg>0.001 && tg<h.t && abs(ro.x+rd.x*tg)<=RW+0.02){ h.t=tg; h.n=vec3(0,1,0); h.m=1; } }
+  tb(h,ro,ir,vec3(-220.0,0,ro.z-tm),vec3(-RW,WH,ro.z+tm),2,vec2(-1,0),vec3(0),tm);
+  tb(h,ro,ir,vec3(RW,0,ro.z-tm),vec3(220.0,WH,ro.z+tm),2,vec2(1,0),vec3(0),tm);
+  int iz0=int(floor(ro.z/CZ));
+  int sp=fast?4:6;
+  for(int d=-1; d<=6; d++){
+    if(d>sp) break;
+    int iz=rd.z>0.25?iz0+d:iz0-d;
+    float wz=wiz(iz), lz=float(iz)*CZ+16.0;
+    if(h11(wz*3.17+1.2)>0.72){
+      float by=22.5+floor(h11(wz*7.1)*3.0)*9.5;
+      tb(h,ro,ir,vec3(-WW-2.0,by,lz-2.2),vec3(WW+2.0,by+3.0,lz+2.2),5,vec2(0,wz),vec3(by,0,0),tm);
+    }
+    if(!fast || d<3){
+      for(int s=-1; s<=1; s+=2){
+        float sx=float(s), px=sx*8.05;
+        tb(h,ro,ir,vec3(px-0.1,WH,lz-0.1),vec3(px+0.1,7.5,lz+0.1),4,vec2(sx,wz),vec3(0),tm);
+        tb(h,ro,ir,vec3(min(px,sx*5.8),7.3,lz-0.09),vec3(max(px,sx*5.8),7.5,lz+0.09),4,vec2(sx,wz),vec3(0),tm);
+        tb(h,ro,ir,vec3(sx*5.95-0.46,7.08,lz-0.26),vec3(sx*5.95+0.46,7.32,lz+0.26),7,vec2(sx,wz),vec3(0),tm);
+        float sr0=h12(vec2(sx*3.1,wz*1.7+2.3));
+        if(sr0>0.30){
+          float sz=float(iz)*CZ+8.5+h12(vec2(sx,wz*5.1))*14.0;
+          float sy0=4.8+h12(vec2(wz*2.9,sx))*3.5, sh=7.0+h12(vec2(sx*7.3,wz))*6.5;
+          tb(h,ro,ir,vec3(min(sx*10.15,sx*11.45),sy0,sz-0.22),vec3(max(sx*10.15,sx*11.45),sy0+sh,sz+0.22),8,vec2(sx,wz),vec3(sy0,sh,sr0),tm);
+        }
+      }
+    }
+  }
+  int ix=gcx(ro.x), iz=int(floor(ro.z/CZ));
+  int stX=sr.x>0.0?1:-1, stZ=sr.z>0.0?1:-1;
+  float x0,x1; cbx(ix,x0,x1);
+  float tMX=((sr.x>0.0?x1:x0)-ro.x)*ir.x;
+  float tMZ=(float(sr.z>0.0?iz+1:iz)*CZ-ro.z)*ir.z;
+  float tDZ=abs(CZ*ir.z), tc=0.0;
+  for(int i=0; i<22; i++){
+    if(i>=cells || tc>h.t || tc>tm) break;
+    if(ix!=0){ bld(h,ro,ir,ix,iz,tm); if(h.t<min(tMX,tMZ)) break; }
+    if(tMX<tMZ){ tc=tMX; ix+=stX; cbx(ix,x0,x1); tMX=((sr.x>0.0?x1:x0)-ro.x)*ir.x; }
+    else { tc=tMZ; iz+=stZ; tMZ+=tDZ; }
+  }
+  return h;
+}
+float glyph(vec2 uv, float seed){
+  vec2 g=floor(uv*5.0), f=fract(uv*5.0);
+  float a=step(0.45,h12(g+seed*17.3))*step(0.24,f.y)*step(f.y,0.76);
+  float b=step(0.62,h12(g+seed*41.1+3.0))*step(0.22,f.x)*step(f.x,0.78);
+  return max(a,b);
+}
+vec3 shadeSky(vec3 rd, bool includeMega){
+  vec3 sky=mix(uSkyH,uSkyT,pow(clamp(rd.y*1.45,0.0,1.0),0.6));
+  if(uDust>0.05){
+    float sd=max(0.0,dot(rd,normalize(vec3(0.06,0.20,-1.0))));
+    sky+=uWarm*(pow(sd,12.0)*0.65+pow(sd,2.5)*0.22)*uDust;
+  }
+  if(!includeMega) return sky;
+  if(rd.z<-0.1 && rd.y>-0.02){
+    vec2 p=vec2(rd.x/(-rd.z),rd.y/(-rd.z));
+    float pw=0.24-p.y*0.45;
+    if(p.y<0.48 && abs(p.x-0.015)<pw){
+      vec3 mc=mix(uFog*0.26,uSkyT*0.35,0.65);
+      mc+=uWarm*smoothstep(0.92,0.98,fract(p.y*20.0))*0.18;
+      mc+=uAlt*exp(-length(p-vec2(0.015,0.475))*200.0)*2.5*(0.4+0.6*sin(uTime*2.8));
+      float sm=clamp(0.36+0.34*uDust+0.34*exp(-max(0.0,p.y)*4.0),0.26,0.88);
+      sky=mix(mc,sky,sm);
+    }
+  }
+  return sky;
+}
+vec3 shadeFac(vec3 p, vec3 n, vec3 rd, vec2 cell, vec3 bi){
+  float arch=bi.x;
+  vec3 conc=arch<0.5?vec3(0.020,0.022,0.026):(arch<1.5?vec3(0.025,0.023,0.021):(arch<2.5?vec3(0.019,0.022,0.027):vec3(0.018,0.021,0.025)));
+  float wet=uWet*(1.0-uDust*0.88);
+  if(n.y>0.6){
+    vec4 rt=texture(uTexConc,p.xz*0.18);
+    vec3 rc=conc*(0.52+0.55*rt.r)*(0.72+0.28*rt.g);
+    rc=mix(rc,vec3(0.11,0.072,0.042),uDust*0.42*smoothstep(0.35,0.8,rt.b));
+    return rc+uSkyH*0.18*wet*smoothstep(0.3,0.85,rt.b);
+  }
+  vec3 W=-n, U=normalize(cross(vec3(0,1,0),W));
+  float fu=dot(p,U), fv=p.y;
+  vec4 tc=texture(uTexConc,vec2(fu*0.145,fv*0.145));
+  vec4 tm=texture(uTexConc,vec2(fu*0.032+cell.x*0.17,fv*0.028+cell.y*0.13));
+  float streak=mix(tm.b,tc.b,0.52);
+  float runoff=smoothstep(0.28,0.88,tc.b*0.65+tm.b*0.45);
+  float tie=1.0-tc.g;
+  float splash=smoothstep(0.0,3.2,fv);
+  float riv=smoothstep(0.55,0.92,texture(uTexConc,vec2(fu*0.31,fv*0.055+uTime*0.018)).b)*wet;
+  conc*=(0.46+0.68*tc.r)*(0.72+0.34*tm.r)*(0.62+0.42*streak)*(1.0-0.55*tie)*mix(0.48,1.0,splash);
+  conc=mix(conc,vec3(0.095,0.062,0.036)*(0.5+0.6*tc.r),uDust*0.22*(1.0-splash*0.65));
+  if(arch>2.5 && fv>5.75){
+    float rib=mix(0.5,sin(fu*24.0)*0.5+0.5,smoothstep(1.4,0.2,fwidth(fu*24.0)));
+    conc*=(0.76+0.42*rib);
+  }
+  float isArc=step(fv,5.75), isMezz=(fv>5.75 && fv<9.35)?1.0:0.0;
+  float bw=3.2, bh=3.6, u0=0.18, u1=0.82, v0=0.25, v1=0.86, cav=0.92, lx, ly;
+  vec2 bayId;
+  if(isArc>0.5){ bw=3.2; bh=5.53; ly=clamp((fv-0.22)/5.53,0.0,1.0); u0=0.13; u1=0.87; v0=0.06; v1=0.84; cav=1.1; bayId=vec2(floor(fu/bw),0.0); }
+  else if(isMezz>0.5){
+    float sl=mix(0.5,smoothstep(0.32,0.52,fract(fv*5.2)),smoothstep(0.7,0.12,fwidth(fv*5.2)));
+    float gx=smoothstep(0.05,0.08,fract(fu/3.8))*smoothstep(0.95,0.92,fract(fu/3.8));
+    vec3 lc=conc*mix(1.0,0.24+0.62*sl,gx);
+    return lc*(0.65+0.35*uWet)+uFog*0.03*sl*wet;
+  } else {
+    float ty=fv-9.35;
+    if(arch<0.5){ bw=2.0; bh=4.2; u0=0.25; u1=0.75; v0=0.14; v1=0.88; cav=1.3; }
+    else if(arch<1.5){ bw=6.0; bh=3.8; u0=0.06; u1=0.94; v0=0.30; v1=0.78; cav=1.05; }
+    else if(arch<2.5){ bw=3.8; bh=3.6; u0=0.11; u1=0.89; v0=0.09; v1=0.86; cav=1.32; }
+    else { bw=4.8; bh=4.4; u0=0.12; u1=0.88; v0=0.56; v1=0.82; cav=0.78; }
+    bayId=vec2(floor(fu/bw),floor(ty/bh)+2.0);
+    ly=fract(ty/bh);
+  }
+  lx=fract(fu/bw);
+  float cMargin=min(abs(mod(p.z,CZ)-3.2),abs(mod(p.z,CZ)-(CZ-3.2)))<0.7?1.0:0.0;
+  bool inWin=(cMargin<0.5)&&(lx>u0 && lx<u1 && ly>v0 && ly<v1)&&(isArc<0.5 || (fv>0.48 && fv<5.20));
+  if(!inWin){
+    vec3 bCol=conc*(0.68+0.32*(1.0-smoothstep(0.0,0.03,min(lx,1.0-lx))));
+    bCol*=mix(1.0,1.18,clamp((tc.a-0.5)*1.4,0.0,1.0));
+    float bz=floor(p.z/CZ)*CZ+16.0; float ld=abs(p.z-bz);
+    vec3 bn=mix(uCool,uWarm,step(0.0,sin(floor(p.z/CZ)*2.7+p.x)))*(0.18/(1.0+ld*ld*0.025))*smoothstep(26.0,1.0,fv);
+    if(uCaust>0.05){
+      float cw=pow(1.0-abs(sin(fu*0.44+uTime*0.4)+sin(fv*0.38-uTime*0.35))*0.5,3.2)*smoothstep(42.0,2.0,fv);
+      bn+=uWarm*cw*0.12*uCaust;
+    }
+    float nv=max(0.0,dot(n,-rd));
+    float fr=pow(1.0-nv,3.6);
+    float coatMask=clamp((0.35+0.65*runoff)*(1.0-0.38*splash)+riv*0.75,0.0,1.0)*wet;
+    vec3 coatSpec=uFog*(0.05+0.38*pow(1.0-nv,4.5))*coatMask+bn*0.24*coatMask;
+    vec3 micro=vec3(0.0);
+    if(fv>26.0){
+      vec2 muv=vec2(fu*1.15,fv*0.95);
+      vec2 mid=floor(muv), mf=fract(muv);
+      float mh=h12(mid+cell*19.7);
+      float fw=max(fwidth(muv.x),fwidth(muv.y));
+      float mMask=smoothstep(0.8,0.12,fw)*step(0.955,mh)*step(0.24,mf.x)*step(mf.x,0.76)*step(0.32,mf.y)*step(mf.y,0.68);
+      vec3 mCol=mh>0.985?uAlt:(mh>0.972?uCool:uWarm);
+      micro=mCol*mMask*smoothstep(26.0,34.0,fv)*0.95;
+    }
+    return bCol+bCol*bn*4.5+bn*0.12*wet+coatSpec+uFog*fr*(0.14+0.20*runoff*wet)+micro;
+  }
+  float ww=(u1-u0)*bw, wh=(v1-v0)*bh, oU=(lx-u0)*bw, oV=(ly-v0)*bh;
+  vec3 rl=vec3(dot(rd,U),rd.y,max(0.001,dot(rd,W)));
+  float sJ=((rl.x>0.0?ww:0.0)-oU)/(abs(rl.x)<1e-4?1e-4:rl.x);
+  float sH=((rl.y>0.0?wh:0.0)-oV)/(abs(rl.y)<1e-4?1e-4:rl.y);
+  float sG=cav/rl.z, sR=min(sJ,sH);
+  float occ=h12(bayId+cell*13.0+arch*3.1);
+  float isLit=step(isArc>0.5?0.46:0.78,occ);
+  vec3 tint=mix(uWarm,uCool,step(0.79,h12(bayId*1.7+cell)));
+  if(sR<sG){
+    float df=clamp((rl.z*sR)/cav,0.0,1.0);
+    bool sill=(sH<sJ && rl.y<0.0), sof=(sH<sJ && rl.y>0.0);
+    float ao=sof?0.30:(sill?0.98:0.68-0.25*df);
+    vec3 rc=conc*ao*1.15+tint*isLit*smoothstep(0.05,0.95,df)*0.34;
+    if(sill) rc+=uSkyH*0.26*wet;
+    return rc;
+  }
+  vec3 gp=vec3(oU,oV,0.0)+rl*sG;
+  float gu=clamp(gp.x/ww,0.0,1.0), gv=clamp(gp.y/wh,0.0,1.0);
+  if(isArc>0.5 && occ>0.58){
+    float opH=occ>0.84?0.06:(0.32+fract(occ*7.3)*0.36);
+    if(gv>opH){
+      float sl=0.68+0.45*sin(gp.y*85.0);
+      return vec3(0.020,0.023,0.027)*sl+tint*isLit*exp(-(gv-opH)*24.0)*0.36+uFog*0.04;
+    }
+  }
+  if(arch>1.5 && arch<2.5 && isArc<0.5 && ((gv>0.34 && gv<0.38)||(gv<0.35 && abs(fract(gp.x*4.8)-0.5)<0.09))){
+    return vec3(0.012,0.015,0.019)+uFog*0.06;
+  }
+  float mN=isArc>0.5?2.0:(arch<0.5?1.0:(arch<1.5?4.0:2.0));
+  if(min(min(gu,1.0-gu),abs(fract(gu*mN)-0.5)/mN)<0.024) return vec3(0.014,0.017,0.021)+tint*isLit*0.06;
+  float bl=mix(1.0,0.42+0.58*step(0.38,fract(gv*10.0)),step(0.48,h12(bayId*2.3)));
+  float fr=0.06+0.58*pow(1.0-max(0.0,dot(n,-rd)),3.6);
+  vec3 intr=tint*(0.30+0.92*smoothstep(0.25,1.0,gv+rl.y*0.35))*bl*isLit*(0.8+0.8*fract(occ*17.0));
+  return mix(uSkyH*0.32*wet+vec3(0.008,0.010,0.014),intr,isLit*0.92)*(1.0-fr*0.42)+uSkyH*fr*0.28*wet;
+}
+vec3 shadeSign(vec3 p, vec3 n, vec2 cell, vec3 bi){
+  float cP=h12(cell*3.1+bi.z*9.7);
+  vec3 neon=cP<0.48?uCool:(cP<0.80?uWarm:uAlt);
+  if(abs(n.y)>0.6 || abs(n.x)>0.6) return vec3(0.016,0.018,0.022);
+  float v=clamp((p.y-bi.x)/max(0.3,bi.y),0.0,1.0), u=clamp((abs(p.x)-10.15)/1.30,0.0,1.0);
+  float slot=floor(fract(bi.z*4.7+cell.y*0.31)*4.0);
+  vec2 suv=vec2((slot+clamp(u,0.0,1.0))*0.25,clamp(1.0-v,0.0,1.0));
+  vec4 sg=texture(uTexSign,suv);
+  vec3 back=vec3(0.012,0.014,0.018)+neon*0.14*(1.0-smoothstep(0.0,0.12,min(u,1.0-u)));
+  return mix(back,neon*3.2+vec3(0.48),sg.r);
+}
+vec3 streetLit(vec3 p, vec3 n){
+  vec3 l=uFog*0.28;
+  float bz=floor(p.z/CZ)*CZ+16.0;
+  for(int i=-1;i<=1;i++){
+    float lz=bz+float(i)*CZ;
+    for(int s=-1;s<=1;s+=2){
+      vec3 d=vec3(float(s)*5.95,7.05,lz)-p;
+      float d2=dot(d,d)+1.2; vec3 ld=normalize(d);
+      l+=uWarm*max(0.0,dot(n,ld))*smoothstep(0.24,0.80,-ld.y)*(38.0/d2)*(1.0-0.3*uDust);
+    }
+  }
+  return l;
+}
+float sdCap(vec2 p, vec2 a, vec2 b, float r){ vec2 pa=p-a,ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/max(1e-4,dot(ba,ba)),0.0,1.0))-r; }
+float smin(float a, float b, float k){ float h=max(k-abs(a-b),0.0)/k; return min(a,b)-h*h*k*0.25; }
+vec3 evalHolo(vec3 ro, vec3 rd, float maxT){
+  float bz=floor((ro.z-42.0)/384.0)*384.0+112.0;
+  while(bz>ro.z-38.0) bz-=384.0;
+  if(rd.z>=-0.04) return vec3(0.0);
+  float th=(bz-ro.z)/rd.z;
+  if(th<=10.0 || th>=maxT || th>320.0) return vec3(0.0);
+  vec3 hp=ro+rd*th; vec2 q=vec2(hp.x,hp.y-17.5);
+  if(abs(q.x)>42.0 || q.y<-20.0 || q.y>88.0) return vec3(0.0);
+  vec2 p=q/52.0;
+  float hd=length((p-vec2(0,0.79))*vec2(1.16,0.96))-0.058;
+  float nk=sdCap(p,vec2(0,0.69),vec2(0,0.74),0.020);
+  float tr=sdCap(p,vec2(0,0.45),vec2(0,0.66),mix(0.052,0.088,smoothstep(0.45,0.66,p.y)));
+  float sk=max(abs(p.x)-(0.068+(0.45-clamp(p.y,0.0,0.45))*0.34),abs(p.y-0.23)-0.24);
+  float ar=sdCap(p,vec2(-0.072,0.64),vec2(-0.24,0.60+0.015*sin(uTime*1.1)),0.018);
+  float df=smin(smin(hd,nk,0.018),smin(smin(tr,sk,0.032),ar,0.016),0.02);
+  float vf=smoothstep(0.08,0.38,p.y);
+  float sc=0.68+0.32*sin(hp.y*12.0-uTime*8.0);
+  float r1=exp(-abs(length(p-vec2(0,0.62))-0.26)*140.0);
+  vec3 hc=mix(uHolo,uHolo2,clamp(0.2+0.5*(1.0-p.y),0.0,0.8));
+  float hr=length(p-vec2(0,0.58));
+  return min((hc*(smoothstep(0.015,-0.014,df)*0.26+exp(-abs(df)*64.0)*0.85+r1*0.65)*vf*sc+mix(uHolo,uHolo2,0.3)*exp(-hr*hr*7.0)*0.16)*(1.0-0.3*uDust),vec3(1.6));
+}
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+void main(){
+  vec2 ndc=vUv*2.0-1.0; ndc.x*=uRes.x/max(1.0,uRes.y);
+  vec3 rd=normalize(uCamMat*vec3(ndc*uTanFov,1.0)), ro=uCamPos;
+  Hit h=trace(ro,rd,360.0,18,false);
+  vec3 skyHaze=shadeSky(rd,false), col=h.m==0?shadeSky(rd,true):skyHaze; float ht=360.0;
+  if(h.m!=0){
+    ht=h.t; vec3 p=ro+rd*h.t;
+    if(h.m==1 || h.m==2){
+      bool sw=(h.m==2);
+      if(sw && h.n.y<0.6){ col=vec3(0.014,0.016,0.020)*streetLit(p,h.n); }
+      else {
+        vec3 base=sw?vec3(0.024,0.027,0.032):vec3(0.013,0.015,0.019);
+        float pm=sw?0.0:smoothstep(0.50,0.72,fbm(p.xz*0.16)+smoothstep(5.0,6.9,abs(p.x))*0.5);
+        if(!sw){
+          float cl=smoothstep(0.075,0.04,abs(abs(p.x)-0.14))*0.75;
+          base=mix(base,uWarm*0.26,cl)*mix(0.24,1.0,smoothstep(RW,RW-1.0,abs(p.x)));
+        }
+        vec3 N=vec3(0,1,0);
+        if(!sw && pm>0.1 && uDust<0.6){
+          vec2 cell=floor(p.xz*1.4), f=fract(p.xz*1.4)-0.5, j=h22(cell);
+          float age=fract(uTime*0.8+j.y); vec2 dv=f-(j-0.5)*0.4; float d=length(dv);
+          float wv=cos((d-age*0.42)*42.0)*exp(-pow((d-age*0.42)*22.0,2.0))*(1.0-age);
+          N=normalize(vec3(dv.x*wv*0.12,1.0,dv.y*wv*0.12));
+        }
+        col=base*streetLit(p,N);
+        float wet=uWet*(1.0-uDust*0.92);
+        if(wet>0.02){
+          vec3 R=reflect(rd,N); R.y=max(0.015,R.y);
+          Hit rh=trace(p+vec3(0,0.03,0),normalize(R),120.0,8,true);
+          vec3 rc=rh.m==0?shadeSky(R,true):shadeSky(R,false);
+          if(rh.m!=0){
+            vec3 rp=p+R*rh.t;
+            rc=rh.m==3?shadeFac(rp,rh.n,R,rh.c,rh.bi):(rh.m==8?shadeSign(rp,rh.n,rh.c,rh.bi):(rh.m==7&&rh.n.y<-0.5?uWarm*6.5:vec3(0.015,0.018,0.022)));
+            rc=mix(rc,uFog,clamp(1.0-exp(-rh.t*0.009),0.0,0.9));
+          }
+          rc+=evalHolo(p,normalize(R),rh.m==0?120.0:rh.t)*0.75;
+          float fr=(mix(0.03,0.24,pm)+mix(0.24,0.85,pm)*pow(1.0-max(0.0,dot(N,-rd)),3.0))*wet*(sw?smoothstep(RW,RW+0.4,abs(p.x)):1.0);
+          col=mix(col,rc,clamp(fr,0.0,0.86));
+        }
+      }
+    } else if(h.m==3) col=shadeFac(p,h.n,rd,h.c,h.bi);
+    else if(h.m==5) col=vec3(0.015,0.018,0.022)+(h.n.y<-0.6?uWarm*smoothstep(0.08,0.0,abs(fract(p.x/5.6)-0.5))*1.2:vec3(0.0));
+    else if(h.m==7) col=h.n.y<-0.5?uWarm*6.8:vec3(0.016,0.018,0.022);
+    else if(h.m==8) col=shadeSign(p,h.n,h.c,h.bi);
+    else col=vec3(0.014,0.017,0.021)*streetLit(p,h.n);
+    float fog=clamp(1.0-exp(-max(0.0,h.t-12.0)*(0.0075+0.005*uDust)*(0.42+0.78*exp(-max(0.0,p.y)*0.025))),0.0,0.96);
+    col=mix(col,mix(uFog,skyHaze,clamp(h.t/280.0,0.0,1.0)),fog);
+  }
+  col+=evalHolo(ro,rd,ht);
+  // Overhead sagging catenary cables across boulevard!
+  if(abs(rd.z)>0.08 && ro.y<36.0){
+    float iz0=floor(ro.z/CZ);
+    for(int ci=0;ci<3;ci++){
+      float cz=(iz0+(rd.z<0.0?-float(ci):float(ci)))*CZ+10.0;
+      float tc=(cz-ro.z)/rd.z;
+      if(tc>2.0 && tc<ht && tc<90.0){
+        vec3 cp=ro+rd*tc;
+        if(abs(cp.x)<12.0){
+          float nx=cp.x/12.0, yl=10.2+3.2*h11(wiz(int(iz0-float(ci))))-1.6*(1.0-nx*nx);
+          float rad=0.018+0.0004*tc;
+          float hc=smoothstep(rad*2.0,rad*0.4,abs(cp.y-yl));
+          col=mix(col,mix(uFog*0.45,vec3(0.006,0.007,0.010),exp(-tc*0.012)),hc*0.88);
+        }
+      }
+    }
+  }
+  // Flyby Spinner twin headlights
+  if(uFlyS>0.01){
+    float sz=ro.z+mix(26.0,-130.0,uFlyP), sy=6.2+pow((uFlyP-0.35)*2.0,2.0)*6.0, sx=sin(uFlyP*6.283)*2.0;
+    for(int t=-1;t<=1;t+=2){
+      vec3 d=vec3(sx+float(t)*1.1,sy,sz)-ro; float pr=dot(d,rd);
+      if(pr>2.5 && pr<ht) col+=vec3(0.85,0.94,1.0)*exp(-dot(d-rd*pr,d-rd*pr)*9.0)*2.2*uFlyS;
+    }
+    vec3 db=vec3(sx,sy+0.55,sz)-ro; float pb=dot(db,rd);
+    if(pb>2.5 && pb<ht) col+=(sin(uTime*26.0)>0.0?vec3(1,0.14,0.22):vec3(0.14,0.58,1.0))*exp(-dot(db-rd*pb,db-rd*pb)*10.5)*2.6*uFlyS;
+  }
+  // Light rain streaks or fine Vegas dust specks
+  if(uDust<0.7){
+    for(int i=0;i<2;i++){
+      vec2 rv=vec2(vUv.x*(uRes.x/max(1.0,uRes.y))+vUv.y*0.09,vUv.y)*vec2(i==0?24.0:46.0,i==0?6.0:11.0);
+      rv.y+=uTime*(i==0?4.8:7.2); vec2 id=floor(rv), f=fract(rv);
+      if(h12(id+float(i)*19.0)>0.80){
+        float dx=abs(f.x-(0.2+0.6*h12(id*1.7)));
+        col+=mix(uCool,uWarm,0.35)*smoothstep(0.032,0.0,dx)*smoothstep(0.0,0.25,f.y)*smoothstep(1.0,0.75,f.y)*(i==0?0.12:0.08)*(1.0-uDust);
+      }
+    }
+  } else {
+    vec2 dv=vec2(vUv.x*(uRes.x/max(1.0,uRes.y)),vUv.y)*36.0+vec2(uTime*0.4,-uTime*0.06);
+    vec2 id=floor(dv), f=fract(dv)-0.5;
+    float d=length(f-(h22(id)-0.5)*0.65);
+    col+=uWarm*exp(-d*d*260.0)*step(0.88,h12(id))*smoothstep(0.1,0.55,vUv.y)*0.22*uDust;
+  }
+  float vig=smoothstep(1.0,0.2,dot(vUv-0.5,vUv-0.5)*1.2);
+  col=pow(aces(col*mix(0.68,1.0,vig)),vec3(1.0/2.2));
+  fragColor=vec4(col,1.0);
+}`;
+
+function cs(type,src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, cs(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, cs(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+const U = {};
+for(let i=0;i<gl.getProgramParameter(prog,gl.ACTIVE_UNIFORMS);i++){ const u=gl.getActiveUniform(prog,i); U[u.name]=gl.getUniformLocation(prog,u.name); }
+const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+
+// GPU-baked tileable 512x512 concrete PBR texture (R=albedo/board grain, G=tie-rod AO, B=rain streaks, A=micro-edge)
+const CONC_BAKE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 fragColor;
+float ph(vec2 p, vec2 per){ p=mod(p,per); vec3 p3=fract(vec3(p.xyx)*0.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+float pn(vec2 uv, vec2 per){ vec2 p=uv*per, i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f);
+  return mix(mix(ph(i,per),ph(i+vec2(1,0),per),u.x),mix(ph(i+vec2(0,1),per),ph(i+vec2(1,1),per),u.x),u.y); }
+float pfbm(vec2 uv, vec2 per){ return pn(uv,per)*0.52+pn(uv,per*2.0)*0.28+pn(uv,per*4.0)*0.13+pn(uv,per*8.0)*0.07; }
+void main(){
+  vec2 uv=vUv;
+  float agg=pfbm(uv,vec2(12.0,12.0));
+  float grit=pn(uv,vec2(64.0,64.0))*0.6+pn(uv,vec2(128.0,128.0))*0.4;
+  float wood=pn(uv,vec2(6.0,48.0))*0.65+pn(uv,vec2(18.0,96.0))*0.35;
+  vec2 pf=fract(uv*vec2(2.0,4.0));
+  float seam=min(smoothstep(0.0,0.018,min(pf.x,1.0-pf.x)),smoothstep(0.0,0.025,min(pf.y,1.0-pf.y)));
+  vec2 td=fract(uv*vec2(4.0,4.0))-0.5;
+  float tieAO=1.0-smoothstep(0.055,0.018,length(td))*0.85;
+  float streak=pfbm(uv,vec2(8.0,2.0))*0.65+pn(uv,vec2(24.0,3.0))*0.35;
+  float alb=clamp((0.42+0.36*agg+0.14*grit+0.08*wood)*mix(0.55,1.0,seam),0.0,1.0);
+  float edge=clamp(1.0-seam*0.6+grit*0.35,0.0,1.0);
+  fragColor=vec4(alb,clamp(tieAO*mix(0.65,1.0,seam),0.0,1.0),clamp(streak,0.0,1.0),edge);
+}`;
+function bakeConcTex(){
+  const sz=512, tex=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,sz,sz,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
+  if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  const fb=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+  const bp=gl.createProgram();
+  const vs=cs(gl.VERTEX_SHADER,VS), fs=cs(gl.FRAGMENT_SHADER,CONC_BAKE_FS);
+  gl.attachShader(bp,vs); gl.attachShader(bp,fs); gl.linkProgram(bp);
+  gl.viewport(0,0,sz,sz); gl.useProgram(bp); gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.deleteFramebuffer(fb);
+  gl.deleteProgram(bp); gl.deleteShader(vs); gl.deleteShader(fs);
+  gl.bindTexture(gl.TEXTURE_2D,tex); gl.generateMipmap(gl.TEXTURE_2D);
+  return tex;
+}
+// Pure-vector 512x512 Canvas2D cyberpunk sign atlas (zero external fonts or images)
+function bakeSignTex(){
+  const sz=512, c=document.createElement('canvas'); c.width=sz; c.height=sz;
+  const g=c.getContext('2d');
+  g.fillStyle='#000'; g.fillRect(0,0,sz,sz);
+  g.strokeStyle='#fff'; g.fillStyle='#fff'; g.lineCap='square';
+  const strokeGlyph=(cx,cy,s,k)=>{
+    g.lineWidth=Math.max(4,s*0.14); g.beginPath();
+    if(k===0){ g.moveTo(cx-s*.38,cy-s*.25); g.lineTo(cx+s*.38,cy-s*.25); g.moveTo(cx,cy-s*.42); g.lineTo(cx,cy+s*.42); g.moveTo(cx,cy-s*.1); g.lineTo(cx-s*.36,cy+s*.36); g.moveTo(cx,cy-s*.1); g.lineTo(cx+s*.36,cy+s*.36); }
+    else if(k===1){ g.moveTo(cx-s*.36,cy-s*.36); g.lineTo(cx+s*.36,cy-s*.36); g.lineTo(cx+s*.32,cy+s*.36); g.moveTo(cx-s*.34,cy); g.lineTo(cx+s*.34,cy); g.moveTo(cx-s*.16,cy-s*.36); g.lineTo(cx-s*.28,cy+s*.4); }
+    else if(k===2){ g.rect(cx-s*.32,cy-s*.32,s*.64,s*.64); g.moveTo(cx-s*.32,cy); g.lineTo(cx+s*.32,cy); g.moveTo(cx,cy-s*.46); g.lineTo(cx,cy+s*.46); }
+    else if(k===3){ g.moveTo(cx-s*.38,cy-s*.32); g.lineTo(cx+s*.38,cy-s*.32); g.moveTo(cx-s*.26,cy); g.lineTo(cx+s*.26,cy); g.moveTo(cx-s*.4,cy+s*.34); g.lineTo(cx+s*.4,cy+s*.34); }
+    else if(k===4){ g.moveTo(cx-s*.34,cy-s*.34); g.lineTo(cx+s*.34,cy-s*.34); g.moveTo(cx,cy-s*.34); g.lineTo(cx,cy+s*.36); g.moveTo(cx-s*.36,cy+s*.36); g.lineTo(cx+s*.36,cy+s*.36); }
+    else { g.moveTo(cx,cy-s*.4); g.lineTo(cx+s*.38,cy+s*.32); g.lineTo(cx-s*.38,cy+s*.32); g.closePath(); g.moveTo(cx-s*.18,cy+s*.12); g.lineTo(cx+s*.18,cy+s*.12); }
+    g.stroke();
+  };
+  for(let slot=0;slot<4;slot++){
+    const x0=slot*128;
+    g.lineWidth=6; g.strokeRect(x0+10,12,108,488);
+    g.lineWidth=3; g.strokeRect(x0+19,21,90,470);
+    for(let row=0;row<6;row++){ strokeGlyph(x0+64,64+row*76,60,(slot*3+row*5)%6); }
+  }
+  const tex=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  return tex;
+}
+const texConc = bakeConcTex();
+const texSign = bakeSignTex();
+
+const $ = id => document.getElementById(id);
+let tt=null;
+const toast = m => { const e=$('toast'); e.textContent=m; e.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>e.classList.remove('show'),1500); };
+
+const palRow = $('palRow');
+PALS.forEach((p,i)=>{
+  const b=document.createElement('button'); b.className='sw'+(i===0?' active':''); b.style.background=p.swatch; b.title=p.name;
+  b.addEventListener('click',()=>{ setPal(i); toast(p.name); });
+  palRow.appendChild(b);
+});
+function setPal(i){ st.pal=i; document.documentElement.style.setProperty('--accent',PALS[i].accent); document.querySelectorAll('.sw').forEach((b,k)=>b.classList.toggle('active',k===i)); }
+$('bPlay').addEventListener('click',()=>{ st.paused=!st.paused; $('iPlay').innerHTML=st.paused?'<polygon points="7 4 19 12 7 20 7 4"/>':'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'; });
+$('bWalk').addEventListener('click',()=>{ st.walking=!st.walking; $('bWalk').classList.toggle('active',st.walking); toast(st.walking?'Walking ON':'Standing still'); });
+$('bFlyby').addEventListener('click',()=>{ st.flyby=10.0; $('bFlyby').classList.add('event'); toast('Spinner flyby'); });
+$('bVegas').addEventListener('click',()=>{ if(st.pal===1){ setPal(st.prevPal||0); toast(PALS[st.pal].name); } else { st.prevPal=st.pal; setPal(1); toast('Vegas Dust'); } });
+$('bView').addEventListener('click',()=>{ st.view=(st.view+1)%VIEWS.length; const v=VIEWS[st.view]; $('bView').textContent=v.tag; st.z=(960+v.zOff+PERIOD)%PERIOD; st.yaw=0; st.pitch=0; st.zoom=1.0; toast(v.name); });
+$('bHide').addEventListener('click',()=>{ st.hudHidden=!st.hudHidden; $('hud').classList.toggle('hidden',st.hudHidden); });
+
+let pts=new Map(), lx=0, ly=0, pd=0;
+canvas.addEventListener('dblclick',()=>{ st.hudHidden=!st.hudHidden; $('hud').classList.toggle('hidden',st.hudHidden); });
+canvas.addEventListener('pointerdown',e=>{ canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pts.size===1){lx=e.clientX;ly=e.clientY;} else if(pts.size===2){ const a=[...pts.values()]; pd=Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y); } });
+canvas.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId)) return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size>=2){ const a=[...pts.values()], d=Math.hypot(a[1].x-a[0].x,a[1].y-a[0].y); if(pd>5) st.zoom=Math.min(2.2,Math.max(0.65,st.zoom*(d/pd))); pd=d; return; }
+  st.yaw=Math.max(-1.4,Math.min(1.4,st.yaw-(e.clientX-lx)*0.004));
+  st.pitch=Math.max(-0.5,Math.min(0.85,st.pitch+(e.clientY-ly)*0.004));
+  lx=e.clientX; ly=e.clientY;
+});
+const up=e=>pts.delete(e.pointerId); canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',up);
+
+function resize(){
+  const s=Math.min(window.devicePixelRatio||1,1.0);
+  canvas.width=Math.max(160,Math.round(window.innerWidth*s));
+  canvas.height=Math.max(100,Math.round(window.innerHeight*s));
+}
+window.addEventListener('resize',resize); resize();
+
+function mat(yaw,pitch){
+  const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw);
+  const f=[-sy*cp,sp,-cy*cp];
+  let rx=-f[2],rz=f[0],rl=Math.hypot(rx,rz)||1; rx/=rl; rz/=rl;
+  const ux=-rz*f[1], uy=rz*f[0]-rx*f[2], uz=rx*f[1];
+  return new Float32Array([rx,0,rz,ux,uy,uz,f[0],f[1],f[2]]);
+}
+
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.1,(now-last)*0.001); last=now;
+  st.frames++; st.acc+=dt;
+  if(st.acc>=0.5){ const fps=Math.round(st.frames/st.acc); $('fps').textContent=fps+' FPS'; $('fdot').style.background=fps>=30?'#52f2b0':'#f5b942'; st.frames=0; st.acc=0; }
+  if(!st.paused){
+    st.t+=dt;
+    const v=VIEWS[st.view];
+    if(st.walking && v.spd>0){ st.z=(st.z-v.spd*dt+PERIOD)%PERIOD; if(v.alt<3.0) st.walkPhase+=dt*5.0; }
+    if(st.flyby>0){ st.flyby=Math.max(0,st.flyby-dt); st.flybyStr=Math.sin((1-st.flyby/10.0)*Math.PI); if(st.flyby<=0){ st.flybyStr=0; $('bFlyby').classList.remove('event'); } }
+  }
+  const v=VIEWS[st.view], p=PALS[st.pal];
+  const bob=(st.walking && v.alt<3.0)?Math.abs(Math.sin(st.walkPhase))*0.03:0;
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.useProgram(prog);
+  gl.uniform2f(U.uRes,canvas.width,canvas.height);
+  gl.uniform1f(U.uTime,st.t);
+  gl.uniform3f(U.uCamPos,v.lat,v.alt+bob,st.z);
+  gl.uniformMatrix3fv(U.uCamMat,false,mat(st.yaw,Math.max(-0.55,Math.min(0.95,v.pitch+st.pitch))));
+  gl.uniform1f(U.uTanFov,Math.tan(Math.PI*0.21)/(v.zoom*st.zoom));
+  gl.uniform3fv(U.uSkyT,p.skyT); gl.uniform3fv(U.uSkyH,p.skyH); gl.uniform3fv(U.uFog,p.fog);
+  gl.uniform3fv(U.uWarm,p.warm); gl.uniform3fv(U.uCool,p.cool); gl.uniform3fv(U.uAlt,p.alt);
+  gl.uniform3fv(U.uHolo,p.holo); gl.uniform3fv(U.uHolo2,p.holo2);
+  gl.uniform1f(U.uWet,p.wet); gl.uniform1f(U.uDust,p.dust); gl.uniform1f(U.uCaust,p.caust);
+  gl.uniform1f(U.uFlyP,st.flyby>0?1-st.flyby/10.0:0); gl.uniform1f(U.uFlyS,st.flybyStr);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,texConc); gl.uniform1i(U.uTexConc,0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,texSign); gl.uniform1i(U.uTexSign,1);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

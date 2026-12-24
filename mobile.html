@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>BOREALIS Mobile • Endless Aurora Fjord</title>
+<meta name="description" content="Lightweight mobile WebGL 2 volumetric aurora borealis and endless obsidian fjord. Zero external dependencies.">
+<style>
+  :root {
+    --glass: rgba(8, 12, 18, 0.58);
+    --border: rgba(210, 235, 240, 0.16);
+    --text: #eef6f4;
+    --dim: rgba(214, 230, 228, 0.65);
+    --accent: #52f2b0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #03060a;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    overscroll-behavior: none;
+  }
+  #gl {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    display: block; touch-action: none;
+  }
+  #hud {
+    position: fixed; inset: 0; pointer-events: none;
+    transition: opacity 0.35s ease;
+    z-index: 10;
+  }
+  #hud.hidden { opacity: 0; }
+  #hud.hidden * { pointer-events: none !important; }
+  .ix { pointer-events: auto; }
+  .top {
+    position: absolute;
+    top: max(14px, env(safe-area-inset-top));
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 34px; padding: 0 11px;
+    background: var(--glass);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 11px; color: var(--text);
+    text-decoration: none;
+  }
+  .brand { font-weight: 600; letter-spacing: 0.22em; }
+  .fps { font-family: ui-monospace, Menlo, monospace; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .bot {
+    position: absolute;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .bar {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 6px;
+    background: var(--glass);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+  }
+  .btn {
+    width: 38px; height: 38px; border: none; border-radius: 50%;
+    background: transparent; color: var(--dim);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 11px; font-weight: 600;
+  }
+  .btn.active { color: var(--accent); background: rgba(82,242,176,0.16); }
+  .btn.storm { color: #ff8dc0; background: rgba(255,110,168,0.2); }
+  .btn.play { background: #eef6f2; color: #061013; width: 40px; height: 40px; }
+  .btn svg { width: 17px; height: 17px; }
+  .hint {
+    font-size: 10px; letter-spacing: 0.06em; color: rgba(220,235,232,0.52);
+    text-shadow: 0 1px 6px rgba(0,0,0,0.7);
+  }
+  .pal-row {
+    display: inline-flex; gap: 6px;
+    padding: 4px 6px;
+    background: var(--glass);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  .sw {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid transparent; cursor: pointer;
+  }
+  .sw.active { border-color: #fff; transform: scale(1.08); }
+  #toast {
+    position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(8,14,22,0.82); border: 1px solid rgba(82,242,176,0.35);
+    font-size: 11px; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 20;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud">
+  <div class="top">
+    <div class="pill ix">
+      <svg width="18" height="18" viewBox="0 0 28 28" fill="none">
+        <path d="M5 14C8 8 12 6.5 15 9.5C18 12.5 21 7 23 5.5" stroke="#52f2b0" stroke-width="2" stroke-linecap="round"/>
+        <path d="M4 19.5L9.5 15L13 17.5L17.5 13.5L24 19.5" stroke="#eef6f4" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand">BOREALIS</span>
+    </div>
+    <div style="display:flex;gap:6px">
+      <a class="pill ix" href="index.html" style="font-size:10px;color:var(--dim)">HD</a>
+      <div class="pill fps ix"><span class="dot"></span><span id="fps">-- FPS</span></div>
+    </div>
+  </div>
+  <div class="bot">
+    <div class="pal-row ix" id="pals"></div>
+    <div class="bar ix">
+      <button class="btn play" id="bPlay" aria-label="Play/Pause">
+        <svg viewBox="0 0 24 24" fill="currentColor" id="iPlay"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+      </button>
+      <button class="btn" id="bView" title="Next view">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button class="btn" id="bStorm" title="Substorm surge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2l2.1 6.4L20.5 10l-5.2 3.8L17 20l-5-3.6L7 20l1.7-6.2L3.5 10l6.4-1.6L12 2z"/></svg>
+      </button>
+      <button class="btn active" id="bFly" title="Endless flight">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4z"/></svg>
+      </button>
+      <button class="btn" id="bAud" title="Audio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" id="iAud"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="22" y2="15"/></svg>
+      </button>
+      <button class="btn" id="bHide" title="Hide UI">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18 18 0 0 1 5-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.2 3.2M1 1l22 22"/></svg>
+      </button>
+    </div>
+    <div class="hint" id="viewLbl">01 · Obsidian Fjord · Drag to look · Pinch to zoom · Dbl-tap HUD</div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const PERIOD = 2048.0;
+const PALS = [
+  { name: 'Emerald', bg: 'linear-gradient(135deg,#1ee68a,#e14594)', low:[1.0,0.14,0.54], mid:[0.08,1.0,0.52], high:[0.24,0.36,1.0], hor:[0.022,0.068,0.082], fog:[0.04,0.115,0.13], ac:'#52f2b0' },
+  { name: 'Solaris', bg: 'linear-gradient(135deg,#ff8c1a,#ff3d68)', low:[1.0,0.24,0.14], mid:[1.0,0.72,0.20], high:[1.0,0.42,0.18], hor:[0.072,0.038,0.032], fog:[0.11,0.068,0.052], ac:'#ffc459' },
+  { name: 'Glacier', bg: 'linear-gradient(135deg,#38bdf8,#a78bfa)', low:[0.46,0.28,1.0], mid:[0.16,0.88,1.0], high:[0.38,0.96,0.92], hor:[0.022,0.066,0.105], fog:[0.045,0.125,0.185], ac:'#5ee7ff' },
+  { name: 'Crimson', bg: 'linear-gradient(135deg,#ff2e58,#8b5cf6)', low:[1.0,0.12,0.34], mid:[1.0,0.34,0.24], high:[0.76,0.16,0.68], hor:[0.075,0.024,0.048], fog:[0.135,0.048,0.075], ac:'#ff647d' }
+];
+const VIEWS = [
+  { name:'01 · Obsidian Fjord',   alt:5.2, pitch:0.21, yaw:0.0,  zoom:0.92, spd:4.8 },
+  { name:'02 · Mirror Skim',      alt:2.0, pitch:0.13, yaw:0.05, zoom:0.98, spd:5.6 },
+  { name:'03 · Cathedral Zenith', alt:4.4, pitch:0.60, yaw:0.0,  zoom:0.84, spd:2.8 },
+  { name:'04 · Ridge Soar',       alt:23,  pitch:0.08, yaw:-0.08,zoom:0.90, spd:6.8 },
+  { name:'05 · Still Watch',      alt:2.8, pitch:0.20, yaw:0.06, zoom:0.94, spd:0.0 }
+];
+
+const S = {
+  paused:false, fly:true, pal:0, view:0, hidden:false,
+  worldZ:0, t:0, stormT:0, storm:0,
+  alt:5.2, pitch:0.21, yaw:0, zoom:0.92, spd:4.8,
+  uYaw:0, uPitch:0, uZoom:1.0,
+  scale:0.92, ema:16.6, fCnt:0, fAcc:0
+};
+
+const chX = z => {
+  const k = 6.28318530718 / PERIOD;
+  return 26.0*Math.sin(z*k*4.0) + 14.0*Math.sin(z*k*9.0+1.35) + 6.0*Math.cos(z*k*19.0-0.7);
+};
+const chDX = z => {
+  const k = 6.28318530718 / PERIOD;
+  return 26.0*(k*4.0)*Math.cos(z*k*4.0) + 14.0*(k*9.0)*Math.cos(z*k*9.0+1.35) - 6.0*(k*19.0)*Math.sin(z*k*19.0-0.7);
+};
+
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl2', { antialias:false, alpha:false, depth:false, powerPreference:'default' });
+if (!gl) { document.body.innerHTML = '<div style="padding:32px;text-align:center">WebGL 2 required</div>'; return; }
+const useHDR = Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+
+const VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); vUv=p; gl_Position=vec4(p*2.-1.,0.,1.); }`;
+
+const SCENE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 fragColor;
+uniform vec2 uRes; uniform float uT, uFov, uStorm, uLDR;
+uniform vec3 uCam; uniform mat3 uMat;
+uniform vec3 uLow, uMid, uHigh, uHor, uFog;
+const float P = 2048.0, TAU = 6.28318530718;
+
+float h12(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+float h13(vec3 p){ p=fract(p*0.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+vec2 h22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
+
+float nP(vec2 p, float pz){
+  vec2 i=floor(p), f=fract(p), u=f*f*(3.-2.*f);
+  float y0=mod(i.y,pz), y1=mod(i.y+1.,pz);
+  return mix(mix(h12(vec2(i.x,y0)),h12(vec2(i.x+1.,y0)),u.x),
+             mix(h12(vec2(i.x,y1)),h12(vec2(i.x+1.,y1)),u.x),u.y);
+}
+float n2(vec2 p){
+  vec2 i=floor(p), f=fract(p), u=f*f*(3.-2.*f);
+  return mix(mix(h12(i),h12(i+vec2(1,0)),u.x), mix(h12(i+vec2(0,1)),h12(i+vec2(1,1)),u.x), u.y);
+}
+float chX(float z){ float k=TAU/P; return 26.*sin(z*k*4.)+14.*sin(z*k*9.+1.35)+6.*cos(z*k*19.-.7); }
+float chW(float z){ float k=TAU/P; return 31.+7.5*sin(z*k*6.+.6)+4.5*cos(z*k*11.-1.1); }
+
+float ridge(vec2 p, int oct){
+  vec2 q=p*(1./64.); float pz=32., s=0., a=.56, w=1.;
+  q += vec2(nP(q*2.+3.7,64.), nP(q*2.+17.1,64.))*.52 - .26;
+  for(int i=0;i<4;i++){ if(i>=oct)break; float r=1.-abs(nP(q,pz)*2.-1.); r=r*r*r*w; w=clamp(r*2.1,.22,1.); s+=r*a; q=q*2.+vec2(19.3,0); pz*=2.; a*=.52; }
+  return s;
+}
+float terr(vec2 p, int oct, bool st){
+  float cw=chW(p.y), adx=abs(p.x-chX(p.y)), r=ridge(p,oct);
+  float cA=1.-abs(nP(p*(1./32.)+vec2(7.3,0.),64.)*2.-1.);
+  float cB=1.-abs(nP(p*(1./16.)+vec2(2.1,0.),128.)*2.-1.);
+  float sp=pow(max(0.,cA*.72+cB*.28),2.1);
+  float sm=smoothstep(cw*.56,cw*1.42,adx), pm=smoothstep(cw*.88,cw*2.85,adx);
+  float im=smoothstep(cw*.42,cw*.76,adx)*(1.-smoothstep(cw*.92,cw*1.55,adx));
+  return sm*(2.6+8.5*r+7.5*sp)+pm*(11.+42.*r+11.*sp)+im*pow(max(0.,cA*r*1.55),2.4)*17.-(1.-sm)*2.8;
+}
+vec3 tNorm(vec2 p, float d){
+  float e=max(0.06,d*0.003);
+  float h0=terr(p,4,true);
+  vec3 n=normalize(vec3(h0-terr(p+vec2(e,0),4,true), e, h0-terr(p+vec2(0,e),4,true)));
+  float b0=nP(p*0.5,1024.);
+  n.x+=(b0-nP(p*0.5+vec2(.08,0),1024.))*1.1;
+  n.z+=(b0-nP(p*0.5+vec2(0,.08),1024.))*1.1;
+  return normalize(n);
+}
+vec3 wNorm(vec2 p, float d, float t){
+  float dm=exp(-d*0.011);
+  vec2 q=p*1.15+vec2(t*0.24,-t*0.36);
+  float n0=n2(q), nx=n2(q+vec2(.09,0)), ny=n2(q+vec2(0,.09));
+  vec2 g=vec2(cos(p.x*.42+p.y*.18+t*.65)*.022, cos(-p.x*.31+p.y*.53-t*.82)*.022);
+  g += vec2(nx-n0,ny-n0)*(0.26*dm);
+  return normalize(vec3(-g.x*dm, 1., -g.y*dm));
+}
+vec3 aurEm(vec3 p, vec3 ro, float t){
+  float hMin=72., hMax=215.+38.*uStorm;
+  float hn=clamp((p.y-hMin)/(hMax-hMin),0.,1.);
+  if(hn<=0.||hn>=1.) return vec3(0.);
+  vec2 q=(p.xz-ro.xz)*0.0028; float tm=t*(0.30+0.25*uStorm);
+  float wp=0.42*sin(q.x*2.1+q.y*1.4+tm*.5)+0.24*cos(q.y*2.8-q.x*1.6+tm*.4);
+  float nw=(n2(q*2.4+vec2(tm*.15,-tm*.1))-.5)*.5;
+  float a1=(q.y+.92)-(0.36*sin(q.x*2.5+tm*.48+wp*1.1)+0.14*cos(q.x*5.4-tm*.7)+nw*.85);
+  float a2=(q.y+1.62-.52*q.x)-(0.38*sin(q.x*2.2-tm*.42-wp)+nw*.75);
+  float a3=(q.y+2.52+.24*q.x)-(0.42*sin(q.x*1.7+tm*.3)+nw*.9);
+  float sh=exp(-a1*a1*30.)*1.12+exp(-a2*a2*26.)*0.92+exp(-a3*a3*22.)*0.64;
+  if(sh<0.02) return vec3(0.);
+  float sc=q.x*26.+q.y*16.+wp*5.6+nw*7.0;
+  float rays=mix(0.14,1.0,pow(0.5+0.5*sin(sc*3.4-tm*2.8),3.4)*0.6+n2(vec2(sc*2.4-tm*.9,q.y*2.6))*0.48);
+  float v=smoothstep(0.,0.14,hn)*exp(-hn*(2.55-0.45*uStorm))*2.8;
+  vec3 c=mix(uMid,uHigh,smoothstep(.28,.78,hn));
+  c=mix(c,uLow,clamp(smoothstep(.18,.02,hn)*(0.52+0.88*uStorm),0.,.95));
+  float inten=sh*rays*v*(0.92+0.82*uStorm);
+  return (c+vec3(.08,.11,.10)*pow(clamp(inten*.42,0.,1.),2.2))*inten;
+}
+vec3 skyCol(vec3 ro, vec3 rd, float t, float jit){
+  vec3 col=mix(uHor, vec3(0.006,0.012,0.028), pow(clamp(rd.y,0.,1.),0.48));
+  float hf=smoothstep(-0.02,0.14,rd.y);
+  vec3 sp=rd*155., id=floor(sp), gv=fract(sp)-.5;
+  float r=h13(id);
+  if(r>0.962){
+    float d=length(gv-(vec3(h13(id+1.),h13(id+2.),h13(id+3.))-.5)*.55);
+    col += mix(vec3(.75,.86,1.),vec3(1.,.92,.8),fract(r*19.))*exp(-d*d*280.)*1.25*hf;
+  }
+  if(rd.y>0.015){
+    float hMin=72., hMax=215.+38.*uStorm;
+    float t0=min(1600.,max(0.,(hMin-ro.y)/rd.y)), t1=min(2200.,(hMax-ro.y)/rd.y);
+    float dt=(t1-t0)/22., w=(1.70/22.)*mix(1.25,0.78,clamp(rd.y*1.4,0.,1.)), tr=1.;
+    vec3 a=vec3(0.);
+    for(int i=0;i<22;i++){
+      vec3 p=ro+rd*(t0+(float(i)+jit)*dt);
+      p.y += dot(p.xz-ro.xz,p.xz-ro.xz)*0.000042;
+      vec3 e=aurEm(p,ro,t); a+=e*w*tr; tr*=exp(-dot(e,vec3(.3,.5,.2))*w*.35);
+      if(tr<.2) break;
+    }
+    col += a*smoothstep(0.015,0.10,rd.y);
+  }
+  return col;
+}
+float march(vec3 ro, vec3 rd, float tMax, int steps, bool hi, out bool hit){
+  hit=false; float t=0.18, pt=t;
+  for(int i=0;i<104;i++){
+    if(i>=steps) break;
+    vec3 p=ro+rd*t;
+    if(p.y>72.&&rd.y>0.) break;
+    float diff=p.y-terr(p.xz,hi?4:3,hi);
+    if(diff<0.){
+      float a=pt,b=t;
+      for(int j=0;j<5;j++){ float m=.5*(a+b); vec3 mp=ro+rd*m; if(mp.y-terr(mp.xz,hi?4:3,hi)<0.) b=m; else a=m; }
+      hit=true; return .5*(a+b);
+    }
+    pt=t; t+=max(0.09, diff*0.16+t*0.0055); if(t>tMax) break;
+  }
+  return tMax;
+}
+vec3 mist(vec3 c, vec3 ro, vec3 rd, float d, vec3 amb){
+  float ah=max(0.,0.5*(ro.y+max(0.,ro.y+rd.y*d)));
+  float m=clamp(exp(-ah*0.20)*(1.-exp(-d*0.0046))*0.42+(1.-exp(-d*0.0017))*0.34,0.,.70);
+  return mix(c, uFog*0.45+amb*0.045, m);
+}
+void main(){
+  vec2 ndc=vUv*2.-1.; ndc.x*=uRes.x/max(1.,uRes.y);
+  vec3 rd=normalize(uMat*vec3(ndc*uFov,1.)), ro=uCam;
+  float jit=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+  vec3 amb=mix(uMid,uLow,0.22+0.28*uStorm)*(0.55+0.55*uStorm);
+  float tw=(rd.y<-0.001&&ro.y>0.)?(-ro.y/rd.y):1e6;
+  bool hit=false; float tr=march(ro,rd,min(400.,tw),96,true,hit);
+  vec3 col;
+  if(hit){
+    vec3 p=ro+rd*tr, n=tNorm(p.xz,tr);
+    float wet=smoothstep(1.8,.08,p.y), sn=smoothstep(.62,.86,n.y)*smoothstep(3.,12.,p.y);
+    vec3 alb=mix(vec3(0.006,0.008,0.012),vec3(0.32,0.40,0.48),sn*0.48)*mix(1.,.36,wet);
+    float fr=pow(1.-max(0.,dot(n,-rd)),3.6);
+    col=alb*(vec3(.035,.055,.085)+amb*(.18*(.5+.5*n.y)+.04))+amb*fr*(.28+.44*wet);
+    col*=mix(0.32,1.,smoothstep(-.1,1.4,p.y));
+    col=mist(col,ro,rd,tr,amb);
+  } else if(tw<400.){
+    vec3 wp=ro+rd*tw, wn=wNorm(wp.xz,tw,uT), rD=normalize(max(vec3(-10.,0.01,-10.),reflect(rd,wn)));
+    bool rh=false; float rt=march(wp+vec3(0,.15,0),rD,200.,12,false,rh);
+    vec3 rc=rh ? mist(vec3(.006,.010,.014)+amb*.03,wp,rD,rt,amb) : skyCol(wp,rD,uT,jit)*0.90;
+    float fr=clamp(0.24+0.88*pow(1.-clamp(dot(wn,-rd),0.,1.),3.6),.24,.98);
+    col=mix(vec3(0.001,0.003,0.006)+amb*.005, rc, fr);
+    col=mist(col,ro,rd,tw,amb);
+  } else {
+    col=skyCol(ro,rd,uT,jit);
+    col=mix(col,uFog*0.48+amb*0.05,clamp(exp(-max(0.,rd.y)*15.)*0.42,0.,.65));
+  }
+  col=clamp(col,vec3(0.),vec3(10.));
+  if(uLDR>.5) col=col/(1.+col*.32);
+  fragColor=vec4(col,1.);
+}`;
+
+const BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 fragColor;
+uniform sampler2D uTex; uniform vec2 uDir; uniform float uThr;
+void main(){
+  vec3 c=texture(uTex,vUv).rgb*0.28 +
+         (texture(uTex,vUv+uDir*1.38).rgb+texture(uTex,vUv-uDir*1.38).rgb)*0.24 +
+         (texture(uTex,vUv+uDir*3.23).rgb+texture(uTex,vUv-uDir*3.23).rgb)*0.12;
+  if(uThr>0.){ float l=dot(c,vec3(.21,.72,.07)); c*=max(0.,(l-uThr)/max(l,.001)); }
+  fragColor=vec4(min(c,vec3(4.)),1.);
+}`;
+
+const COMP_FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 fragColor;
+uniform sampler2D uScene, uBloom; uniform float uLDR, uStorm;
+void main(){
+  vec3 c=texture(uScene,vUv).rgb;
+  if(uLDR>.5) c=c/max(vec3(.05),1.-c*.32);
+  c += texture(uBloom,vUv).rgb*(0.24+0.10*uStorm);
+  vec2 d=vUv-.5; c*=mix(.72,1.,smoothstep(.9,.2,dot(d,d)*1.1));
+  c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);
+  c=pow(c,vec3(1./2.2));
+  fragColor=vec4(c,1.);
+}`;
+
+const mkProg = fs => {
+  const mk=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(o);return o;};
+  const p=gl.createProgram(); gl.attachShader(p,mk(gl.VERTEX_SHADER,VS)); gl.attachShader(p,mk(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw gl.getProgramInfoLog(p);
+  const u={}; for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name; u[n]=gl.getUniformLocation(p,n);}
+  return {p,u};
+};
+const pSc = mkProg(SCENE_FS), pBl = mkProg(BLUR_FS), pCo = mkProg(COMP_FS);
+gl.bindVertexArray(gl.createVertexArray());
+
+const mkRT = (w,h) => {
+  const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,useHDR?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,useHDR?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const fb=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+  return {fb,t,w,h};
+};
+let rtS=null, rtA=null, rtB=null;
+function resize(){
+  const cap = Math.min(window.devicePixelRatio||1, 1.25);
+  const sc = Math.max(0.5, Math.min(cap, S.scale));
+  const w = Math.max(160, Math.round(innerWidth*sc)), h = Math.max(120, Math.round(innerHeight*sc));
+  if(rtS && rtS.w===w && rtS.h===h) return;
+  [rtS,rtA,rtB].forEach(r=>{if(r){gl.deleteTexture(r.t);gl.deleteFramebuffer(r.fb);}});
+  cv.width=w; cv.height=h;
+  rtS=mkRT(w,h); rtA=mkRT(Math.max(2,w>>2),Math.max(2,h>>2)); rtB=mkRT(rtA.w,rtA.h);
+}
+
+// Lightweight Web Audio synth
+let ac=null, mg=null, audOn=false;
+function toggleAud(){
+  if(!ac){
+    const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
+    ac=new C(); mg=ac.createGain(); mg.gain.value=0.0001; mg.connect(ac.destination);
+    const lp=ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=120; lp.connect(mg);
+    [36.71,55,73.42,146.83].forEach((f,i)=>{
+      const o=ac.createOscillator(), g=ac.createGain();
+      o.type=i<2?'sine':'triangle'; o.frequency.value=f; g.gain.value=i===0?0.35:i===3?0.05:0.14;
+      o.connect(g); g.connect(lp); o.start();
+    });
+  }
+  if(ac.state==='suspended') ac.resume();
+  audOn=!audOn;
+  mg.gain.setTargetAtTime(audOn?0.42:0.0001,ac.currentTime,0.25);
+  document.getElementById('bAud').classList.toggle('active',audOn);
+  document.getElementById('iAud').innerHTML=audOn
+    ?'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>'
+    :'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="22" y2="15"/>';
+  toast(audOn?'Audio ON':'Audio muted');
+}
+
+const toastEl=document.getElementById('toast'); let tTm=0;
+const toast=m=>{toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(tTm);tTm=setTimeout(()=>toastEl.classList.remove('show'),1400);};
+
+const palRow=document.getElementById('pals');
+PALS.forEach((p,i)=>{
+  const b=document.createElement('button'); b.className='sw'+(i===0?' active':''); b.style.background=p.bg; b.title=p.name;
+  b.onclick=()=>{S.pal=i; document.documentElement.style.setProperty('--accent',p.ac); document.querySelectorAll('.sw').forEach((e,j)=>e.classList.toggle('active',j===i)); toast(p.name);};
+  palRow.appendChild(b);
+});
+
+document.getElementById('bPlay').onclick=()=>{
+  S.paused=!S.paused;
+  document.getElementById('iPlay').innerHTML=S.paused?'<polygon points="7 4 19 12 7 20"/>':'<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+};
+document.getElementById('bView').onclick=()=>{
+  S.view=(S.view+1)%VIEWS.length; S.uYaw=0; S.uPitch=0; S.uZoom=1;
+  document.getElementById('viewLbl').textContent=`${VIEWS[S.view].name} · Drag to look · Pinch to zoom`;
+  toast(VIEWS[S.view].name);
+};
+document.getElementById('bStorm').onclick=()=>{ S.stormT=12; document.getElementById('bStorm').classList.add('storm'); toast('Substorm surge'); };
+document.getElementById('bFly').onclick=()=>{ S.fly=!S.fly; document.getElementById('bFly').classList.toggle('active',S.fly); toast(S.fly?'Flight ON':'Hover'); };
+document.getElementById('bAud').onclick=toggleAud;
+document.getElementById('bHide').onclick=()=>{ S.hidden=true; document.getElementById('hud').classList.add('hidden'); };
+
+// Touch/Pointer
+const pts=new Map(); let lx=0,ly=0,pd=0,lastTap=0;
+cv.addEventListener('pointerdown',e=>{
+  const now=Date.now(); if(now-lastTap<280 && S.hidden){ S.hidden=false; document.getElementById('hud').classList.remove('hidden'); }
+  lastTap=now; cv.setPointerCapture(e.pointerId); pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===1){lx=e.clientX;ly=e.clientY;}
+  else if(pts.size===2){const a=[...pts.values()]; pd=Math.hypot(a[1][0]-a[0][0],a[1][1]-a[0][1]);}
+});
+cv.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId))return; pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){
+    const a=[...pts.values()], d=Math.hypot(a[1][0]-a[0][0],a[1][1]-a[0][1]);
+    if(pd>5) S.uZoom=Math.max(0.6,Math.min(2.2,S.uZoom*(d/pd))); pd=d; return;
+  }
+  const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY;
+  S.uYaw=Math.max(-1.4,Math.min(1.4,S.uYaw-dx*0.004));
+  S.uPitch=Math.max(-0.5,Math.min(0.85,S.uPitch+dy*0.004));
+});
+const up=e=>pts.delete(e.pointerId);
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+addEventListener('resize',resize);
+
+const basis=(y,p)=>{
+  const cp=Math.cos(p),sp=Math.sin(p),cy=Math.cos(y),sy=Math.sin(y);
+  const f=[-sy*cp,sp,-cy*cp];
+  let rx=-f[2], rz=f[0], rl=Math.hypot(rx,rz)||1; rx/=rl; rz/=rl;
+  return new Float32Array([rx,0,rz, -rz*f[1],rz*f[0]-rx*f[2],rx*f[1], f[0],f[1],f[2]]);
+};
+
+let prev=performance.now(), scCool=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.1,(now-prev)*0.001); prev=now;
+  S.ema=S.ema*0.92+dt*1000*0.08; scCool-=dt;
+  if(scCool<=0){
+    if(S.ema>32 && S.scale>0.74){ S.scale=Math.max(0.72,S.scale-0.05); scCool=0.8; resize(); }
+    else if(S.ema<17 && S.scale<1.0){ S.scale=Math.min(1.0,S.scale+0.04); scCool=0.8; resize(); }
+  }
+  S.fCnt++; S.fAcc+=dt;
+  if(S.fAcc>=0.5){ document.getElementById('fps').textContent=Math.round(S.fCnt/S.fAcc)+' FPS'; S.fCnt=0; S.fAcc=0; }
+
+  if(!S.paused){
+    S.t+=dt;
+    if(S.stormT>0){ S.stormT=Math.max(0,S.stormT-dt); const u=1-S.stormT/12; S.storm=u<.15?u/.15:Math.pow(1-(u-.15)/.85,1.5); if(S.stormT<=0){S.storm=0;document.getElementById('bStorm').classList.remove('storm');} }
+    if(S.fly){ S.worldZ-=S.spd*dt; if(S.worldZ<0)S.worldZ+=PERIOD; }
+  }
+  const v=VIEWS[S.view], k=1-Math.exp(-dt*3);
+  S.alt+=(v.alt-S.alt)*k; S.pitch+=(v.pitch-S.pitch)*k; S.yaw+=(v.yaw-S.yaw)*k; S.zoom+=(v.zoom-S.zoom)*k; S.spd+=(v.spd-S.spd)*k;
+
+  const pal=PALS[S.pal], z=S.worldZ, cx=chX(z), dx=chDX(z);
+  const cam=[cx+Math.sin(S.t*.25)*.4, Math.max(1.2,S.alt+Math.sin(S.t*.4)*.2), z];
+  const mat=basis(Math.atan(dx)+S.yaw+S.uYaw, Math.max(-0.55,Math.min(0.98,S.pitch+S.uPitch)));
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER,rtS.fb); gl.viewport(0,0,rtS.w,rtS.h); gl.useProgram(pSc.p);
+  gl.uniform2f(pSc.u.uRes,rtS.w,rtS.h); gl.uniform1f(pSc.u.uT,S.t); gl.uniform1f(pSc.u.uFov,Math.tan(Math.PI*.2)/(S.zoom*S.uZoom));
+  gl.uniform1f(pSc.u.uStorm,S.storm); gl.uniform1f(pSc.u.uLDR,useHDR?0:1);
+  gl.uniform3fv(pSc.u.uCam,cam); gl.uniformMatrix3fv(pSc.u.uMat,false,mat);
+  gl.uniform3fv(pSc.u.uLow,pal.low); gl.uniform3fv(pSc.u.uMid,pal.mid); gl.uniform3fv(pSc.u.uHigh,pal.high);
+  gl.uniform3fv(pSc.u.uHor,pal.hor); gl.uniform3fv(pSc.u.uFog,pal.fog);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+
+  gl.useProgram(pBl.p);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,rtA.fb); gl.viewport(0,0,rtA.w,rtA.h);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,rtS.t);
+  gl.uniform1i(pBl.u.uTex,0); gl.uniform2f(pBl.u.uDir,1/rtA.w,0); gl.uniform1f(pBl.u.uThr,0.78);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER,rtB.fb);
+  gl.bindTexture(gl.TEXTURE_2D,rtA.t);
+  gl.uniform2f(pBl.u.uDir,0,1/rtA.h); gl.uniform1f(pBl.u.uThr,0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,cv.width,cv.height); gl.useProgram(pCo.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,rtS.t);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,rtB.t);
+  gl.uniform1i(pCo.u.uScene,0); gl.uniform1i(pCo.u.uBloom,1);
+  gl.uniform1f(pCo.u.uLDR,useHDR?0:1); gl.uniform1f(pCo.u.uStorm,S.storm);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+resize();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
