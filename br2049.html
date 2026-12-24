@@ -1870,9 +1870,10 @@ void hitCorridorProps(inout Hit h, vec3 ro, vec3 rd, vec3 invRd, float tMax) {
     if (rd.z > 0.25) iz = izStart + d;
     float wz = wrapIZ(iz);
     float cz = (float(iz) + 0.5) * CELL_Z;
-    // Skybridge roughly every 3–4 blocks with varied elevated clearances
+    // Skybridge roughly every 3–4 blocks (keep monumental Joi hologram corridor clear!)
     float br = hash11(wz * 3.17 + 1.2);
-    if (br > 0.72) {
+    float joiClear = abs(mod(cz - 112.0 + 192.0, 384.0) - 192.0);
+    if (br > 0.72 && joiClear > 52.0) {
       float by = 22.5 + floor(hash11(wz * 7.1) * 3.0) * 9.5;
       testBox(h, ro, invRd, vec3(-WALK_W - 2.0, by, cz - 2.4), vec3(WALK_W + 2.0, by + 3.2, cz + 2.4), 5, vec2(0.0, wz), vec3(by, 0.0, 0.0), tMax);
       // Deep structural truss ribs underneath skybridge
@@ -1880,7 +1881,7 @@ void hitCorridorProps(inout Hit h, vec3 ro, vec3 rd, vec3 invRd, float tMax) {
       testBox(h, ro, invRd, vec3(-WALK_W - 2.0, by + 3.2, cz - 2.7), vec3(WALK_W + 2.0, by + 3.55, cz + 2.7), 4, vec2(0.0, wz), vec3(0.0), tMax);
     }
     // High monorail / conduit truss girder
-    if (br < 0.16) {
+    if (br < 0.16 && joiClear > 52.0) {
       float gy = 38.0 + floor(hash11(wz * 4.3) * 2.0) * 10.0;
       testBox(h, ro, invRd, vec3(-WALK_W - 2.0, gy, cz - 1.1), vec3(WALK_W + 2.0, gy + 1.6, cz + 1.1), 4, vec2(0.0, wz), vec3(0.0), tMax);
     }
@@ -2001,7 +2002,7 @@ Hit traceCityRefl(vec3 ro, vec3 rd, float tMax, int maxCells) {
     int iz = rd.z > 0.25 ? izStart + d : izStart - d;
     float wz = wrapIZ(iz);
     float cz = (float(iz) + 0.5) * CELL_Z;
-    if (hash11(wz * 3.17 + 1.2) > 0.72) {
+    if (hash11(wz * 3.17 + 1.2) > 0.72 && abs(mod(cz - 112.0 + 192.0, 384.0) - 192.0) > 52.0) {
       float by = 22.5 + floor(hash11(wz * 7.1) * 3.0) * 9.5;
       testBox(h, ro, invRd, vec3(-WALK_W - 2.0, by, cz - 2.4), vec3(WALK_W + 2.0, by + 3.2, cz + 2.4), 5, vec2(0.0, wz), vec3(by, 0.0, 0.0), tMax);
     }
@@ -2142,6 +2143,7 @@ uniform sampler2D uTexRGD;
 uniform sampler2D uTexRGN;
 uniform sampler2D uTexAO;
 uniform sampler2D uTexSigns;
+uniform sampler2D uTexJoi;
 
 uniform vec2  uRes;
 uniform float uTime;
@@ -3245,6 +3247,7 @@ uniform sampler2D uTexRGD;
 uniform sampler2D uTexRGN;
 uniform sampler2D uTexAO;
 uniform sampler2D uTexSigns;
+uniform sampler2D uTexJoi;
 
 uniform vec2  uRes;
 uniform float uTime;
@@ -3327,25 +3330,22 @@ vec3 evalJoiRefl(vec3 ro, vec3 rd, float maxT) {
   const float HOLO_PERIOD = 384.0;
   float baseZ = floor((ro.z - 42.0) / HOLO_PERIOD) * HOLO_PERIOD + 112.0;
   while (baseZ > ro.z - 34.0) baseZ -= HOLO_PERIOD;
-  vec3 origin = vec3(0.0, 17.5 + sin(uTime * 0.65) * 0.8, baseZ);
+  vec3 origin = vec3(-0.3, 24.5 + sin(uTime * 0.55) * 0.4, baseZ);
+  float halfW = 14.0, hH = 42.0;
   float th = (baseZ - ro.z) / rd.z;
   if (th <= 10.0 || th >= maxT || th > 340.0) return vec3(0.0);
-  vec2 q = (ro + rd * th).xy - origin.xy;
-  if (abs(q.x) > 36.0 || q.y < -4.0 || q.y > 54.0) return vec3(0.0);
-  vec2 p = q / 52.0;
-  float df = smin(length((p - vec2(0.0, 0.79)) * vec2(1.16, 0.96)) - 0.058,
-                  sdCap2(p, vec2(0.0, 0.45), vec2(0.0, 0.66), 0.068), 0.03);
-  df = smin(df, max(abs(p.x) - (0.068 + (0.45 - clamp(p.y, 0.0, 0.45)) * 0.30), abs(p.y - 0.23) - 0.24), 0.03);
-  float vf = smoothstep(0.07, 0.36, p.y) * smoothstep(0.99, 0.89, p.y);
-  vec3 acc = mix(uHoloAlt, uHoloCol, clamp(0.20 + 0.72 * p.y, 0.0, 1.0)) * (smoothstep(0.015, -0.020, df) * 0.20 + exp(-abs(df) * 72.0) * 0.75) * vf;
-  vec3 rC = origin + vec3(0.0, 0.60 * 52.0, 0.0);
-  vec3 rN0 = normalize(vec3(0.18 * sin(uTime * 0.2), 0.38, 0.91));
-  float den0 = dot(rd, rN0);
-  if (abs(den0) > 0.05) {
-    float tr0 = dot(rC - ro, rN0) / den0;
-    if (tr0 > 6.0 && tr0 < maxT && tr0 < 340.0) acc += mix(uHoloCol, uHoloAlt, 0.24) * exp(-abs(length((ro + rd * tr0 - rC) / 52.0) - 0.265) * 180.0) * 0.72;
-  }
-  return min(acc * exp(-max(0.0, th - 55.0) * 0.0028) * uHolo * (1.0 - 0.32 * uDustMode), vec3(1.4));
+  vec3 wp = ro + rd * th;
+  float u = (wp.x - origin.x) / (halfW * 2.0) + 0.5;
+  float v = 1.0 - (wp.y - origin.y) / hH;
+  if (u < -0.15 || u > 1.15 || v < -0.1 || v > 1.1) return vec3(0.0);
+  vec4 j = texture(uTexJoi, clamp(vec2(u, v), 0.0, 1.0));
+  float inBox = step(0.0, u) * step(u, 1.0) * step(0.0, v) * step(v, 1.0);
+  float baseFade = smoothstep(1.0, 0.72, v) * inBox;
+  float scan = mix(0.14, 1.0, smoothstep(0.38, 0.62, fract(wp.y * 1.95 - uTime * 0.85)));
+  vec3 coreCyan = mix(uHoloCol, vec3(0.08, 0.82, 1.0), 0.35 * (1.0 - uDustMode));
+  vec3 col = mix(coreCyan * 0.85, mix(coreCyan, vec3(0.88, 0.99, 1.0), 0.72), j.b) * (j.r * 0.62 + j.b * 1.35) * scan * baseFade;
+  col += coreCyan * j.a * smoothstep(1.05, 0.62, v) * 0.28;
+  return min(col * exp(-max(0.0, th - 55.0) * 0.0024) * uHolo * (1.0 - 0.30 * uDustMode), vec3(1.35));
 }
 
 vec3 evalSpinnersRefl(vec3 ro, vec3 rd, float maxT) {
@@ -3417,7 +3417,7 @@ Hit traceCityRefl(vec3 ro, vec3 rd, float tMax, int maxCells) {
     int iz = rd.z > 0.25 ? izStart + d : izStart - d;
     float wz = wrapIZ(iz);
     float cz = (float(iz) + 0.5) * CELL_Z;
-    if (hash11(wz * 3.17 + 1.2) > 0.72) {
+    if (hash11(wz * 3.17 + 1.2) > 0.72 && abs(mod(cz - 112.0 + 192.0, 384.0) - 192.0) > 52.0) {
       float by = 22.5 + floor(hash11(wz * 7.1) * 3.0) * 9.5;
       testBox(h, ro, invRd, vec3(-WALK_W - 2.0, by, cz - 2.4), vec3(WALK_W + 2.0, by + 3.2, cz + 2.4), 5, vec2(0.0, wz), vec3(by, 0.0, 0.0), tMax);
     }
@@ -4349,14 +4349,14 @@ vec3 evalJoiHologram(vec3 ro, vec3 rd, float maxT) {
   while (baseZ > ro.z - 34.0) baseZ -= HOLO_PERIOD;
   if (rd.z >= -0.04 && abs(ro.z - baseZ) > 60.0) return vec3(0.0);
 
-  // Monumental hero framing breathing cleanly inside the canyon gap (zero wall clipping, Ref 1!)
-  vec3 origin = vec3(-0.3, 21.0 + sin(uTime * 0.55) * 0.4, baseZ);
-  float halfW = 14.5;
-  float hH    = 43.0;
+  // Monumental hero framing breathing cleanly inside the canyon gap (zero wall/skybridge clipping, Ref 1!)
+  vec3 origin = vec3(-0.3, 24.5 + sin(uTime * 0.55) * 0.4, baseZ);
+  float halfW = 14.0;
+  float hH    = 42.0;
   float halfD = 4.6;
   vec3 safeRd = vec3(abs(rd.x) < 1e-5 ? 1e-5 : rd.x, abs(rd.y) < 1e-5 ? 1e-5 : rd.y, abs(rd.z) < 1e-5 ? 1e-5 : rd.z);
   vec3 n0, n1;
-  vec2 tb = rayBox(ro, 1.0 / safeRd, origin + vec3(-halfW, 0.0, -halfD), origin + vec3(halfW, hH, halfD), n0, n1);
+  vec2 tb = rayBox(ro, 1.0 / safeRd, origin + vec3(-halfW, -8.0, -halfD), origin + vec3(halfW, hH, halfD), n0, n1);
   float tStart = max(0.0, tb.x);
   float tEnd = min(min(tb.y, maxT), 340.0);
   if (tEnd <= tStart + 0.1) return vec3(0.0);
@@ -4376,7 +4376,18 @@ vec3 evalJoiHologram(vec3 ro, vec3 rd, float maxT) {
     float u = (wp.x - origin.x) / (halfW * 2.0) + 0.5;
     float v = 1.0 - (wp.y - origin.y) / hH;
     float zRel = (wp.z - origin.z) / halfD;
-    if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0) continue;
+    if (u < 0.0 || u > 1.0) continue;
+
+    // Subtle upward holographic projector beam fan emerging from the mist below Joi's torso (Ref 1!)
+    if (v > 0.72 && v < 1.20) {
+      float fanW = mix(0.28, 0.06, clamp((v - 0.72) / 0.48, 0.0, 1.0));
+      float fanX = exp(-pow((u - 0.48) / max(0.02, fanW), 2.0));
+      float fanY = smoothstep(1.20, 0.90, v) * smoothstep(0.72, 0.96, v);
+      float fanScan = 0.55 + 0.45 * sin(wp.y * 2.4 - uTime * 1.4);
+      vec3 fanCyan = mix(uHoloCol, vec3(0.08, 0.82, 1.0), 0.35 * (1.0 - uDustMode));
+      acc += fanCyan * fanX * fanY * fanScan * exp(-abs(zRel) * 1.5) * 0.22 * (dt / (halfD * 2.0));
+    }
+    if (v < 0.0 || v > 1.0) continue;
 
     // Smooth bottom feather so torso dissolves into mist instead of a hard clipped rectangle!
     float baseFade = smoothstep(1.0, 0.72, v);
@@ -4594,6 +4605,17 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
       if (clEnv > 0.01) {
         vec3 backlit = mix(uKeyCool * 0.42, uSignAlt * 0.38 + uKeyWarm * 0.22, smoothstep(0.32, 0.72, clN.b));
         sum += backlit * clEnv * 0.24 * uSmog * dtW;
+      }
+    }
+    // Wide localized cyan volumetric fog halation pouring out from Joi into surrounding rainy mist (Ref 1!)
+    if (uHolo > 0.05 && p.y > 14.0 && p.y < 72.0 && abs(p.x) < 24.0) {
+      float jBaseZ = floor((ro.z - 42.0) / 384.0) * 384.0 + 112.0;
+      if (jBaseZ > ro.z - 34.0) jBaseZ -= 384.0;
+      vec3 dj = p - vec3(-0.3, 46.0, jBaseZ);
+      float jd2 = dot(dj, dj) + 95.0;
+      if (jd2 < 2400.0) {
+        vec3 hCyan = mix(uHoloCol, vec3(0.08, 0.82, 1.0), 0.35 * (1.0 - uDustMode));
+        sum += hCyan * (42.0 / jd2) * haze * 0.42 * uHolo * (1.0 - 0.35 * uDustMode) * dtW;
       }
     }
   }
@@ -6512,6 +6534,7 @@ function renderFrame(now) {
   gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, texRGN);
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, fboAOBlur.tex);
   gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, texSigns);
+  gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, texJoi);
   gl.uniform1i(uRD.uGBuf0, 0);
   gl.uniform1i(uRD.uGBuf1, 1);
   gl.uniform1i(uRD.uBaseTex, 2);
@@ -6519,6 +6542,7 @@ function renderFrame(now) {
   gl.uniform1i(uRD.uTexRGN, 4);
   gl.uniform1i(uRD.uTexAO, 5);
   gl.uniform1i(uRD.uTexSigns, 6);
+  gl.uniform1i(uRD.uTexJoi, 7);
   gl.uniform2f(uRD.uRes, rtW, rtH);
   gl.uniform1f(uRD.uTime, state.simTime);
   gl.uniform3f(uRD.uCamPos, finalX, finalAlt, state.worldZ);
