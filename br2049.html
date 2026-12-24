@@ -1021,7 +1021,7 @@ const PALETTES = [
     keyWarm: [1.00, 0.62, 0.25],    // sodium streetlamps & tungsten booths
     keyCool: [0.18, 0.78, 0.96],    // icy cyan hologram / signage
     signAlt: [0.95, 0.26, 0.20],    // sparse crimson beacon / kanji accent
-    holoCol: [0.30, 0.84, 1.00],    // translucent Joi cyan-ice
+    holoCol: [0.16, 0.86, 1.00],    // electric Ref-1 cyan hologram
     holoAlt: [1.00, 0.42, 0.68],    // subtle magenta-rose fringe
     searchCol: [0.68, 0.86, 1.00],
     wetMul: 1.0,
@@ -3342,7 +3342,7 @@ vec3 evalJoiRefl(vec3 ro, vec3 rd, float maxT) {
   float inBox = step(0.0, u) * step(u, 1.0) * step(0.0, v) * step(v, 1.0);
   float baseFade = smoothstep(1.0, 0.72, v) * inBox;
   float scan = mix(0.14, 1.0, smoothstep(0.38, 0.62, fract(wp.y * 1.95 - uTime * 0.85)));
-  vec3 coreCyan = mix(uHoloCol, vec3(0.08, 0.82, 1.0), 0.35 * (1.0 - uDustMode));
+  vec3 coreCyan = uHoloCol;
   vec3 col = mix(coreCyan * 0.85, mix(coreCyan, vec3(0.88, 0.99, 1.0), 0.72), j.b) * (j.r * 0.62 + j.b * 1.35) * scan * baseFade;
   col += coreCyan * j.a * smoothstep(1.05, 0.62, v) * 0.28;
   return min(col * exp(-max(0.0, th - 55.0) * 0.0024) * uHolo * (1.0 - 0.30 * uDustMode), vec3(1.35));
@@ -4264,7 +4264,7 @@ void main() {
       int lane = aIdx / 2;
       int k = aIdx - lane * 2;
       float ly = lane == 0 ? 22.0 : (lane == 1 ? 36.0 : (lane == 2 ? 50.0 : 66.0));
-      float lx = lane == 0 ? -5.4 : (lane == 1 ? 5.6 : (lane == 2 ? -6.0 : 5.2));
+      float lx = lane == 0 ? -6.2 : (lane == 1 ? 6.3 : (lane == 2 ? -6.5 : 6.0));
       float spd = lane == 0 ? -18.0 : (lane == 1 ? 22.0 : (lane == 2 ? -25.0 : 28.0));
       float dir = spd < 0.0 ? -1.0 : 1.0;
       float sz = ro.z - 18.0 - mod(uTime * spd + float(k) * 115.0 + float(lane) * 43.0, 230.0);
@@ -4274,8 +4274,8 @@ void main() {
       vType = (lane + k) % 3;
       flag = false; // airborne wheels retracted
     } else if (slot == 13) {
-      // Hero banking canyon Spinner gliding cleanly past right-side LED billboard (Ref 2 & 4!)
-      center = vec3(5.6 + sin(uTime * 0.28) * 1.1, 26.0 + sin(uTime * 0.52) * 1.2, ro.z - 52.0 - 16.0 * sin(uTime * 0.17));
+      // Hero banking canyon Spinner gliding cleanly in lower-right corridor (clear of Joi's raised arm!)
+      center = vec3(6.3 + sin(uTime * 0.28) * 0.8, 20.5 + sin(uTime * 0.52) * 0.9, ro.z - 42.0 - 14.0 * sin(uTime * 0.17));
       yaw = cos(uTime * 0.28) * 0.12;
       pitch = -0.03;
       bank = -cos(uTime * 0.28) * 0.24;
@@ -4384,7 +4384,7 @@ vec3 evalJoiHologram(vec3 ro, vec3 rd, float maxT) {
       float fanX = exp(-pow((u - 0.48) / max(0.02, fanW), 2.0));
       float fanY = smoothstep(1.20, 0.90, v) * smoothstep(0.72, 0.96, v);
       float fanScan = 0.55 + 0.45 * sin(wp.y * 2.4 - uTime * 1.4);
-      vec3 fanCyan = mix(uHoloCol, vec3(0.08, 0.82, 1.0), 0.35 * (1.0 - uDustMode));
+      vec3 fanCyan = uHoloCol;
       acc += fanCyan * fanX * fanY * fanScan * exp(-abs(zRel) * 1.5) * 0.22 * (dt / (halfD * 2.0));
     }
     if (v < 0.0 || v > 1.0) continue;
@@ -4410,8 +4410,8 @@ vec3 evalJoiHologram(vec3 ro, vec3 rd, float maxT) {
     float scan = scanBars * fineScan;
 
     // Rich electric-cyan interior + blazing white-cyan outer contour rim (Ref 1!)
-    vec3 coreCyan = mix(uHoloCol, vec3(0.08, 0.82, 1.0), 0.35 * (1.0 - uDustMode));
-    vec3 hotEdge  = mix(coreCyan, vec3(0.88, 0.99, 1.0), 0.72);
+    vec3 coreCyan = uHoloCol;
+    vec3 hotEdge  = mix(uHoloCol, vec3(0.92, 0.98, 1.0), 0.68);
     vec3 colJ = mix(coreCyan * 0.88, hotEdge, rim * 0.92 + pow(1.0 - abs(zRel), 2.5) * 0.18);
     vec3 body = colJ * (volMask * 0.56 + rim * smoothstep(0.42, 0.0, abs(zRel)) * 1.75) * scan;
     // Soft atmospheric cyan mist glow enveloping Joi (Ref 1!)
@@ -4554,7 +4554,7 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
       }
     }
     // Volumetric twin headlight cone on hero banking Spinner (Ref 2 & 4!)
-    vec3 heroP = vec3(5.6 + sin(uTime * 0.28) * 1.1, 26.0 + sin(uTime * 0.52) * 1.2, ro.z - 52.0 - 16.0 * sin(uTime * 0.17));
+    vec3 heroP = vec3(6.3 + sin(uTime * 0.28) * 0.8, 20.5 + sin(uTime * 0.52) * 0.9, ro.z - 42.0 - 14.0 * sin(uTime * 0.17));
     vec3 hpV = p - heroP;
     if (hpV.z < -2.0 && hpV.z > -32.0 && abs(hpV.x) < 6.5 && abs(hpV.y) < 5.5) {
       float prH = -hpV.z - 2.0;
@@ -4614,7 +4614,7 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
       vec3 dj = p - vec3(-0.3, 46.0, jBaseZ);
       float jd2 = dot(dj, dj) + 95.0;
       if (jd2 < 2400.0) {
-        vec3 hCyan = mix(uHoloCol, vec3(0.08, 0.82, 1.0), 0.35 * (1.0 - uDustMode));
+        vec3 hCyan = uHoloCol;
         sum += hCyan * (42.0 / jd2) * haze * 0.42 * uHolo * (1.0 - 0.35 * uDustMode) * dtW;
       }
     }
