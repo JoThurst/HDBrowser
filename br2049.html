@@ -5798,95 +5798,139 @@ function bakeJoiAtlases() {
   softRad(xLum, 0.26, 0.52, 0.08, 0.18, 0.05, 'rgba(30,30,30,0.45)', 'rgba(30,30,30,0)');
   xLum.restore();
 
-  // --- 6. Sculpted Diagonal Forearm, Slender Wrist, Extended Pointing Index Finger & 3 Individually Curled Fingers (v44!) ---
+  // --- 6. Sculpted Anatomical Forearm, Wrist, Fleshy Palm, Pointing Index, Extended Thumb & 3 Rounded Curled Fingers (v51!) ---
   const traceForearm = (ctx) => {
     ctx.beginPath();
-    ctx.moveTo(...P(0.41, 0.99));
-    ctx.bezierCurveTo(...P(0.46, 0.84), ...P(0.51, 0.72), ...P(0.565, 0.635));
-    ctx.bezierCurveTo(...P(0.592, 0.606), ...P(0.628, 0.604), ...P(0.656, 0.610));
-    ctx.lineTo(...P(0.662, 0.672));
-    ctx.bezierCurveTo(...P(0.622, 0.684), ...P(0.585, 0.742), ...P(0.545, 0.845));
-    ctx.lineTo(...P(0.50, 0.99));
+    ctx.moveTo(...P(0.415, 0.99));
+    ctx.bezierCurveTo(...P(0.468, 0.845), ...P(0.515, 0.728), ...P(0.556, 0.640));
+    ctx.bezierCurveTo(...P(0.568, 0.614), ...P(0.592, 0.606), ...P(0.625, 0.610));
+    ctx.lineTo(...P(0.635, 0.682));
+    ctx.bezierCurveTo(...P(0.608, 0.706), ...P(0.580, 0.768), ...P(0.542, 0.862));
+    ctx.lineTo(...P(0.502, 0.99));
     ctx.closePath();
   };
-  fillPart(traceForearm, { lum: 138, mat: 38, zc: 0.56, zt: 0.28, hgt: 185, blurH: 20 });
+  fillPart(traceForearm, { lum: 138, mat: 38, zc: 0.56, zt: 0.30, hgt: 185, blurH: 20 });
   xLum.save(); traceForearm(xLum); xLum.clip();
-  softRad(xLum, 0.56, 0.67, 0.06, 0.09, -0.45, 'rgba(255,255,255,0.48)', 'rgba(255,255,255,0)'); // top wrist light
-  softRad(xLum, 0.49, 0.86, 0.05, 0.14, -0.40, 'rgba(42,42,42,0.52)', 'rgba(42,42,42,0)');     // underside forearm shadow
+  softRad(xLum, 0.555, 0.675, 0.058, 0.092, -0.45, 'rgba(255,255,255,0.48)', 'rgba(255,255,255,0)'); // top wrist key
+  softRad(xLum, 0.540, 0.815, 0.032, 0.145, -0.40, 'rgba(255,220,235,0.52)', 'rgba(255,220,235,0)'); // outer right rim
+  softRad(xLum, 0.488, 0.865, 0.050, 0.140, -0.40, 'rgba(42,42,42,0.56)', 'rgba(42,42,42,0)');     // underside shadow
   xLum.restore();
 
-  // Arched palm / back-of-hand + slender 3-segment horizontal pointing index finger
-  const tracePalmIndex = (ctx) => {
-    ctx.beginPath();
-    // Smooth arched wrist -> knuckles -> straight tapered index finger tip
-    ctx.moveTo(...P(0.605, 0.616));
-    ctx.bezierCurveTo(...P(0.652, 0.602), ...P(0.710, 0.608), ...P(0.758, 0.616));
-    ctx.bezierCurveTo(...P(0.808, 0.621), ...P(0.858, 0.626), ...P(0.892, 0.631));
-    ctx.bezierCurveTo(...P(0.903, 0.634), ...P(0.903, 0.644), ...P(0.890, 0.647));
-    ctx.bezierCurveTo(...P(0.842, 0.652), ...P(0.788, 0.655), ...P(0.736, 0.657));
-    ctx.bezierCurveTo(...P(0.692, 0.662), ...P(0.650, 0.674), ...P(0.612, 0.676));
-    ctx.closePath();
-  };
-  fillPart(tracePalmIndex, { lum: 178, mat: 36, zc: 0.78, zt: 0.22, hgt: 224, blurH: 10 });
-  // Highlight ridge across knuckles + extended index top edge & delicate fingernail glint
-  xLum.save(); tracePalmIndex(xLum); xLum.clip();
-  softRad(xLum, 0.69, 0.618, 0.06, 0.015, 0.05, 'rgba(255,255,255,0.62)', 'rgba(255,255,255,0)');
-  softRad(xLum, 0.81, 0.629, 0.08, 0.010, 0.05, 'rgba(255,255,255,0.72)', 'rgba(255,255,255,0)');
-  softRad(xLum, 0.888, 0.635, 0.014, 0.006, 0.06, 'rgba(255,255,255,0.92)', 'rgba(255,255,255,0)');
-  xLum.restore();
-  softRad(xSpc, 0.888, 0.634, 0.012, 0.005, 0.06, 'rgba(255,255,255,0.75)', 'rgba(255,255,255,0)');
-
-  // Individually tapered variable-width polygonal curved fingers (zero mitten, zero spaghetti tubes!)
-  const drawTaperedFinger = (pts, w0, w1, lumV, zcV, hgtV) => {
-    const [x0, y0, x1, y1, x2, y2, x3, y3] = pts;
-    const steps = 16;
-    const L = [], R = [];
-    const evalB = (t) => {
-      const m = 1 - t;
+  // Helper: 4-joint articulated phalangeal finger builder with Catmull-Rom smoothing & rounded semicircular fingertip cap!
+  const drawAnatomicalFinger = (joints, widths, opts) => {
+    const { lum: lumV, zc: zcV, hgt: hgtV, blurH = 8, isThumb = false, nail = true } = opts;
+    // Catmull-Rom interpolation across 4 joints [mcp, pip, dip, tip]
+    const getPt = (idx) => joints[Math.max(0, Math.min(3, idx))];
+    const catmull = (p0, p1, p2, p3, t) => {
+      const t2 = t * t, t3 = t2 * t;
       return [
-        m*m*m*x0 + 3*m*m*t*x1 + 3*m*t*t*x2 + t*t*t*x3,
-        m*m*m*y0 + 3*m*m*t*y1 + 3*m*t*t*y2 + t*t*t*y3
+        0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2*p0[0] - 5*p1[0] + 4*p2[0] - p3[0]) * t2 + (-p0[0] + 3*p1[0] - 3*p2[0] + p3[0]) * t3),
+        0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2*p0[1] - 5*p1[1] + 4*p2[1] - p3[1]) * t2 + (-p0[1] + 3*p1[1] - 3*p2[1] + p3[1]) * t3)
       ];
     };
+    const evalSpine = (u) => {
+      const seg = Math.min(2, Math.floor(u * 3));
+      const lt = u * 3 - seg;
+      return catmull(getPt(seg - 1), getPt(seg), getPt(seg + 1), getPt(seg + 2), lt);
+    };
+    const evalWidth = (u) => {
+      const seg = Math.min(2, Math.floor(u * 3));
+      const lt = u * 3 - seg;
+      const base = widths[seg] + (widths[seg + 1] - widths[seg]) * lt;
+      // Subtle anatomical knuckle swell at PIP (u≈0.33) and DIP (u≈0.67)
+      const pip = 0.065 * Math.exp(-Math.pow((u - 0.34) * 7.5, 2));
+      const dip = 0.045 * Math.exp(-Math.pow((u - 0.67) * 8.0, 2));
+      return base * (1.0 + pip + dip);
+    };
+
+    const steps = 20;
+    const L = [], R = [];
+    let tipP = joints[3], tipTx = 1, tipTy = 0;
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const p = evalB(t);
-      const pn = evalB(Math.min(1, t + 0.03));
-      const pp = evalB(Math.max(0, t - 0.03));
+      const u = i / steps;
+      const p = evalSpine(u);
+      const pn = evalSpine(Math.min(1, u + 0.025));
+      const pp = evalSpine(Math.max(0, u - 0.025));
       let tx = pn[0] - pp[0], ty = pn[1] - pp[1];
       const len = Math.hypot(tx, ty) || 1;
       tx /= len; ty /= len;
+      if (i === steps) { tipP = p; tipTx = tx; tipTy = ty; }
       const nx = -ty, ny = tx;
-      // Subtle rounded knuckle swell around t=0.35 and graceful tip round-off
-      const tipRound = Math.sin(Math.min(1, (1 - t) * 5.0) * Math.PI * 0.5);
-      const knuckle = 1.0 + 0.08 * Math.exp(-Math.pow((t - 0.36) * 6.0, 2));
-      const hw = (w0 + (w1 - w0) * t) * 0.5 * knuckle * (t > 0.8 ? tipRound : 1.0);
+      const hw = evalWidth(u) * 0.5;
       L.push([p[0] + nx * hw, p[1] + ny * hw]);
       R.push([p[0] - nx * hw, p[1] - ny * hw]);
     }
+    const tipR = widths[3] * 0.5;
+    const startAng = Math.atan2(L[steps][1] - tipP[1], L[steps][0] - tipP[0]);
+    const endAng   = Math.atan2(R[steps][1] - tipP[1], R[steps][0] - tipP[0]);
+    // Ensure cap sweeps forward along tip tangent (+tipTx, +tipTy)
+    let sweep = endAng - startAng;
+    const midAng = startAng + sweep * 0.5;
+    const anticlockwise = (Math.cos(midAng) * tipTx + Math.sin(midAng) * tipTy) < 0;
+
     const tracePoly = (ctx) => {
       ctx.beginPath();
       ctx.moveTo(...P(L[0][0], L[0][1]));
       for (let i = 1; i <= steps; i++) ctx.lineTo(...P(L[i][0], L[i][1]));
-      for (let i = steps; i >= 0; i--) ctx.lineTo(...P(R[i][0], R[i][1]));
+      ctx.arc(tipP[0] * S, tipP[1] * S, tipR * S, startAng, endAng, anticlockwise);
+      for (let i = steps - 1; i >= 0; i--) ctx.lineTo(...P(R[i][0], R[i][1]));
+      // Rounded semicircular base cap inside palm so joints blend seamlessly
+      const bR = widths[0] * 0.5;
+      const bP = joints[0];
+      const bStart = Math.atan2(R[0][1] - bP[1], R[0][0] - bP[0]);
+      const bEnd = Math.atan2(L[0][1] - bP[1], L[0][0] - bP[0]);
+      ctx.arc(bP[0] * S, bP[1] * S, bR * S, bStart, bEnd, false);
       ctx.closePath();
     };
-    fillPart(tracePoly, { lum: lumV, mat: 36, zc: zcV, zt: 0.16, hgt: hgtV, blurH: 8 });
-    // Soft knuckle ridge light & inner shadow gradient
+    fillPart(tracePoly, { lum: lumV, mat: 36, zc: zcV, zt: isThumb ? 0.22 : 0.17, hgt: hgtV, blurH });
+
+    // Soft dorsal knuckle highlights & delicate rounded fingertip pad glow
     xLum.save(); tracePoly(xLum); xLum.clip();
-    const pMid = evalB(0.32), pTip = evalB(0.86);
-    softRad(xLum, pMid[0], pMid[1], w0 * 1.1, w0 * 0.8, 0.25, 'rgba(255,255,255,0.42)', 'rgba(255,255,255,0)');
-    softRad(xLum, pTip[0], pTip[1], w1 * 0.9, w1 * 0.9, 0.0, 'rgba(245,245,245,0.34)', 'rgba(245,245,245,0)');
+    const pPip = joints[1], pDip = joints[2];
+    softRad(xLum, pPip[0], pPip[1], widths[1] * 0.95, widths[1] * 0.72, 0.2, 'rgba(255,255,255,0.38)', 'rgba(255,255,255,0)');
+    softRad(xLum, pDip[0], pDip[1], widths[2] * 0.85, widths[2] * 0.65, 0.2, 'rgba(255,255,255,0.34)', 'rgba(255,255,255,0)');
+    softRad(xLum, tipP[0], tipP[1], tipR * 1.6, tipR * 1.6, 0.0, 'rgba(248,248,248,0.42)', 'rgba(248,248,248,0)');
+    if (nail) {
+      const nX = tipP[0] - tipTx * tipR * 0.35;
+      const nY = tipP[1] - tipTy * tipR * 0.35;
+      softRad(xLum, nX, nY, tipR * 0.85, tipR * 0.55, Math.atan2(tipTy, tipTx), 'rgba(255,255,255,0.52)', 'rgba(255,255,255,0)');
+    }
     xLum.restore();
+
     xSpc.save(); tracePoly(xSpc); xSpc.clip();
-    softRad(xSpc, pMid[0], pMid[1], w0 * 0.65, w0 * 0.5, 0.25, 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)');
+    softRad(xSpc, pPip[0], pPip[1], widths[1] * 0.55, widths[1] * 0.42, 0.2, 'rgba(255,255,255,0.22)', 'rgba(255,255,255,0)');
+    if (nail) {
+      const nX = tipP[0] - tipTx * tipR * 0.3;
+      const nY = tipP[1] - tipTy * tipR * 0.3;
+      softRad(xSpc, nX, nY, tipR * 0.65, tipR * 0.42, Math.atan2(tipTy, tipTx), 'rgba(255,255,255,0.50)', 'rgba(255,255,255,0)');
+    }
     xSpc.restore();
   };
-  // Back-to-front natural finger overlap (pinky -> ring -> tucked thumb -> graceful middle!)
-  drawTaperedFinger([0.656, 0.664, 0.684, 0.692, 0.688, 0.730, 0.674, 0.750], 0.0135, 0.0070, 94,  0.60, 170); // pinky
-  drawTaperedFinger([0.674, 0.662, 0.718, 0.688, 0.722, 0.738, 0.700, 0.772], 0.0155, 0.0080, 114, 0.66, 184); // ring
-  drawTaperedFinger([0.628, 0.666, 0.646, 0.695, 0.666, 0.708, 0.682, 0.698], 0.0165, 0.0090, 118, 0.62, 180); // tucked thumb
-  drawTaperedFinger([0.692, 0.658, 0.758, 0.672, 0.768, 0.728, 0.736, 0.774], 0.0175, 0.0085, 148, 0.74, 206); // middle finger (hero S-curve!)
+
+  // Fleshy metacarpal palm & back-of-hand + full-width rounded pointing index finger!
+  const tracePalm = (ctx) => {
+    ctx.beginPath();
+    ctx.moveTo(...P(0.585, 0.625));
+    ctx.bezierCurveTo(...P(0.628, 0.608), ...P(0.680, 0.607), ...P(0.728, 0.616));
+    ctx.bezierCurveTo(...P(0.748, 0.624), ...P(0.752, 0.654), ...P(0.732, 0.674));
+    ctx.bezierCurveTo(...P(0.692, 0.690), ...P(0.642, 0.690), ...P(0.604, 0.682));
+    ctx.bezierCurveTo(...P(0.584, 0.672), ...P(0.576, 0.644), ...P(0.585, 0.625));
+    ctx.closePath();
+  };
+  fillPart(tracePalm, { lum: 168, mat: 36, zc: 0.74, zt: 0.25, hgt: 214, blurH: 14 });
+  xLum.save(); tracePalm(xLum); xLum.clip();
+  softRad(xLum, 0.665, 0.615, 0.068, 0.018, 0.04, 'rgba(255,255,255,0.60)', 'rgba(255,255,255,0)'); // dorsal hand arch
+  softRad(xLum, 0.668, 0.668, 0.064, 0.022, 0.08, 'rgba(58,58,58,0.42)', 'rgba(58,58,58,0)');      // palm hollow crease
+  xLum.restore();
+
+  // Back-to-front anatomical finger overlap (pinky -> ring -> middle -> pointing index -> forefront horizontal thumb!)
+  drawAnatomicalFinger([[0.738, 0.672], [0.783, 0.696], [0.794, 0.728], [0.780, 0.752]], [0.0160, 0.0145, 0.0130, 0.0118], { lum: 98,  zc: 0.62, hgt: 172, blurH: 7 }); // pinky
+  drawAnatomicalFinger([[0.734, 0.668], [0.788, 0.695], [0.791, 0.738], [0.772, 0.768]], [0.0185, 0.0168, 0.0152, 0.0136], { lum: 118, zc: 0.68, hgt: 186, blurH: 7 }); // ring
+  drawAnatomicalFinger([[0.718, 0.664], [0.774, 0.694], [0.772, 0.744], [0.746, 0.782]], [0.0210, 0.0190, 0.0172, 0.0152], { lum: 146, zc: 0.75, hgt: 204, blurH: 8 }); // middle (hero curled!)
+  // Full-thickness proportional horizontal pointing index finger (true rounded pad, ~2.2x fuller than v50!)
+  drawAnatomicalFinger([[0.718, 0.629], [0.792, 0.632], [0.854, 0.634], [0.896, 0.636]], [0.0275, 0.0242, 0.0216, 0.0198], { lum: 182, zc: 0.80, hgt: 226, blurH: 8 });
+  // Extended Horizontal Thumb — FOREFRONT hero anchor resting directly beneath index finger!
+  drawAnatomicalFinger([[0.622, 0.668], [0.682, 0.676], [0.738, 0.678], [0.776, 0.675]], [0.0300, 0.0252, 0.0226, 0.0216], { lum: 162, zc: 0.84, hgt: 234, blurH: 9, isThumb: true });
 
   // Soft vignette fade on far-left edge so hair/shoulder trails dissolve seamlessly
   const edgeG = xAlp.createLinearGradient(0, 0, S * 0.14, 0);

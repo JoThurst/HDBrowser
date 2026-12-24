@@ -120,6 +120,15 @@
 | v49 | 2026-12-24 | Multi-preset (`05`, `08`, `06` L/C/R) + all-5-palette critique sweep (`v49a`) & precision polish (`v49b`: palette-gated violet fog, Vegas amber contrast, flare widths) | **`60–120 FPS`** (`120 FPS` P06/P08/Blackout/Chinatown; `99 FPS` Vegas; `0` errs) | `step_65_shot_1.png`, `step_68_shot_1.png`–`4.png`, `step_75_shot_1.png`–`4.png`, `step_98_shot_1.png`–`3.png` | `v49a` caught subtle violet fog leak inside `Blackout 2022 · Noir` and `Wallace Gold`, plus slightly pale Joi contrast inside `Vegas Dust`. `v49b` gated violet mist strictly to magenta palettes (`uHoloAlt.b - uHoloAlt.g`), deepened `Vegas Dust` copper shadows, and tightened horizontal flares — verified spotless! | Commit `v50`, copy hero screenshots, publish `walkthrough.md` & clean up HTTP server. | **PASS** |
 | v50 | 2026-12-24 | Final cold-load QA, interactive control sweep (`K`/`V`/`O`/`M`/`H`/`#rngHolo`), zero-URL audit, untouched-files audit & `walkthrough.md` | **`~1.6–2.0 s`** cold boot · **`60–120 FPS`** (`120 FPS` P06/P08/Blackout; `99 FPS` Vegas; `reqCount=1`, `0` errs) | `v50_p08_tele_clean.png`, `v50_p06_plaza_clean.png`, `v48_p07_spinner_lane.png`, `v48_p02_puddle_mirror.png`, `v47_closeup_optics.png`, `v50_pal_*.png` | All interactive controls verified cleanly with `0` console errors; `Select-String 'https?://'` = **`0` matches** on `br2049.html`; `git diff --name-only 0beb528` confirms ONLY `br2049.html` and `ITERATION_LOG.md` changed (`br2049-mobile.html`, `index.html`, `mobile.html` untouched). | Complete — ready for user visual sign-off (before syncing mobile or Phase 2 `arrakeen.html`). | **PASS** |
 
+### Phase 1 Escalation — `v51` → `v60` (Anatomical Joi Hand Overhaul + Dark Obsidian Building Texture)
+
+> **Scope:** Desktop-first (`br2049.html` only; `br2049-mobile.html`, `index.html`, `mobile.html` untouched).  
+> **Git Baseline:** `dded063` (`v50: final desktop QA, zero-URL audit, iteration log & walkthrough`).  
+> **References:** Joi bridge still (`media_1798125315686_b1608a2b.jpg`) + Dark tower contrast Refs 1, 2, 4.
+
+| Pass | Date | Target Scope | Cold `tBoot` / FPS | Screenshot Paths | Honest Defects Spotted | Fixes Queued / Applied | Gate Status |
+|---|---|---|---|---|---|---|---|
+
 ---
 
 ## Phase 2 Log — `arrakeen.html` (Arrakeen City — Dune: Part Three)
