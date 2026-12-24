@@ -4092,11 +4092,163 @@ bool evalSpinnerPolice(
   return true;
 }
 
-// Placeholder multi-part hull for v31 pipeline & depth-handoff verification (upgraded in v32, v33, v34!)
+/* =====================================================================
+   ARCHETYPE 2: K'S "2049" MATTE-OBSIDIAN STEALTH WEDGE COUPE (Ref 2!)
+   Wide low-slung brutalist wedge, sharp front splitter & twin intakes,
+   flared fender haunches w/ 4 tucked dark wheels & turbine rims,
+   fastback cooling louvers, hairline crimson LED tailbar & laser slits.
+   ===================================================================== */
+float mapStealthBody(vec3 p, bool parkedWheels, out int matId) {
+  vec3 mp = vec3(abs(p.x), p.y, p.z);
+  float zN = clamp((p.z + 2.40) / 4.80, 0.0, 1.0);
+
+  // 1. Ultra-wide low-slung stealth wedge body (drops sharply toward front nose splitter!)
+  vec3 cp = p - vec3(0.0, 0.36, 0.0);
+  cp.y += smoothstep(0.42, 0.0, zN) * 0.14;
+  float wTaper = mix(0.90, 1.0, smoothstep(0.0, 0.28, zN)) * mix(1.0, 0.94, smoothstep(0.76, 1.0, zN));
+  float dBody = sdRoundBox(cp, vec3(0.92 * wTaper, 0.18, 2.28), 0.09);
+
+  // 2. Sharp low front aero splitter lip
+  float dSplit = sdRoundBox(p - vec3(0.0, 0.145, -2.30), vec3(0.96, 0.032, 0.22), 0.018);
+  // 3. Aggressive flared front & rear fender haunches
+  float dFendF = sdRoundBox(mp - vec3(0.93, 0.33, -1.38), vec3(0.16, 0.18, 0.62), 0.09);
+  float dFendR = sdRoundBox(mp - vec3(0.97, 0.38,  1.28), vec3(0.17, 0.21, 0.72), 0.10);
+  float dHull = smin(dBody, dFendF, 0.09);
+  dHull = smin(dHull, dFendR, 0.09);
+  dHull = min(dHull, dSplit);
+
+  // 4. Sleek swept fastback glass greenhouse
+  vec3 gp = p - vec3(0.0, 0.69, 0.08);
+  gp.y *= 1.0 + max(0.0, -gp.z - 0.12) * 0.44;
+  gp.y *= 1.0 + max(0.0,  gp.z - 0.28) * 0.24;
+  gp.x *= 1.0 + max(0.0,  gp.y - 0.04) * 0.78;
+  float dGlass = sdRoundBox(gp, vec3(0.68, 0.24, 1.46), 0.13);
+
+  // 5. Recessed horizontal rear diffuser carve
+  float dDiff = sdRoundBox(p - vec3(0.0, 0.19, 2.40), vec3(0.76, 0.11, 0.14), 0.03);
+  dHull = max(dHull, -dDiff);
+
+  float d = dHull;
+  matId = 0; // matte-obsidian bodywork
+  if (dGlass < d) { d = dGlass; matId = 1; }
+  if (parkedWheels) {
+    float dWF = sdCylX(mp - vec3(1.01, 0.26, -1.38), 0.255, 0.115);
+    float dWR = sdCylX(mp - vec3(1.05, 0.28,  1.28), 0.275, 0.130);
+    float dW = min(dWF, dWR);
+    if (dW < d) { d = dW; matId = 2; }
+  }
+  return d;
+}
+
+vec3 normStealth(vec3 p, bool parkedWheels) {
+  int dummy;
+  vec2 e = vec2(0.004, -0.004);
+  return normalize(
+    e.xyy * mapStealthBody(p + e.xyy, parkedWheels, dummy) +
+    e.yyx * mapStealthBody(p + e.yyx, parkedWheels, dummy) +
+    e.yxy * mapStealthBody(p + e.yxy, parkedWheels, dummy) +
+    e.xxx * mapStealthBody(p + e.xxx, parkedWheels, dummy)
+  );
+}
+
+bool evalSpinnerStealth(
+  vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, bool parkedWheels,
+  inout float bestT, inout vec3 outCol
+) {
+  vec3 lp, ld;
+  toLocal(ro, rd, center, yaw, pitch, bank, lp, ld);
+  vec3 bn;
+  vec2 env = boxHit(lp, ld, vec3(-1.20, -0.02, -2.60), vec3(1.20, 1.12, 2.55), bn);
+  if (env.y < 0.05 || env.x > bestT) return false;
+
+  float t = max(0.05, env.x);
+  float tEnd = min(env.y, bestT);
+  int matId = -1;
+  bool hit = false;
+  for (int i = 0; i < 28; i++) {
+    float d = mapStealthBody(lp + ld * t, parkedWheels, matId);
+    if (d < 0.0035) { hit = true; break; }
+    t += d;
+    if (t > tEnd) break;
+  }
+  if (!hit || t >= bestT) return false;
+
+  vec3 hp = lp + ld * t;
+  vec3 nHit = normStealth(hp, parkedWheels);
+  float wetS = uWetness * (1.0 - uDustMode * 0.85);
+  vec3 col = vec3(0.0);
+
+  if (matId == 1) {
+    // Sleek stealth canopy: matte louver slats on fastback deck, dark pillar frames, faint amber cabin glow
+    float isLouver = (hp.z > 0.34 && nHit.z > 0.18 && nHit.y > 0.25) ? step(0.45, fract(hp.z * 11.0)) : 0.0;
+    float isBPillar = step(0.48, abs(hp.x)) * step(abs(hp.z - 0.16), 0.055);
+    float isRoof = step(0.88, hp.y) * step(abs(hp.z - 0.05), 0.44);
+    if (max(max(isLouver, isBPillar), isRoof) > 0.5) {
+      col = shadeVehPBR(hp, nHit, ld, vec3(0.005, 0.006, 0.008), 0.34, wetS, 0.0, t);
+    } else {
+      col = shadeVehPBR(hp, nHit, ld, vec3(0.001, 0.002, 0.003), 0.05, wetS, 1.0, t);
+      if (hp.z < 0.18 && hp.y > 0.58 && hp.y < 0.78 && nHit.z < 0.1) {
+        float dash = smoothstep(0.38, 0.05, abs(hp.x)) * smoothstep(0.09, 0.02, abs(hp.y - 0.66));
+        col += uKeyWarm * dash * 0.26;
+      }
+    }
+  } else if (matId == 2) {
+    vec2 wF = vec2(hp.z + 1.38, hp.y - 0.26);
+    vec2 wR = vec2(hp.z - 1.28, hp.y - 0.28);
+    float rW = hp.z < 0.0 ? length(wF) : length(wR);
+    float ang = atan(hp.z < 0.0 ? wF.y : wR.y, hp.z < 0.0 ? wF.x : wR.x);
+    float spoke = step(0.35, sin(ang * 5.0)) * smoothstep(0.18, 0.06, rW) * smoothstep(0.04, 0.07, rW);
+    float rim = smoothstep(0.015, 0.003, abs(rW - 0.175));
+    col = vec3(0.003, 0.003, 0.004) + vec3(0.036, 0.040, 0.046) * (spoke * 0.65 + rim);
+  } else {
+    // Deep matte-obsidian brutalist carbon-steel paint w/ sharp clearcoat wet highlights
+    col = shadeVehPBR(hp, nHit, ld, vec3(0.006, 0.007, 0.010), 0.30, wetS, 0.0, t);
+    float shut = smoothstep(0.014, 0.003, abs(hp.z + 0.62)) + smoothstep(0.014, 0.003, abs(hp.z - 0.66));
+    col *= (1.0 - 0.48 * clamp(shut, 0.0, 1.0));
+    // Razor-thin cyan-white laser-slit headlamps & twin dark front intake channels (-Z)
+    if (nHit.z < -0.50 && hp.z < -2.15) {
+      float hl = smoothstep(0.36, 0.10, abs(abs(hp.x) - 0.62)) * smoothstep(0.022, 0.008, abs(hp.y - 0.34));
+      col += mix(uKeyCool, vec3(0.95, 0.99, 1.0), 0.72) * hl * 5.2;
+      if (abs(abs(hp.x) - 0.56) < 0.24 && hp.y > 0.19 && hp.y < 0.28) {
+        col = vec3(0.001, 0.002, 0.003);
+      }
+    }
+    // Signature full-width hairline wrap-around crimson LED tailbar (+Z)
+    if (nHit.z > 0.45 && hp.z > 2.08) {
+      float tb = smoothstep(0.020, 0.006, abs(hp.y - 0.46)) * smoothstep(0.98, 0.88, abs(hp.x));
+      col += uSignAlt * tb * 5.6;
+      // Subtle rear diffuser vertical strakes
+      if (hp.y < 0.28 && abs(hp.x) < 0.72) {
+        float strake = step(0.84, fract(hp.x * 6.5));
+        col = mix(vec3(0.002, 0.002, 0.003), col * 0.6, strake);
+      }
+    }
+    // Wrap-around tail corner accents & amber front markers
+    if (abs(nHit.x) > 0.65) {
+      if (abs(hp.y - 0.46) < 0.018 && hp.z > 1.75) col += uSignAlt * 3.2;
+      if (abs(hp.y - 0.31) < 0.016 && abs(hp.z + 1.98) < 0.10) col += uKeyWarm * 2.2;
+    }
+    // Pitch-obsidian undertray
+    if (nHit.y < -0.58) {
+      col = vec3(0.002, 0.003, 0.004);
+      if (!parkedWheels) {
+        float dR = min(length(vec2(abs(hp.x) - 0.68, hp.z + 1.25)), length(vec2(abs(hp.x) - 0.68, hp.z - 1.25)));
+        col += vec3(0.26, 0.76, 1.0) * exp(-pow((dR - 0.15) * 28.0, 2.0)) * 1.4;
+      }
+    }
+  }
+
+  outCol = applyVehFog(col, t, center.y + hp.y);
+  bestT = t;
+  return true;
+}
+
+// Vehicle dispatcher (Type 0 = Police Spinner, Type 1 = Stealth Wedge, Type 2 upgraded in v34!)
 bool evalVehiclePlaceholder(
   vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, float vType, bool policeLights,
   inout float bestT, inout vec3 outCol
 ) {
+  if (vType > 0.5 && vType < 1.5) return evalSpinnerStealth(ro, rd, center, yaw, pitch, bank, center.y < 1.5, bestT, outCol);
   return evalSpinnerPolice(ro, rd, center, yaw, pitch, bank, policeLights, bestT, outCol);
 }
 
@@ -6074,7 +6226,7 @@ function renderFrame(now) {
         const hash11 = (p) => { p = (p * 0.1031) % 1; if (p < 0) p += 1; p *= p + 33.33; p *= p + p; return ((p % 1) + 1) % 1; };
         const out = [];
         const iz0 = Math.floor(centerZ / 32.0);
-        for (let i = -2; i <= 2; i++) {
+        for (let i = -4; i <= 4; i++) {
           const iz = iz0 + i;
           const wz = ((iz % 32) + 32) % 32;
           const sRoll = hash11(wz * 5.73 + 2.1);
