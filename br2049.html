@@ -1947,64 +1947,7 @@ void hitCorridorProps(inout Hit h, vec3 ro, vec3 rd, vec3 invRd, float tMax) {
   }
 }
 
-/* ---------- Sculpted Syd Mead Wedge Spinner Silhouettes (Zero Lego Bricks!) ---------- */
-void hitSpinnerHull(
-  inout Hit h, vec3 ro, vec3 rd, vec3 center, float side, vec2 cell, float tMax
-) {
-  float tN = -1e9, tF = min(h.t, tMax);
-  vec3 nHit = vec3(0.0, 1.0, 0.0);
-  vec3 lp = ro - center;
-  // Sculpted lower brutalist wedge body (4.7m long, 1.98m wide, tapered nose & chamfered fenders!)
-  clipPlane(lp, rd, vec3(-0.96, 0.0, 0.0), vec3(-1.0,  0.14,  0.0), tN, tF, nHit);
-  clipPlane(lp, rd, vec3( 0.96, 0.0, 0.0), vec3( 1.0,  0.14,  0.0), tN, tF, nHit);
-  clipPlane(lp, rd, vec3( 0.0, 0.06, 0.0), vec3( 0.0, -1.0,   0.0), tN, tF, nHit);
-  clipPlane(lp, rd, vec3( 0.0, 0.62, 0.0), vec3( 0.0,  1.0,   0.0), tN, tF, nHit);
-  // Sloped aerodynamic nose (-Z facing down boulevard) & aggressive forward fender lip
-  clipPlane(lp, rd, vec3( 0.0, 0.30, -2.38), normalize(vec3(0.0, 0.68, -0.73)), tN, tF, nHit);
-  clipPlane(lp, rd, vec3( 0.0, 0.0,  -2.42), vec3(0.0, 0.0, -1.0), tN, tF, nHit);
-  // Crisp raked rear thruster tail (+Z)
-  clipPlane(lp, rd, vec3( 0.0, 0.0,   2.32), normalize(vec3(0.0, -0.22, 0.97)), tN, tF, nHit);
-  if (tN > 0.001 && tN < tF && tN < h.t && tN < tMax) {
-    h.t = tN; h.n = normalize(nHit); h.mat = 10; h.cell = cell; h.bInfo = vec3(center.z, center.y, 0.0);
-  }
-  // Sleek low-profile raked glass canopy greenhouse (part = 1.0)
-  float cN = -1e9, cF = min(h.t, tMax);
-  vec3 cnHit = vec3(0.0, 1.0, 0.0);
-  clipPlane(lp, rd, vec3(-0.74, 0.60, 0.0), normalize(vec3(-0.92, 0.38, 0.0)), cN, cF, cnHit);
-  clipPlane(lp, rd, vec3( 0.74, 0.60, 0.0), normalize(vec3( 0.92, 0.38, 0.0)), cN, cF, cnHit);
-  clipPlane(lp, rd, vec3( 0.0, 0.56, 0.0), vec3(0.0, -1.0, 0.0), cN, cF, cnHit);
-  clipPlane(lp, rd, vec3( 0.0, 1.04, 0.0), vec3(0.0,  1.0, 0.0), cN, cF, cnHit);
-  // Fast-raked Syd Mead windshield & sloping fastback rear louver deck!
-  clipPlane(lp, rd, vec3( 0.0, 0.56, -1.65), normalize(vec3(0.0, 0.80, -0.60)), cN, cF, cnHit);
-  clipPlane(lp, rd, vec3( 0.0, 0.56,  1.95), normalize(vec3(0.0, 0.76,  0.65)), cN, cF, cnHit);
-  if (cN > 0.001 && cN < cF && cN < h.t && cN < tMax) {
-    h.t = cN; h.n = normalize(cnHit); h.mat = 10; h.cell = cell; h.bInfo = vec3(center.z, center.y, 1.0);
-  }
-}
-
-void hitParkedSpinners(inout Hit h, vec3 ro, vec3 rd, vec3 invRd, float tMax) {
-  float iz0 = floor(ro.z / CELL_Z);
-  int nSpin = min(uMaxCells, 3);
-  for (int i = 0; i < 3; i++) {
-    if (i >= nSpin) break;
-    float dz = rd.z > 0.25 ? float(i) : -float(i);
-    float iz = iz0 + dz;
-    float wz = wrapIZ(int(iz));
-    float sRoll = hash11(wz * 5.73 + 2.1);
-    if (sRoll < 0.36) continue;
-    float side = sRoll > 0.68 ? 1.0 : -1.0;
-    float sx = side * 5.25;
-    float sz = iz * CELL_Z + 17.5 + (hash11(wz * 11.3) - 0.5) * 4.5;
-    // Keep Preset 03 alley-market foreground & Preset 02 puddle lens completely clear!
-    if (abs(sz - 950.0) < 16.0 || (side < 0.0 && abs(sz - 964.0) < 10.0)) continue;
-    float hover = 0.20 + 0.025 * sin(uTime * 2.1 + wz * 3.1);
-    // Quick bounding-box reject before convex wedge clip
-    vec3 en0, en1;
-    vec2 env = rayBox(ro, invRd, vec3(sx - 1.15, hover, sz - 2.6), vec3(sx + 1.15, hover + 1.15, sz + 2.5), en0, en1);
-    if (env.y < 0.001 || env.x > min(h.t, tMax)) continue;
-    hitSpinnerHull(h, ro, rd, vec3(sx, hover, sz), side, vec2(side, wz), tMax);
-  }
-}
+/* Legacy parked spinners moved to dedicated VEHICLES_FS pass (v31). */
 
 /* ---------- Lean Silhouette-Only Building & DDA Helpers for Puddle Reflections ---------- */
 void hitBuildingCellRefl(inout Hit h, vec3 ro, vec3 invRd, int ix, int iz, float tMax) {
@@ -2129,9 +2072,8 @@ Hit traceCity(vec3 ro, vec3 rd, float tMax, int maxCells) {
   );
   vec3 invRd = 1.0 / safeRd;
 
-  // 1. Intersect boulevard corridor props & sculpted curbside Spinners
+  // 1. Intersect boulevard corridor props (vehicles rendered in dedicated VEHICLES_FS pass)
   hitCorridorProps(h, ro, rd, invRd, tMax);
-  hitParkedSpinners(h, ro, rd, invRd, tMax);
 
   // 2. Amanatides & Woo 2D DDA across (ix, iz) city block grid
   int ix = getCellX(ro.x);
@@ -3252,27 +3194,6 @@ void main() {
         float tubeX = smoothstep(0.32, 0.08, abs(fract(abs(p.x) * 0.65) - 0.5));
         col = vec3(0.012, 0.014, 0.017) * (0.45 + 0.55 * abs(sin(p.z * 14.0))) + uKeyWarm * tubeZ * tubeX * 2.4 * (1.0 - 0.35 * uDustMode);
       }
-    } else if (h.mat == 10) {
-      float sz = h.bInfo.x;
-      float yb = h.bInfo.y;
-      float part = h.bInfo.z;
-      float lz = p.z - sz;
-      float wetS = uWetness * (1.0 - uDustMode * 0.85);
-      bool isGlass = (part > 0.5);
-      vec4 mdS, mnS;
-      sampleMetalPBR(vec2(lz, p.y), mdS, mnS);
-      vec3 bodyCol = isGlass ? vec3(0.002, 0.003, 0.005) : vec3(0.010, 0.012, 0.016) * (0.72 + 0.56 * mdS.r);
-      vec3 sN = isGlass ? h.n : normalize(h.n + (abs(h.n.x) > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)) * (mnS.x * 2.0 - 1.0) * 0.28);
-      float fres = (isGlass ? 0.08 : 0.06) + (isGlass ? 0.56 : 0.46) * pow(1.0 - max(0.0, dot(sN, -rd)), isGlass ? 2.6 : 3.4);
-      vec3 R = reflect(rd, sN);
-      vec3 env = mix(uSkyHor * 0.48, uKeyWarm * 0.20 + uKeyCool * 0.16, clamp(R.y + 0.15, 0.0, 1.0));
-      float seam = 1.0 - 0.38 * smoothstep(0.03, 0.0, abs(fract(lz * 0.58) - 0.5));
-      float louver = (isGlass && lz > 0.35 && h.n.z > 0.25) ? (0.45 + 0.55 * smoothstep(0.3, 0.5, fract(p.y * 14.0))) : 1.0;
-      col = bodyCol * seam * louver * (0.30 + 1.6 * evalWallExteriorLight(p, sN)) + env * fres * (0.38 + 0.52 * wetS) * louver;
-      if (!isGlass && abs(h.n.x) > 0.6 && abs(p.y - (yb + 0.24)) < 0.025 && (abs(lz - 1.55) < 0.09 || abs(lz + 1.55) < 0.09)) col += uKeyWarm * 2.6;
-      if (!isGlass && h.n.z > 0.6 && abs(p.y - (yb + 0.42)) < 0.024 && abs(p.x - h.cell.x * 5.25) < 0.86) col += uSignAlt * 3.8;
-      if (!isGlass && h.n.z < -0.55 && abs(p.y - (yb + 0.30)) < 0.026 && abs(abs(p.x - h.cell.x * 5.25) - 0.62) < 0.22) col += mix(uKeyCool, vec3(0.95, 0.98, 1.0), 0.65) * 2.4;
-      if (h.n.y < -0.6) col += uKeyCool * 0.42 * (1.0 - 0.5 * uDustMode);
     } else if (h.mat == 5) {
       vec3 brCol = vec3(0.024, 0.028, 0.034) * (0.65 + 0.70 * texture(uTexMetD, vec2(p.x, p.y) * 0.22).r);
       if (h.n.y < -0.6) {
@@ -3721,6 +3642,45 @@ void main() {
     }
   }
 
+  // Deterministic parked-car contact shadow AO ovals, hover spill & wet-asphalt head/tail light pools (synced with VEHICLES_FS!)
+  float vehShadow = 1.0;
+  if (!isSidewalk) {
+    float iz0p = floor(p.z / CELL_Z);
+    for (int di = -1; di <= 1; di++) {
+      float izP = iz0p + float(di);
+      float wzP = wrapIZ(int(izP));
+      float sRollP = hash11(wzP * 5.73 + 2.1);
+      if (sRollP < 0.22) continue;
+      float sideP = sRollP > 0.61 ? 1.0 : -1.0;
+      float szP = izP * CELL_Z + 17.0 + (hash11(wzP * 11.3) - 0.5) * 5.2;
+      if (abs(szP - 950.0) < 12.0 || (sideP < 0.0 && abs(szP - 964.0) < 9.0)) continue;
+      float sxP = sideP * 5.38;
+      float typeP = floor(hash11(wzP * 17.13 + 3.7) * 3.0); // 0=Police, 1=Stealth, 2=Hopper
+      float dirP = sideP > 0.0 ? -1.0 : 1.0;
+      vec2 dp = vec2(p.x - sxP, (p.z - szP) * dirP);
+      // Contact shadow directly beneath vehicle hull
+      float sxR = typeP > 1.5 ? 1.48 : 1.32;
+      float szR = typeP > 1.5 ? 2.85 : 2.65;
+      float ov = length(vec2(dp.x / sxR, dp.y / szR));
+      vehShadow = min(vehShadow, smoothstep(0.62, 1.18, ov) * 0.84 + 0.16);
+      // Subtle crimson taillight pool behind vehicle (local +Z -> dp.y < 0? Facing -Z when dirP=+1 means rear is +Z => dp.y > 0)
+      vec2 rearD = vec2(dp.x, dp.y - szR * 0.95);
+      if (dp.y > 0.0 && abs(dp.x) < 2.4 && dp.y < 7.5) {
+        lit += uSignAlt * exp(-dot(rearD * vec2(0.75, 0.36), rearD * vec2(0.75, 0.36))) * 0.14 * (0.4 + 0.6 * wet);
+      }
+      // Subtle cool-white headlamp pool ahead of vehicle (dp.y < 0)
+      vec2 frontD = vec2(dp.x, -(dp.y + szR * 0.95));
+      if (dp.y < 0.0 && abs(dp.x) < 2.6 && -dp.y < 9.5) {
+        lit += mix(uKeyCool, vec3(0.95, 0.98, 1.0), 0.65) * exp(-dot(frontD * vec2(0.62, 0.28), frontD * vec2(0.62, 0.28))) * 0.11 * (0.4 + 0.6 * wet);
+      }
+      // Subtle cyan anti-grav underglow on hovering Police Spinner & Utility Hopper
+      if (typeP < 0.5 || typeP > 1.5) {
+        float ug = exp(-ov * ov * 2.2) * (typeP > 1.5 ? 0.045 : 0.025);
+        lit += uKeyCool * ug * (1.0 - 0.5 * uDustMode);
+      }
+    }
+  }
+
   // Real raytraced puddle reflections (matte clamped on concrete sidewalk, mirror-sharp on road puddles!)
   if (wet > 0.02 && hN.y > 0.8) {
     vec3 R = reflect(rd, N);
@@ -3737,8 +3697,9 @@ void main() {
       vec3 oilTint = 0.5 + 0.5 * cos(6.283 * (fbm3(p.xz * 1.4) + vec3(0.0, 0.33, 0.67)));
       reflCol *= (1.0 + oilTint * oilEdge * 0.16);
     }
-    lit = mix(lit, reflCol, clamp(fres * wet, 0.0, isSidewalk ? 0.36 : 0.88));
+    lit = mix(lit, reflCol * mix(0.42, 1.0, vehShadow), clamp(fres * wet, 0.0, isSidewalk ? 0.36 : 0.88));
   }
+  lit *= mix(0.45, 1.0, vehShadow);
   if (uDustMode > 0.1 && isSidewalk) {
     lit += uKeyWarm * uDustMode * 0.022;
   }
@@ -3828,6 +3789,168 @@ void main() {
   fragColor = vec4(ao, ao, ao, 1.0);
 }`;
 
+/* ------------------- PASS 1B3: DEDICATED 3-ARCHETYPE VEHICLES (MRT) ------ */
+const VEHICLES_FS = `#version 300 es
+precision highp float;
+layout(location = 0) out vec4 outCol;
+layout(location = 1) out vec4 outDepth;
+in vec2 vUv;
+
+uniform sampler2D uBaseTex;
+uniform sampler2D uGBuf0;
+uniform sampler2D uTexMetD;
+uniform sampler2D uTexMetN;
+
+uniform vec2  uRes;
+uniform float uTime;
+uniform vec3  uCamPos;
+uniform mat3  uCamMat;
+uniform float uTanHalfFov;
+uniform int   uMaxCells;
+
+uniform vec3  uSkyHor;
+uniform vec3  uFogCol;
+uniform vec3  uKeyWarm;
+uniform vec3  uKeyCool;
+uniform vec3  uSignAlt;
+
+uniform float uSmog;
+uniform float uWetness;
+uniform float uDustMode;
+uniform float uFlybyPhase;
+uniform float uFlybyStrength;
+` + GLSL_COMMON + `
+// Exact box slab helper returning (tN, tF) and outward hit normal
+vec2 boxHit(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax, out vec3 nHit) {
+  vec3 inv = 1.0 / vec3(
+    abs(rd.x) < 1e-5 ? (rd.x < 0.0 ? -1e-5 : 1e-5) : rd.x,
+    abs(rd.y) < 1e-5 ? (rd.y < 0.0 ? -1e-5 : 1e-5) : rd.y,
+    abs(rd.z) < 1e-5 ? (rd.z < 0.0 ? -1e-5 : 1e-5) : rd.z
+  );
+  vec3 t0 = (bmin - ro) * inv;
+  vec3 t1 = (bmax - ro) * inv;
+  vec3 tmin = min(t0, t1);
+  vec3 tmax = max(t0, t1);
+  float tN = max(max(tmin.x, tmin.y), tmin.z);
+  float tF = min(min(tmax.x, tmax.y), tmax.z);
+  vec3 sgn = vec3(inv.x < 0.0 ? 1.0 : -1.0, inv.y < 0.0 ? 1.0 : -1.0, inv.z < 0.0 ? 1.0 : -1.0);
+  if (tmin.x >= tmin.y && tmin.x >= tmin.z) nHit = vec3(sgn.x, 0.0, 0.0);
+  else if (tmin.y >= tmin.z) nHit = vec3(0.0, sgn.y, 0.0);
+  else nHit = vec3(0.0, 0.0, sgn.z);
+  return vec2(tN, tF);
+}
+
+void toLocal(vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, out vec3 lp, out vec3 ld) {
+  lp = ro - center;
+  ld = rd;
+  lp.xz = rot2(-yaw) * lp.xz; ld.xz = rot2(-yaw) * ld.xz;
+  lp.yz = rot2(-pitch) * lp.yz; ld.yz = rot2(-pitch) * ld.yz;
+  lp.xy = rot2(-bank) * lp.xy; ld.xy = rot2(-bank) * ld.xy;
+}
+
+vec3 shadeVehPBR(vec3 hp, vec3 n, vec3 ld, vec3 baseTint, float rough, float wet, float isGlass, float dist) {
+  vec4 md, mn;
+  float uvA = abs(n.x) > 0.55 ? hp.z : hp.x;
+  float uvB = abs(n.y) > 0.55 ? hp.z : hp.y;
+  md = texture(uTexMetD, vec2(uvA, uvB) * 0.48);
+  mn = texture(uTexMetN, vec2(uvA, uvB) * 0.48);
+  vec3 T = abs(n.x) > 0.55 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+  vec3 B = abs(n.y) > 0.55 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+  vec3 N = isGlass > 0.5 ? n : normalize(n + (T * (mn.x * 2.0 - 1.0) + B * (mn.y * 2.0 - 1.0)) * 0.14);
+  vec3 V = -ld;
+  float ndv = max(0.0, dot(N, V));
+  float f0 = isGlass > 0.5 ? 0.08 : 0.055;
+  float fres = f0 + (isGlass > 0.5 ? 0.80 : 0.62) * pow(1.0 - ndv, isGlass > 0.5 ? 2.6 : 3.6);
+  vec3 R = reflect(ld, N);
+  float underDark = smoothstep(-0.65, 0.15, n.y);
+  vec3 envUp = mix(uFogCol * 0.45, uSkyHor * 1.15, clamp(R.y * 1.4, 0.0, 1.0));
+  vec3 envSide = mix(uKeyCool * 0.42, uKeyWarm * 0.36, smoothstep(-0.4, 0.4, R.x));
+  vec3 env = mix(envSide, envUp, clamp(abs(R.y), 0.0, 1.0)) * (0.14 + 0.86 * underDark);
+  // Crisp wet clearcoat spec highlight from overhead sodium lamps
+  vec3 Ltop = normalize(vec3(0.28, 0.88, -0.32));
+  vec3 H = normalize(V + Ltop);
+  float a2 = pow(mix(rough, 0.06, wet * 0.72), 4.0);
+  float ndh = max(0.0, dot(N, H));
+  float den = ndh * ndh * (a2 - 1.0) + 1.0;
+  float spec = min((a2 / max(0.0005, PI * den * den)) * max(0.0, dot(N, Ltop)) * 0.22, 4.0);
+  float panelTone = isGlass > 0.5 ? 1.0 : (0.72 + 0.56 * md.r);
+  vec3 col = baseTint * panelTone * (0.18 + 0.82 * underDark) + env * fres * (0.35 + 0.65 * wet) + mix(uKeyWarm, vec3(0.95, 0.98, 1.0), 0.45) * spec * (0.35 + 0.65 * wet);
+  return col;
+}
+
+vec3 applyVehFog(vec3 col, float dist, float worldY) {
+  float heightFalloff = exp(-max(0.0, worldY) * 0.025);
+  float smogDensity = (0.0074 + 0.0052 * uDustMode) * uSmog;
+  float fogAmt = clamp(1.0 - exp(-max(0.0, dist - 12.0) * smogDensity * (0.40 + 0.80 * heightFalloff)), 0.0, 0.96);
+  return mix(col, uFogCol, fogAmt);
+}
+
+// Placeholder multi-part hull for v31 pipeline & depth-handoff verification (upgraded in v32, v33, v34!)
+bool evalVehiclePlaceholder(
+  vec3 ro, vec3 rd, vec3 center, float yaw, float pitch, float bank, float vType, bool policeLights,
+  inout float bestT, inout vec3 outCol
+) {
+  vec3 lp, ld;
+  toLocal(ro, rd, center, yaw, pitch, bank, lp, ld);
+  float b = dot(lp, ld), c = dot(lp, lp) - 13.5;
+  if (b * b - c < 0.0 && c > 0.0) return false;
+  vec3 n0;
+  vec2 bh = boxHit(lp, ld, vec3(-1.05, 0.12, -2.35), vec3(1.05, 0.72, 2.35), n0);
+  if (bh.x <= 0.1 || bh.x >= bh.y || bh.x >= bestT) return false;
+  float t = bh.x;
+  vec3 hp = lp + ld * t;
+  vec3 col = shadeVehPBR(hp, n0, ld, vec3(0.012, 0.015, 0.020), 0.34, uWetness * (1.0 - uDustMode * 0.88), 0.0, t);
+  if (n0.z > 0.5 && abs(hp.y - 0.50) < 0.04 && abs(hp.x) < 0.88) col += uSignAlt * 3.8;
+  if (n0.z < -0.5 && abs(hp.y - 0.40) < 0.045 && abs(abs(hp.x) - 0.68) < 0.22) col += mix(uKeyCool, vec3(1.0), 0.6) * 3.6;
+  outCol = applyVehFog(col, t, center.y + hp.y);
+  bestT = t;
+  return true;
+}
+
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  vec3 baseCol = texelFetch(uBaseTex, px, 0).rgb;
+  float bestT = texelFetch(uGBuf0, px, 0).x;
+  vec3 col = baseCol;
+
+  vec2 ndc = (vUv * 2.0 - 1.0);
+  ndc.x *= uRes.x / max(1.0, uRes.y);
+  vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
+  vec3 ro = uCamPos;
+
+  // Deterministic curbside parked vehicles (synced with SHADE_ROAD_FS contact shadows & pools!)
+  float iz0 = floor(ro.z / CELL_Z);
+  for (int i = -1; i <= 3; i++) {
+    float dz = rd.z > 0.25 ? float(i) : -float(i);
+    float iz = iz0 + dz;
+    float wz = wrapIZ(int(iz));
+    float sRoll = hash11(wz * 5.73 + 2.1);
+    if (sRoll < 0.22) continue;
+    float side = sRoll > 0.61 ? 1.0 : -1.0;
+    float sz = iz * CELL_Z + 17.0 + (hash11(wz * 11.3) - 0.5) * 5.2;
+    if (abs(sz - 950.0) < 12.0 || (side < 0.0 && abs(sz - 964.0) < 9.0)) continue;
+    float sx = side * 5.38;
+    float vType = floor(hash11(wz * 17.13 + 3.7) * 3.0);
+    float yaw = (side > 0.0 ? 0.0 : PI) + (hash11(wz * 23.7) - 0.5) * 0.08;
+    float hover = (vType > 0.5 && vType < 1.5) ? 0.0 : (0.14 + 0.02 * sin(uTime * 1.9 + wz * 3.1));
+    evalVehiclePlaceholder(ro, rd, vec3(sx, hover, sz), yaw, 0.0, 0.0, vType, false, bestT, col);
+  }
+
+  // Hero banking flyer (flanking corridor so it never parks awkwardly across Joi's face!)
+  vec3 heroPos = vec3(5.2 + sin(uTime * 0.28) * 1.1, 24.5 + sin(uTime * 0.52) * 1.2, ro.z - 54.0 - 16.0 * sin(uTime * 0.17));
+  evalVehiclePlaceholder(ro, rd, heroPos, cos(uTime * 0.28) * 0.12, -0.03, -cos(uTime * 0.28) * 0.24, 0.0, false, bestT, col);
+
+  // E-key Police Interceptor low-pass flyby
+  if (uFlybyStrength > 0.02) {
+    float fu = uFlybyPhase;
+    vec3 fPos = vec3(sin(fu * PI * 2.0) * 2.1, 6.2 + pow((fu - 0.35) * 2.1, 2.0) * 6.5, ro.z + mix(28.0, -145.0, fu));
+    evalVehiclePlaceholder(ro, rd, fPos, cos(fu * PI * 2.0) * 0.25, -0.08, -cos(fu * PI * 2.0) * 0.32, 0.0, true, bestT, col);
+  }
+
+  outCol = vec4(max(col, vec3(0.0)), 1.0);
+  outDepth = vec4(bestT, 0.0, 0.0, 1.0);
+}`;
+
 /* ------------------- PASS 1C: VOLUMETRICS, JOI, CABLES & RAIN ----------- */
 const ATMO_FS = `#version 300 es
 precision highp float;
@@ -3835,7 +3958,7 @@ in vec2 vUv;
 out vec4 fragColor;
 
 uniform sampler2D uBaseTex;
-uniform sampler2D uGBuf0;
+uniform sampler2D uDepthTex;
 uniform sampler2D uTexCloud;
 
 uniform vec2  uRes;
@@ -4218,89 +4341,7 @@ vec3 evalCatenaryCables(vec3 ro, vec3 rd, float maxT, inout float cableMask) {
   return cableCol;
 }
 
-/* Solid Raytraced Beveled Syd Mead Hero Banking Spinner (Ref 2 & Ref 4!) */
-bool evalSolidHeroSpinner(
-  vec3 ro, vec3 rd, vec3 center, float yaw, float bank, bool policeBar,
-  inout float bestT, inout vec3 outCol
-) {
-  vec3 lp = ro - center;
-  vec3 ld = rd;
-  // Transform ray into Spinner local frame (yaw around Y, bank around Z)
-  lp.xz = rot2(-yaw) * lp.xz; ld.xz = rot2(-yaw) * ld.xz;
-  lp.xy = rot2(-bank) * lp.xy; ld.xy = rot2(-bank) * ld.xy;
-
-  // Quick bounding sphere reject
-  float b = dot(lp, ld);
-  float c = dot(lp, lp) - 10.5;
-  if (b * b - c < 0.0 && c > 0.0) return false;
-
-  float tN = -1e9, tF = bestT;
-  vec3 nHit = vec3(0.0, 1.0, 0.0);
-  // Sculpted dark brutalist wedge body (5.0m long, 2.2m wide, aggressive twin front fenders!)
-  clipPlane(lp, ld, vec3(-1.08, 0.0, 0.0), vec3(-1.0,  0.14,  0.0), tN, tF, nHit);
-  clipPlane(lp, ld, vec3( 1.08, 0.0, 0.0), vec3( 1.0,  0.14,  0.0), tN, tF, nHit);
-  clipPlane(lp, ld, vec3( 0.0, -0.34, 0.0), vec3( 0.0, -1.0,  0.0), tN, tF, nHit);
-  clipPlane(lp, ld, vec3( 0.0,  0.34, 0.0), vec3( 0.0,  1.0,  0.0), tN, tF, nHit);
-  clipPlane(lp, ld, vec3( 0.0,  0.05, -2.55), normalize(vec3(0.0, 0.62, -0.78)), tN, tF, nHit);
-  clipPlane(lp, ld, vec3( 0.0,  0.0,  -2.62), vec3(0.0, 0.0, -1.0), tN, tF, nHit);
-  clipPlane(lp, ld, vec3( 0.0,  0.0,   2.42), normalize(vec3(0.0, -0.20, 0.98)), tN, tF, nHit);
-
-  float cN = -1e9, cF = bestT;
-  vec3 cnHit = vec3(0.0, 1.0, 0.0);
-  clipPlane(lp, ld, vec3(-0.78, 0.34, 0.0), normalize(vec3(-0.90, 0.42, 0.0)), cN, cF, cnHit);
-  clipPlane(lp, ld, vec3( 0.78, 0.34, 0.0), normalize(vec3( 0.90, 0.42, 0.0)), cN, cF, cnHit);
-  clipPlane(lp, ld, vec3( 0.0,  0.28, 0.0), vec3(0.0, -1.0, 0.0), cN, cF, cnHit);
-  clipPlane(lp, ld, vec3( 0.0,  0.78, 0.0), vec3(0.0,  1.0, 0.0), cN, cF, cnHit);
-  clipPlane(lp, ld, vec3( 0.0,  0.28, -1.72), normalize(vec3(0.0, 0.78, -0.62)), cN, cF, cnHit);
-  clipPlane(lp, ld, vec3( 0.0,  0.28,  2.05), normalize(vec3(0.0, 0.72,  0.69)), cN, cF, cnHit);
-
-  bool hitBody = (tN > 0.2 && tN < tF);
-  bool hitCan  = (cN > 0.2 && cN < cF);
-  if (!hitBody && !hitCan) return false;
-
-  bool isGlass = hitCan && (!hitBody || cN < tN);
-  float t = isGlass ? cN : tN;
-  if (t >= bestT) return false;
-  vec3 hp = lp + ld * t;
-  vec3 n = normalize(isGlass ? cnHit : nHit);
-
-  // Dark obsidian-gunmetal wet finish — pitch-dark underside so Spinner NEVER looks like a pale flying plank!
-  float fres = 0.07 + (isGlass ? 0.68 : 0.48) * pow(1.0 - max(0.0, dot(n, -ld)), isGlass ? 2.4 : 3.4);
-  vec3 env = mix(uKeyCool * 0.30 + uFogCol * 0.55, uKeyWarm * 0.38, smoothstep(-0.3, 0.6, reflect(ld, n).x)) * (n.y < -0.45 ? 0.12 : (0.38 + 0.62 * max(0.0, n.y)));
-  vec3 seam = vec3(1.0 - 0.42 * smoothstep(0.03, 0.0, abs(fract(hp.z * 0.65) - 0.5)));
-  vec3 col = (isGlass ? vec3(0.002, 0.003, 0.006) : vec3(0.004, 0.005, 0.008)) * seam + env * fres;
-  // Twin recessed circular belly anti-grav hover-thruster glow vents (razor-tight cinema cores!)
-  if (!isGlass && n.y < -0.55) {
-    float vL = exp(-dot(hp.xz - vec2(-0.56, 1.05), hp.xz - vec2(-0.56, 1.05)) * 34.0);
-    float vR = exp(-dot(hp.xz - vec2( 0.56, 1.05), hp.xz - vec2( 0.56, 1.05)) * 34.0);
-    float vF = exp(-dot(hp.xz - vec2( 0.0, -1.45), hp.xz - vec2( 0.0, -1.45)) * 42.0);
-    col += vec3(0.28, 0.72, 1.0) * (vL + vR) * 1.15 + vec3(0.85, 0.92, 1.0) * vF * 0.85;
-  }
-  // Twin glowing amber/white rear thruster bells (+Z) & crisp crimson tailbar!
-  if (!isGlass && n.z > 0.55) {
-    float thrL = exp(-dot(hp.xy - vec2(-0.62, -0.04), hp.xy - vec2(-0.62, -0.04)) * 58.0);
-    float thrR = exp(-dot(hp.xy - vec2( 0.62, -0.04), hp.xy - vec2( 0.62, -0.04)) * 58.0);
-    col += mix(uKeyWarm, vec3(1.0, 0.92, 0.78), 0.45) * (thrL + thrR) * 3.6;
-    if (abs(hp.y - 0.16) < 0.036 && abs(hp.x) < 0.90) col += uSignAlt * 3.8;
-  }
-  // Blazing twin front headlamp slits (-Z)
-  if (!isGlass && n.z < -0.45 && abs(hp.y - 0.02) < 0.05 && abs(abs(hp.x) - 0.66) < 0.28) {
-    col += vec3(0.92, 0.97, 1.0) * 4.8;
-  }
-  // Side cyan/amber cabin clearance trim (Ref 2 & Ref 4!)
-  if (!isGlass && abs(n.x) > 0.6 && abs(hp.y + 0.08) < 0.04 && abs(hp.z) < 1.6) {
-    col += (policeBar ? vec3(0.25, 0.78, 1.0) : uKeyWarm) * 1.4;
-  }
-  // Roof alternating red/blue police strobe bar on E-key flyby interceptor
-  if (policeBar && isGlass && n.y > 0.6 && abs(hp.z + 0.1) < 0.18 && abs(hp.x) < 0.52) {
-    float strobe = sin(uTime * 28.0);
-    col += (strobe > 0.0 ? vec3(1.0, 0.14, 0.22) : vec3(0.14, 0.58, 1.0)) * 5.5;
-  }
-  float smogS = clamp(1.0 - exp(-max(0.0, t - 10.0) * 0.0072 * uSmog), 0.0, 0.85);
-  outCol = mix(col, uFogCol * 0.95, smogS);
-  bestT = t;
-  return true;
-}
+/* Solid Hero Banking Spinners moved to dedicated VEHICLES_FS pass (v31). */
 
 vec3 evalRainOrDust(vec2 uv, float maxT) {
   if (uExtrasOn < 0.5 || uRain < 0.02) return vec3(0.0);
@@ -4353,7 +4394,7 @@ vec3 evalRainOrDust(vec2 uv, float maxT) {
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec3 col = texelFetch(uBaseTex, px, 0).rgb;
-  float hitT = texelFetch(uGBuf0, px, 0).x;
+  float hitT = texelFetch(uDepthTex, px, 0).x;
 
   vec2 ndc = (vUv * 2.0 - 1.0);
   ndc.x *= uRes.x / max(1.0, uRes.y);
@@ -4364,21 +4405,7 @@ void main() {
   float cableMask = 0.0;
   vec3 cableCol = evalCatenaryCables(ro, rd, hitT, cableMask);
   col = mix(col, cableCol, cableMask * 0.90);
-  // Solid raytraced ambient canyon Hero Banking Spinner (Ref 2 & Ref 4!) + solid E-key Police Spinner!
-  float spBestT = hitT;
-  vec3 spSolidCol = col;
-  vec3 heroPos = vec3(sin(uTime * 0.34) * 3.8, 25.4 + sin(uTime * 0.58) * 1.4, ro.z - 52.0 - 18.0 * sin(uTime * 0.19));
-  if (evalSolidHeroSpinner(ro, rd, heroPos, cos(uTime * 0.34) * 0.22, -cos(uTime * 0.34) * 0.28, false, spBestT, spSolidCol)) {
-    col = spSolidCol;
-  }
-  if (uFlybyStrength > 0.02) {
-    float fu = uFlybyPhase;
-    vec3 fPos = vec3(sin(fu * PI * 2.0) * 2.1, 6.2 + pow((fu - 0.35) * 2.1, 2.0) * 6.5, ro.z + mix(28.0, -145.0, fu));
-    if (evalSolidHeroSpinner(ro, rd, fPos, cos(fu * PI * 2.0) * 0.25, -cos(fu * PI * 2.0) * 0.32, true, spBestT, spSolidCol)) {
-      col = spSolidCol;
-    }
-  }
-  col += evalSpinners(ro, rd, spBestT);
+  col += evalSpinners(ro, rd, hitT);
   col += integrateVolumetrics(ro, rd, hitT);
   col += evalRainOrDust(vUv, hitT);
 
@@ -4634,7 +4661,7 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
   }
 }
 
-let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, progShadeRoad = null, progAtmo = null;
+let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, progShadeRoad = null, progVehicles = null, progAtmo = null;
 let progTemporal = null, progBloomDown = null, progBloomUp = null, progComposite = null;
 let vao = null;
 let texConcD = null, texConcN = null, texMetD = null, texMetN = null;
@@ -4968,7 +4995,38 @@ function createGBufferMRT(w, h) {
   return { fb, tex0: texes[0], tex1: texes[1], tex2: texes[2], w, h };
 }
 
-let fboGBuf = null, fboAO = null, fboAOBlur = null, fboBase = null, fboLit = null, fboScene = null, fboAccumA = null, fboAccumB = null;
+function createVehMRT(w, h) {
+  const specs = [
+    { fmt: useHDR ? gl.RGBA16F : gl.RGBA8, type: useHDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE },
+    { fmt: extColorFloat ? gl.RGBA32F : gl.RGBA16F, type: extColorFloat ? gl.FLOAT : gl.HALF_FLOAT }
+  ];
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  const texes = [];
+  for (let i = 0; i < specs.length; i++) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, specs[i].fmt, w, h, 0, gl.RGBA, specs[i].type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, tex, 0);
+    texes.push(tex);
+  }
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    texes.forEach(t => gl.deleteTexture(t));
+    gl.deleteFramebuffer(fb);
+    return null;
+  }
+  return { fb, tex0: texes[0], tex1: texes[1], w, h };
+}
+
+let fboGBuf = null, fboAO = null, fboAOBlur = null, fboBase = null, fboLit = null, fboVeh = null, fboScene = null, fboAccumA = null, fboAccumB = null;
 let bloomDown = [], bloomUp = [];
 let accumToggle = false;
 let rtW = 0, rtH = 0;
@@ -4980,6 +5038,12 @@ function destroyRTs() {
     gl.deleteTexture(fboGBuf.tex2);
     gl.deleteFramebuffer(fboGBuf.fb);
     fboGBuf = null;
+  }
+  if (fboVeh) {
+    gl.deleteTexture(fboVeh.tex0);
+    gl.deleteTexture(fboVeh.tex1);
+    gl.deleteFramebuffer(fboVeh.fb);
+    fboVeh = null;
   }
   [fboAO, fboAOBlur, fboBase, fboLit, fboScene, fboAccumA, fboAccumB, ...bloomDown, ...bloomUp].forEach(rt => {
     if (!rt) return;
@@ -5010,6 +5074,8 @@ function rebuildRTs(w, h) {
   fboAOBlur = createRT(Math.max(80, w >> 1), Math.max(50, h >> 1), false);
   fboGBuf = createGBufferMRT(w, h);
   if (!fboGBuf) throw new Error('WebGL 2 MRT G-Buffer framebuffer incomplete');
+  fboVeh = createVehMRT(w, h);
+  if (!fboVeh) throw new Error('WebGL 2 MRT Vehicle framebuffer incomplete');
   fboAccumA = createRT(w, h, useHDR);
   fboAccumB = createRT(w, h, useHDR);
 
@@ -5951,17 +6017,49 @@ function renderFrame(now) {
   gl.uniform1f(uRD.uFlybyStrength, state.flybyStrength);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+  /* ---- PASS 1B3: DEDICATED 3-ARCHETYPE VEHICLES (MRT) ---- */
+  const uV = progVehicles.uniforms;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboVeh.fb);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  gl.viewport(0, 0, rtW, rtH);
+  gl.useProgram(progVehicles.program);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboLit.tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboGBuf.tex0);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texMetD);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texMetN);
+  gl.uniform1i(uV.uBaseTex, 0);
+  gl.uniform1i(uV.uGBuf0, 1);
+  gl.uniform1i(uV.uTexMetD, 2);
+  gl.uniform1i(uV.uTexMetN, 3);
+  gl.uniform2f(uV.uRes, rtW, rtH);
+  gl.uniform1f(uV.uTime, state.simTime);
+  gl.uniform3f(uV.uCamPos, finalX, finalAlt, state.worldZ);
+  gl.uniformMatrix3fv(uV.uCamMat, false, camMat);
+  gl.uniform1f(uV.uTanHalfFov, tanHalfFov);
+  gl.uniform1i(uV.uMaxCells, budgets.cells);
+  gl.uniform3fv(uV.uSkyHor, pal.skyHor);
+  gl.uniform3fv(uV.uFogCol, pal.fogCol);
+  gl.uniform3fv(uV.uKeyWarm, pal.keyWarm);
+  gl.uniform3fv(uV.uKeyCool, pal.keyCool);
+  gl.uniform3fv(uV.uSignAlt, pal.signAlt);
+  gl.uniform1f(uV.uSmog, state.smog);
+  gl.uniform1f(uV.uWetness, state.wetness * pal.wetMul);
+  gl.uniform1f(uV.uDustMode, pal.dustMode);
+  gl.uniform1f(uV.uFlybyPhase, state.flybyPhase > 0 ? (1.0 - state.flybyPhase / 12.0) : 0.0);
+  gl.uniform1f(uV.uFlybyStrength, state.flybyStrength);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
   /* ---- PASS 1C: VOLUMETRICS, JOI, CABLES & RAIN ---- */
   const uA = progAtmo.uniforms;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fb);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
   gl.viewport(0, 0, rtW, rtH);
   gl.useProgram(progAtmo.program);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboLit.tex);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboGBuf.tex0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex1);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texCloudNoise);
   gl.uniform1i(uA.uBaseTex, 0);
-  gl.uniform1i(uA.uGBuf0, 1);
+  gl.uniform1i(uA.uDepthTex, 1);
   gl.uniform1i(uA.uTexCloud, 2);
   gl.uniform2f(uA.uRes, rtW, rtH);
   gl.uniform1f(uA.uTime, state.simTime);
@@ -6091,6 +6189,7 @@ function boot() {
     { key: 'ssaoBlur',  name: 'SSAO_BLUR_FS',  src: SSAO_BLUR_FS },
     { key: 'shade',     name: 'SHADE_FS',      src: SHADE_FS },
     { key: 'shadeRoad', name: 'SHADE_ROAD_FS', src: SHADE_ROAD_FS },
+    { key: 'vehicles',  name: 'VEHICLES_FS',   src: VEHICLES_FS },
     { key: 'atmo',      name: 'ATMO_FS',       src: ATMO_FS },
     { key: 'temporal',  name: 'TEMPORAL_FS',   src: TEMPORAL_FS },
     { key: 'bloomDown', name: 'BLOOM_DOWN_FS', src: BLOOM_DOWN_FS },
@@ -6107,6 +6206,7 @@ function boot() {
         progSSAOBlur  = progs.ssaoBlur;
         progShade     = progs.shade;
         progShadeRoad = progs.shadeRoad;
+        progVehicles  = progs.vehicles;
         progAtmo      = progs.atmo;
         progTemporal  = progs.temporal;
         progBloomDown = progs.bloomDown;
