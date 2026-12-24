@@ -1327,6 +1327,76 @@ void main() {
   fragColor = vec4(albedo, rough, ao, height);
 }`;
 
+// Dark Facade Data (1024x1024): Obsidian/charcoal brutalist basalt & blackened anodized rainscreen cassettes!
+// R=albedo (dark charcoal), G=roughness (satin-to-matte), B=cavityAO, A=height (shadow-gaps, flutes, fasteners)
+const BAKE_DARK_FACADE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+` + BAKE_COMMON + `
+void main() {
+  vec2 uv = vUv;
+  // Staggered monolithic rainscreen cassettes (2 cols x 4 rows per tile, running bond!)
+  float rowId = floor(uv.y * 4.0);
+  float stagger = mod(rowId, 2.0) * 0.5;
+  vec2 pUv = vec2(uv.x * 2.0 + stagger, uv.y * 4.0);
+  vec2 pId = floor(pUv);
+  vec2 pf  = fract(pUv);
+
+  // Subtle per-panel obsidian-to-graphite tonal variation (prevents flat solid black slabs!)
+  float pHash = h21(mod(pId, vec2(2.0, 4.0)) + vec2(7.3, 19.1));
+  float panelTone = 0.72 + 0.56 * pHash;
+
+  // Deep crisp shadow-gap reveal joints + chamfered bevel shoulders that catch wet neon glints!
+  float dEdgeX = min(pf.x, 1.0 - pf.x);
+  float dEdgeY = min(pf.y, 1.0 - pf.y);
+  float seam = max(smoothstep(0.022, 0.005, dEdgeX), smoothstep(0.032, 0.008, dEdgeY));
+  float bevel = max(smoothstep(0.060, 0.020, dEdgeX) * step(0.018, dEdgeX),
+                    smoothstep(0.082, 0.028, dEdgeY) * step(0.026, dEdgeY));
+
+  // Alternating horizontal courses: subtle vertical fluted basalt stone vs smooth satin anodized plate!
+  float isFluted = mod(rowId, 2.0);
+  float fluteWave = 0.5 + 0.5 * sin(uv.x * 6.2831853 * 36.0);
+  float fluteMask = isFluted * (1.0 - seam) * smoothstep(0.04, 0.14, dEdgeY);
+  float microGrain = pFbm(uv, 16.0, 5);
+  float satinBrush = pFbm(vec2(uv.x * 0.5, uv.y * 6.0), 16.0, 4);
+  vec2 wBasalt = pWorley(uv, 36.0);
+  vec2 wFine   = pWorley(uv + 0.23, 72.0);
+  float pore = smoothstep(0.16, 0.03, wFine.x) * step(0.62, h21(floor(uv * 72.0)));
+
+  // Crisp recessed corner fastener / hex-bolt pockets inside each cassette corner
+  vec2 cLocal = vec2(min(pf.x, 1.0 - pf.x), min(pf.y, 1.0 - pf.y));
+  float studD = length((cLocal - vec2(0.068, 0.115)) * vec2(1.0, 0.58));
+  float studPocket = smoothstep(0.022, 0.009, studD);
+  float studHead   = smoothstep(0.011, 0.004, studD);
+
+  // Acid-rain vertical sheen & dark soot runoff streaking directly beneath horizontal shadow gaps
+  float streakN = pFbm(vec2(uv.x, uv.y * 0.25), 14.0, 5);
+  float drip = smoothstep(0.45, 0.0, pf.y) * smoothstep(0.30, 0.78, streakN) * (1.0 - seam);
+  float macroVar = pFbm(uv, 4.0, 5);
+
+  float height = clamp(
+    0.58 + (macroVar - 0.5) * 0.14 + (microGrain - 0.5) * 0.10 +
+    (wBasalt.x - 0.4) * 0.08 + bevel * 0.16 +
+    fluteMask * (fluteWave - 0.5) * 0.26 -
+    seam * 0.48 - studPocket * 0.26 + studHead * 0.34 - pore * 0.16,
+    0.0, 1.0
+  );
+  // Deep dark charcoal-obsidian albedo (0.14..0.52) with crisp architectural contrast
+  float albedo = clamp(
+    (0.28 + macroVar * 0.16 + microGrain * 0.08) * panelTone *
+    (0.92 + 0.14 * satinBrush) * (1.0 - 0.68 * seam) *
+    (1.0 + 0.18 * bevel) * (1.0 - 0.22 * fluteMask * (1.0 - fluteWave)) *
+    (1.0 - 0.30 * drip) * (1.0 - 0.28 * pore) *
+    (1.0 - 0.45 * studPocket + 0.52 * studHead),
+    0.05, 0.72
+  );
+  float ao = clamp(1.0 - seam * 0.68 - fluteMask * (1.0 - fluteWave) * 0.28 - studPocket * 0.48 - pore * 0.24 - (1.0 - macroVar) * 0.14, 0.12, 1.0);
+  // Satin-to-matte dark stone/anodized roughness (anodized plates smoother, fluted basalt slightly rougher)
+  float rough = clamp(mix(0.36, 0.54, isFluted) + (microGrain - 0.5) * 0.14 - bevel * 0.10 - drip * 0.18 - studHead * 0.18, 0.20, 0.76);
+  fragColor = vec4(albedo, rough, ao, height);
+}`;
+
 // Metal Data (1024x1024): R=albedo, G=roughness, B=cavityAO, A=height (brushed steel + rivets + rust)
 const BAKE_METAL_FS = `#version 300 es
 precision highp float;
@@ -2137,13 +2207,14 @@ uniform sampler2D uGBuf1;
 uniform sampler2D uGBuf2;
 uniform sampler2D uTexConcD;
 uniform sampler2D uTexConcN;
+uniform sampler2D uTexDarkD;
+uniform sampler2D uTexDarkN;
 uniform sampler2D uTexMetD;
 uniform sampler2D uTexMetN;
 uniform sampler2D uTexRGD;
 uniform sampler2D uTexRGN;
 uniform sampler2D uTexAO;
 uniform sampler2D uTexSigns;
-uniform sampler2D uTexJoi;
 
 uniform vec2  uRes;
 uniform float uTime;
@@ -2180,6 +2251,22 @@ void sampleConcretePBR(vec2 uvWorld, out vec4 dOut, out vec4 nOut) {
   dOut = vec4(mix(d0.r, d0.r * (0.62 + 0.76 * d1.r), 0.72), mix(d0.g, d1.g, 0.35), min(d0.b, mix(1.0, d1.b, 0.55)), d0.a);
   nOut = mix(n0, n1, blend * 0.25);
   nOut.xy = n0.xy * 0.78 + n1.xy * 0.22;
+}
+/* Deterministic ~50% dark charcoal-obsidian basalt/anodized cladding vs light weathered concrete! */
+float isDarkBuilding(vec2 cell, float arch) {
+  return step(0.46, hash12(cell * 4.71 + vec2(1.9, 8.3) + arch * 0.17));
+}
+void sampleDarkFacadePBR(vec2 uvWorld, out vec4 dOut, out vec4 nOut) {
+  vec2 uv0 = uvWorld * 0.21; // ~4.75m monolithic rainscreen cassette tile
+  vec2 uv1 = uvWorld * 0.068 + vec2(0.41, 0.29); // macro tonal breakup
+  vec4 d0 = texture(uTexDarkD, uv0);
+  vec4 d1 = texture(uTexDarkD, uv1);
+  vec4 n0 = texture(uTexDarkN, uv0);
+  vec4 n1 = texture(uTexDarkN, uv1);
+  float blend = smoothstep(0.24, 0.76, d1.r * 2.2);
+  dOut = vec4(d0.r * (0.72 + 0.90 * d1.r), mix(d0.g, d1.g, 0.32), min(d0.b, mix(1.0, d1.b, 0.52)), d0.a);
+  nOut = mix(n0, n1, blend * 0.18);
+  nOut.xy = n0.xy * 0.84 + n1.xy * 0.16;
 }
 void sampleMetalPBR(vec2 uvWorld, out vec4 dOut, out vec4 nOut) {
   vec2 uv0 = uvWorld * 0.30;
@@ -2497,6 +2584,25 @@ void evalConcreteMicroPBR(
   roughness = mix(roughness, 0.06, clamp(rivMask + splashWet * wet * 0.62, 0.0, 1.0));
   roughness = mix(roughness, 0.88, uDustMode * 0.90);
 }
+/* GPU-synthesized 1024x1024 dark charcoal-obsidian basalt & blackened anodized cladding PBR */
+void evalDarkFacadeMicroPBR(
+  vec2 uv, float fu, float fv, float dist, float wet,
+  out float albedoMul, out vec2 normalPerturb, out float roughness, out float rivMask, out float curvEdge
+) {
+  vec4 d, nTex;
+  sampleDarkFacadePBR(uv, d, nTex);
+  float aa = smoothstep(58.0, 7.0, dist);
+  float flow = texture(uTexDarkN, vec2(fu * 0.38 + sin(fv * 0.22) * 0.018, fv * 0.08 + uTime * 0.024)).a;
+  float trickle = smoothstep(0.64, 0.90, texture(uTexRGD, vec2(fu * 0.62, fv * 0.14 + uTime * 0.08)).b) * aa;
+  rivMask = clamp(smoothstep(0.40, 0.78, nTex.a * 0.60 + flow * 0.48) * 0.88 + trickle * 0.44, 0.0, 1.0) * wet;
+  normalPerturb = (nTex.xy * 2.0 - 1.0) * (0.92 * aa + 0.22);
+  curvEdge = smoothstep(0.54, 0.84, nTex.b);
+  float splashWet = smoothstep(3.4, 0.08, fv);
+  albedoMul = clamp(d.r * (0.42 + 0.58 * d.b) * (1.0 - 0.32 * splashWet) * (1.0 - 0.20 * rivMask) * 1.48, 0.08, 1.15);
+  roughness = mix(d.g, max(0.11, d.g * 0.42), wet * 0.80);
+  roughness = mix(roughness, 0.05, clamp(rivMask + splashWet * wet * 0.65, 0.0, 1.0));
+  roughness = mix(roughness, 0.78, uDustMode * 0.85);
+}
 
 vec3 shadeInteriorRoom(
   vec3 rOrig, vec3 rDir, vec2 winSpan, float cavDepth, float roomDepth,
@@ -2655,8 +2761,10 @@ vec3 shadeInteriorRoom(
 vec3 shadeBrutalistFacade(vec3 pos, vec3 n, vec3 rd, vec2 cell, vec3 bInfo, float dist) {
   float arch = bInfo.x;
   float hMain = bInfo.y;
-  // Base architectural palette differs cleanly per archetype!
-  vec3 concrete = arch < 0.5 ? vec3(0.030, 0.033, 0.038) :      // Arch 0: dark cast brutalist slate
+  float isDark = isDarkBuilding(cell, arch);
+  // Base architectural palette differs cleanly per archetype AND dark obsidian vs weathered gray concrete!
+  vec3 concrete = isDark > 0.5 ? (arch < 1.5 ? vec3(0.013, 0.015, 0.020) : vec3(0.011, 0.014, 0.019)) :
+                  arch < 0.5 ? vec3(0.030, 0.033, 0.038) :      // Arch 0: dark cast brutalist slate
                   arch < 1.5 ? vec3(0.038, 0.035, 0.032) :      // Arch 1: warm raw weathered limestone-concrete
                   arch < 2.5 ? vec3(0.028, 0.033, 0.040) :      // Arch 2: damp cool concrete slab
                                vec3(0.026, 0.030, 0.036);       // Arch 3: dark galvanized industrial steel
@@ -2690,10 +2798,15 @@ vec3 shadeBrutalistFacade(vec3 pos, vec3 n, vec3 rd, vec2 cell, vec3 bInfo, floa
   // Compute exterior lamp light ONCE per facade pixel and reuse across all branches!
   vec3 extLight = evalWallExteriorLight(pos, n);
 
-  // Full multi-scale board-formed concrete micro-PBR (wood grain, tie-rod divots, aggregate, rivulets)
-  float pbrAlbedo, pbrRough, rivMask;
+  // Dual-material architectural PBR: light weathered cast concrete vs dark obsidian/charcoal rainscreen cladding!
+  float pbrAlbedo, pbrRough, rivMask, curvEdgePre = 0.0;
   vec2 pbrBump;
-  evalConcreteMicroPBR(vec2(fu, fv), fu, fv, dist, wet, pbrAlbedo, pbrBump, pbrRough, rivMask);
+  if (isDark > 0.5) {
+    evalDarkFacadeMicroPBR(vec2(fu, fv), fu, fv, dist, wet, pbrAlbedo, pbrBump, pbrRough, rivMask, curvEdgePre);
+  } else {
+    evalConcreteMicroPBR(vec2(fu, fv), fu, fv, dist, wet, pbrAlbedo, pbrBump, pbrRough, rivMask);
+    curvEdgePre = smoothstep(0.56, 0.86, texture(uTexConcN, vec2(fu, fv) * 0.19).b);
+  }
   concrete *= pbrAlbedo;
 
   // Arch 3: corrugated vertical galvanized steel cladding sampled from texMetalData/Norm!
@@ -2903,8 +3016,7 @@ vec3 shadeBrutalistFacade(vec3 pos, vec3 n, vec3 rd, vec2 cell, vec3 bInfo, floa
     float groundAO = smoothstep(0.0, 2.2, fv);
     float sAO = texture(uTexAO, vUv).r;
     float aoMul = mix(0.40, 1.0, sAO);
-    vec4 concN4 = texture(uTexConcN, vec2(fu, fv) * 0.19);
-    float curvEdge = smoothstep(0.56, 0.86, concN4.b);
+    float curvEdge = curvEdgePre;
     float splashFilm = smoothstep(3.4, 0.08, fv) * wet;
     float clearcoatW = clamp(rivMask * 0.92 + splashFilm * 0.78, 0.0, 1.0) * (1.0 - uDustMode * 0.96);
     baseCol = concrete * (0.68 + 2.45 * extLight * (0.48 + 0.52 * max(0.0, dot(bN, normalize(vec3(0.0, 0.8, 0.0) + n))))) * edgeAO * aoMul;
@@ -2912,18 +3024,19 @@ vec3 shadeBrutalistFacade(vec3 pos, vec3 n, vec3 rd, vec2 cell, vec3 bInfo, floa
     // Subtle matte desert silt accumulation on upward-facing micro-normals in Vegas Dust!
     if (uDustMode > 0.08) {
       float silt = smoothstep(0.05, 0.65, bN.y * 0.5 + 0.5) * uDustMode;
-      baseCol = mix(baseCol, baseCol * 0.65 + uKeyWarm * vec3(0.052, 0.032, 0.014) * (0.4 + 0.6 * smoothstep(2.0, 32.0, fv)), silt * 0.75);
+      float siltStr = isDark > 0.5 ? 0.42 : 0.75; // preserve dark obsidian character in Vegas Dust!
+      baseCol = mix(baseCol, baseCol * 0.65 + uKeyWarm * vec3(0.052, 0.032, 0.014) * (0.4 + 0.6 * smoothstep(2.0, 32.0, fv)), silt * siltStr);
     }
-    // Dual-lobe clearcoat water film Fresnel + curvature edge-wear micro-glint
-    float fBase = 0.025 + 0.20 * pow(1.0 - max(0.0, dot(bN, viewDir)), 4.4);
+    // Dual-lobe clearcoat water film Fresnel + crisp satin bevel edge-wear glint (boosted on dark cladding!)
+    float fBase = (isDark > 0.5 ? 0.045 : 0.025) + (isDark > 0.5 ? 0.34 : 0.20) * pow(1.0 - max(0.0, dot(bN, viewDir)), 4.0);
     float fCoat = 0.02 + 0.88 * pow(1.0 - max(0.0, dot(bN, viewDir)), 3.0);
     vec3 R = reflect(rd, bN);
     vec3 envCol = mix(uSkyHor, uSkyTop, clamp(R.y * 1.4, 0.0, 1.0)) * 0.75 + uFogCol * 0.36;
-    baseCol += envCol * (fBase * (0.14 + 0.14 * curvEdge) + fCoat * clearcoatW * (arch > 2.5 ? 0.42 : 0.34));
+    baseCol += envCol * (fBase * (isDark > 0.5 ? (0.20 + 0.26 * curvEdge) : (0.14 + 0.14 * curvEdge)) + fCoat * clearcoatW * (isDark > 0.5 ? 0.50 : (arch > 2.5 ? 0.42 : 0.34)));
     bounceN = bN;
     bounceRough = mix(pbrRough, max(0.05, pbrRough * 0.35), clearcoatW);
-    bounceDiffCol = (concrete * 2.4 + vec3(0.004)) * edgeAO;
-    bounceSpecScale = (0.18 + 0.24 * curvEdge + 0.68 * clearcoatW) * (1.0 - 0.62 * uDustMode);
+    bounceDiffCol = (concrete * (isDark > 0.5 ? 2.1 : 2.4) + vec3(0.004)) * edgeAO;
+    bounceSpecScale = (isDark > 0.5 ? (0.30 + 0.42 * curvEdge + 0.82 * clearcoatW) : (0.18 + 0.24 * curvEdge + 0.68 * clearcoatW)) * (1.0 - 0.62 * uDustMode);
     caustScale = 0.45 + 0.55 * edgeAO;
     resolved = true;
   }
@@ -3166,8 +3279,9 @@ void main() {
       float wet4 = uWetness * (1.0 - uDustMode * 0.88);
       float fu4 = abs(h.n.x) > 0.5 ? p.z : p.x;
       bool isMet4 = part > 2.5;
-      vec3 baseM = isMet4 ? vec3(0.036, 0.041, 0.048) : (part > 1.5 ? vec3(0.034, 0.036, 0.041) : vec3(0.028, 0.031, 0.036));
-      float pA4, pR4, riv4;
+      float isDark4 = isDarkBuilding(h.cell, h.bInfo.x);
+      vec3 baseM = isMet4 ? vec3(0.036, 0.041, 0.048) : (isDark4 > 0.5 ? vec3(0.013, 0.015, 0.020) : (part > 1.5 ? vec3(0.034, 0.036, 0.041) : vec3(0.028, 0.031, 0.036)));
+      float pA4, pR4, riv4, cE4 = 0.0;
       vec2 pB4;
       if (isMet4) {
         vec4 md4, mn4;
@@ -3176,6 +3290,8 @@ void main() {
         pB4 = (mn4.xy * 2.0 - 1.0) * 0.92;
         pR4 = mix(md4.g, max(0.10, md4.g * 0.35), wet4);
         riv4 = smoothstep(0.4, 0.85, md4.a) * wet4;
+      } else if (isDark4 > 0.5) {
+        evalDarkFacadeMicroPBR(vec2(fu4, p.y), fu4, p.y, h.t, wet4, pA4, pB4, pR4, riv4, cE4);
       } else {
         evalConcreteMicroPBR(vec2(fu4, p.y), fu4, p.y, h.t, wet4, pA4, pB4, pR4, riv4);
       }
@@ -3468,7 +3584,9 @@ Hit traceCityRefl(vec3 ro, vec3 rd, float tMax, int maxCells) {
 
 vec3 shadeFacadeRefl(vec3 pos, vec3 n, vec3 rd, vec2 cell, vec3 bInfo) {
   float arch = bInfo.x, hMain = bInfo.y;
-  vec3 concrete = arch < 0.5 ? vec3(0.020, 0.022, 0.026) :
+  float isDark = step(0.46, hash12(cell * 4.71 + vec2(1.9, 8.3) + arch * 0.17));
+  vec3 concrete = isDark > 0.5 ? vec3(0.009, 0.011, 0.015) :
+                  arch < 0.5 ? vec3(0.020, 0.022, 0.026) :
                   arch < 1.5 ? vec3(0.026, 0.024, 0.022) :
                   arch < 2.5 ? vec3(0.019, 0.022, 0.027) :
                                vec3(0.018, 0.021, 0.025);
@@ -5182,7 +5300,7 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
 let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, progShadeRoad = null, progVehicles = null, progJoi = null, progAtmo = null;
 let progTemporal = null, progBloomDown = null, progBloomUp = null, progComposite = null;
 let vao = null;
-let texConcD = null, texConcN = null, texMetD = null, texMetN = null;
+let texConcD = null, texConcN = null, texDarkD = null, texDarkN = null, texMetD = null, texMetN = null;
 let texRGD = null, texRGN = null, texCloudNoise = null, texSigns = null, texJoiColor = null, texJoiGeom = null;
 
 /* =========================================================================
@@ -6137,6 +6255,7 @@ function bakeProceduralTextures() {
     return pr;
   };
   const pConc = compileBake(BAKE_CONCRETE_FS);
+  const pDark = compileBake(BAKE_DARK_FACADE_FS);
   const pMet  = compileBake(BAKE_METAL_FS);
   const pRG   = compileBake(BAKE_ROAD_GLASS_FS);
   const pNorm = compileBake(BAKE_NORM_FS);
@@ -6144,6 +6263,8 @@ function bakeProceduralTextures() {
 
   texConcD = createTiledTex(1024, 1024);
   texConcN = createTiledTex(1024, 1024);
+  texDarkD = createTiledTex(1024, 1024);
+  texDarkN = createTiledTex(1024, 1024);
   texMetD  = createTiledTex(512, 512);
   texMetN  = createTiledTex(512, 512);
   texRGD   = createTiledTex(512, 512);
@@ -6165,6 +6286,7 @@ function bakeProceduralTextures() {
   };
 
   bakeTo(pConc, texConcD, 1024);
+  bakeTo(pDark, texDarkD, 1024);
   bakeTo(pMet,  texMetD,  512);
   bakeTo(pRG,   texRGD,   512);
   bakeTo(pCld,  texCloudNoise, 256);
@@ -6174,6 +6296,13 @@ function bakeProceduralTextures() {
     gl.uniform1i(gl.getUniformLocation(pr, 'uSrc'), 0);
     gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / 1024.0);
     gl.uniform1f(gl.getUniformLocation(pr, 'uStrength'), 3.4);
+    gl.uniform1i(gl.getUniformLocation(pr, 'uMode'), 0);
+  });
+  bakeTo(pNorm, texDarkN, 1024, (pr) => {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texDarkD);
+    gl.uniform1i(gl.getUniformLocation(pr, 'uSrc'), 0);
+    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / 1024.0);
+    gl.uniform1f(gl.getUniformLocation(pr, 'uStrength'), 3.8);
     gl.uniform1i(gl.getUniformLocation(pr, 'uMode'), 0);
   });
   bakeTo(pNorm, texMetN, 512, (pr) => {
@@ -6193,7 +6322,7 @@ function bakeProceduralTextures() {
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.deleteFramebuffer(fb);
-  gl.deleteProgram(pConc); gl.deleteProgram(pMet); gl.deleteProgram(pRG);
+  gl.deleteProgram(pConc); gl.deleteProgram(pDark); gl.deleteProgram(pMet); gl.deleteProgram(pRG);
   gl.deleteProgram(pNorm); gl.deleteProgram(pCld); gl.deleteShader(vs);
   window._bakeMs = Math.round(performance.now() - t0);
 }
@@ -7253,6 +7382,8 @@ function renderFrame(now) {
   gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, texRGN);
   gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, fboAOBlur.tex);
   gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, texSigns);
+  gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, texDarkD);
+  gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D, texDarkN);
   gl.uniform1i(uSH.uGBuf0, 0);
   gl.uniform1i(uSH.uGBuf1, 1);
   gl.uniform1i(uSH.uGBuf2, 2);
@@ -7264,6 +7395,8 @@ function renderFrame(now) {
   gl.uniform1i(uSH.uTexRGN, 8);
   gl.uniform1i(uSH.uTexAO, 9);
   gl.uniform1i(uSH.uTexSigns, 10);
+  gl.uniform1i(uSH.uTexDarkD, 11);
+  gl.uniform1i(uSH.uTexDarkN, 12);
   gl.uniform2f(uSH.uRes, rtW, rtH);
   gl.uniform1f(uSH.uTime, state.simTime);
   gl.uniform3f(uSH.uCamPos, finalX, finalAlt, state.worldZ);
