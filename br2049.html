@@ -1759,6 +1759,7 @@ uniform float uTime;
 uniform vec3  uCamPos;
 uniform mat3  uCamMat;
 uniform float uTanHalfFov;
+uniform vec2  uJitter;
 uniform int   uMaxCells;
 ` + GLSL_COMMON + `
 /* ---------- Evaluate Exact Building Cell (4 Distinct Brutalist Grammars) ---------- */
@@ -2089,7 +2090,7 @@ Hit traceCity(vec3 ro, vec3 rd, float tMax, int maxCells) {
 }
 
 void main() {
-  vec2 ndc = (vUv * 2.0 - 1.0);
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
   ndc.x *= uRes.x / max(1.0, uRes.y);
   vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
   Hit h = traceCity(uCamPos, rd, 440.0, uMaxCells);
@@ -2124,6 +2125,7 @@ uniform float uTime;
 uniform vec3  uCamPos;
 uniform mat3  uCamMat;
 uniform float uTanHalfFov;
+uniform vec2  uJitter;
 
 uniform vec3  uSkyTop;
 uniform vec3  uSkyHor;
@@ -3550,7 +3552,7 @@ void main() {
   vec4 g1 = texelFetch(uGBuf1, px, 0);
   vec4 g2 = texelFetch(uGBuf2, px, 0);
 
-  vec2 ndc = (vUv * 2.0 - 1.0);
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
   ndc.x *= uRes.x / max(1.0, uRes.y);
   vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
   vec3 ro = uCamPos;
@@ -3663,6 +3665,7 @@ uniform float uTime;
 uniform vec3  uCamPos;
 uniform mat3  uCamMat;
 uniform float uTanHalfFov;
+uniform vec2  uJitter;
 uniform int   uReflCells;
 
 uniform vec3  uSkyTop;
@@ -4090,7 +4093,7 @@ void main() {
     return;
   }
   vec3 hN = texelFetch(uGBuf1, px, 0).xyz;
-  vec2 ndc = (vUv * 2.0 - 1.0);
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
   ndc.x *= uRes.x / max(1.0, uRes.y);
   vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
   vec3 p = uCamPos + rd * g0.x;
@@ -4338,6 +4341,7 @@ uniform float uTime;
 uniform vec3  uCamPos;
 uniform mat3  uCamMat;
 uniform float uTanHalfFov;
+uniform vec2  uJitter;
 uniform int   uMaxCells;
 
 uniform vec3  uSkyHor;
@@ -4754,7 +4758,7 @@ void main() {
   float bestT = texelFetch(uGBuf0, px, 0).x;
   vec3 col = baseCol;
 
-  vec2 ndc = (vUv * 2.0 - 1.0);
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
   ndc.x *= uRes.x / max(1.0, uRes.y);
   vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
   vec3 ro = uCamPos;
@@ -4850,6 +4854,7 @@ uniform float uTime;
 uniform vec3  uCamPos;
 uniform mat3  uCamMat;
 uniform float uTanHalfFov;
+uniform vec2  uJitter;
 uniform float uFramePhase;
 
 uniform vec3  uHoloCol;
@@ -5225,7 +5230,7 @@ void main() {
   vec3 col = texelFetch(uBaseTex, px, 0).rgb;
   float hitT = texelFetch(uDepthTex, px, 0).x;
 
-  vec2 ndc = (vUv * 2.0 - 1.0);
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
   ndc.x *= uRes.x / max(1.0, uRes.y);
   vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
   vec3 ro = uCamPos;
@@ -5250,6 +5255,7 @@ uniform float uTime;
 uniform vec3  uCamPos;
 uniform mat3  uCamMat;
 uniform float uTanHalfFov;
+uniform vec2  uJitter;
 uniform float uFramePhase;
 uniform float uExtrasOn;
 uniform int   uVolSteps;
@@ -5447,7 +5453,7 @@ void main() {
   ivec2 fullMax = ivec2(uFullRes) - 1;
   ivec2 fp = clamp(ivec2(gl_FragCoord.xy) * 2, ivec2(0), fullMax);
   float hitT = texelFetch(uDepthTex, fp, 0).x;
-  vec2 ndc = (vUv * 2.0 - 1.0);
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
   ndc.x *= uRes.x / max(1.0, uRes.y);
   vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
   vec3 vol = integrateVolumetrics(uCamPos, rd, hitT);
@@ -5470,6 +5476,7 @@ uniform float uTime;
 uniform vec3  uCamPos;
 uniform mat3  uCamMat;
 uniform float uTanHalfFov;
+uniform vec2  uJitter;
 uniform float uExtrasOn;
 uniform float uIsLDR;
 uniform int   uMaxCells;
@@ -5674,7 +5681,7 @@ void main() {
   vec3 col = texelFetch(uBaseTex, px, 0).rgb;
   float hitT = texelFetch(uDepthTex, px, 0).x;
 
-  vec2 ndc = (vUv * 2.0 - 1.0);
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
   ndc.x *= uRes.x / max(1.0, uRes.y);
   vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
   vec3 ro = uCamPos;
@@ -5691,23 +5698,104 @@ void main() {
   fragColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
 
-/* ------------------- PASS 2: TEMPORAL ACCUMULATION ---------------------- */
+/* ------------------- PASS 2: REPROJECTED YCoCg CLAMPED TAA (v83!) ------- */
 const TEMPORAL_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 fragColor;
 uniform sampler2D uCurr;
 uniform sampler2D uPrev;
+uniform sampler2D uDepthTex;
+uniform vec2  uRes;
+uniform vec3  uCamPos;
+uniform mat3  uCamMat;
+uniform float uTanHalfFov;
+uniform vec2  uJitter;
+uniform vec3  uPrevCamPos;
+uniform mat3  uPrevCamMat;
+uniform float uPrevTanHalfFov;
 uniform float uBlend;
 uniform float uReset;
+uniform float uOpticsOn;
+
+vec3 toYCoCg(vec3 c) {
+  float Y  =  0.25 * c.r + 0.50 * c.g + 0.25 * c.b;
+  float Co =  0.50 * c.r              - 0.50 * c.b;
+  float Cg = -0.25 * c.r + 0.50 * c.g - 0.25 * c.b;
+  return vec3(Y, Co, Cg);
+}
+vec3 fromYCoCg(vec3 ycc) {
+  float r = ycc.x + ycc.y - ycc.z;
+  float g = ycc.x         + ycc.z;
+  float b = ycc.x - ycc.y - ycc.z;
+  return max(vec3(0.0), vec3(r, g, b));
+}
+vec3 tonemapK(vec3 c) {
+  float l = max(c.r, max(c.g, c.b));
+  return c / (1.0 + l * 0.5);
+}
+vec3 invTonemapK(vec3 c) {
+  float l = max(c.r, max(c.g, c.b));
+  return c / max(0.04, 1.0 - l * 0.5);
+}
+
 void main() {
-  vec3 c = texture(uCurr, vUv).rgb;
-  if (uReset > 0.5 || uBlend <= 0.001) {
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  vec3 c = texelFetch(uCurr, px, 0).rgb;
+  if (uReset > 0.5) {
     fragColor = vec4(c, 1.0);
     return;
   }
-  vec3 p = texture(uPrev, vUv).rgb;
-  fragColor = vec4(mix(c, p, uBlend), 1.0);
+  if (uOpticsOn < 0.5) {
+    if (uBlend <= 0.001) { fragColor = vec4(c, 1.0); return; }
+    vec3 pRaw = texture(uPrev, vUv).rgb;
+    fragColor = vec4(mix(c, pRaw, uBlend), 1.0);
+    return;
+  }
+
+  // Reconstruct world-space hit point and project into previous frame UV
+  float depth = texelFetch(uDepthTex, px, 0).x;
+  float aspect = uRes.x / max(1.0, uRes.y);
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
+  ndc.x *= aspect;
+  vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
+  vec3 relPrev = depth >= 435.0 ? rd : (uCamPos + rd * min(depth, 420.0) - uPrevCamPos);
+  vec3 vPrev = transpose(uPrevCamMat) * relPrev;
+  if (vPrev.z <= 0.05) {
+    fragColor = vec4(c, 1.0);
+    return;
+  }
+  vec2 prevNdc = (vPrev.xy / vPrev.z) / max(0.05, uPrevTanHalfFov);
+  prevNdc.x /= aspect;
+  vec2 prevUv = prevNdc * 0.5 + 0.5;
+  if (prevUv.x < 0.002 || prevUv.x > 0.998 || prevUv.y < 0.002 || prevUv.y > 0.998) {
+    fragColor = vec4(c, 1.0);
+    return;
+  }
+
+  // 3x3 YCoCg variance neighborhood in Karis-compressed space (kills HDR fireflies & ghosting!)
+  ivec2 maxPx = ivec2(uRes) - 1;
+  vec3 m1 = vec3(0.0), m2 = vec3(0.0);
+  for (int oy = -1; oy <= 1; oy++) {
+    for (int ox = -1; ox <= 1; ox++) {
+      vec3 s = texelFetch(uCurr, clamp(px + ivec2(ox, oy), ivec2(0), maxPx), 0).rgb;
+      vec3 ycc = toYCoCg(tonemapK(s));
+      m1 += ycc;
+      m2 += ycc * ycc;
+    }
+  }
+  vec3 mean = m1 * (1.0 / 9.0);
+  vec3 stdD = sqrt(max(vec3(0.0), m2 * (1.0 / 9.0) - mean * mean));
+  vec3 bMin = mean - stdD * 1.25;
+  vec3 bMax = mean + stdD * 1.25;
+
+  vec3 prevRGB = texture(uPrev, prevUv).rgb;
+  vec3 prevYCC = clamp(toYCoCg(tonemapK(prevRGB)), bMin, bMax);
+  vec3 clampedPrev = invTonemapK(fromYCoCg(prevYCC));
+
+  // Blend strongly enough to anti-alias cables/micro-windows cleanly while never smearing motion
+  float histW = clamp(max(uBlend * 2.2, 0.72) * (depth >= 435.0 ? 0.85 : 1.0), 0.0, 0.86);
+  fragColor = vec4(mix(c, clampedPrev, histW), 1.0);
 }`;
 
 /* ------------------- PASS 3: BLOOM DOWNSAMPLE (FIREFLY-SAFE) ------------ */
@@ -8020,6 +8108,12 @@ function drawPass(prog, targetFbo, w, h) {
 let lastNow = performance.now();
 let lastRenderTime = 0;
 let scaleCooldown = 0;
+let prevCamPos = [0, 1.72, 960.0];
+let prevCamMat = buildCamBasis(0, 0.13, 0);
+let prevTanHalfFov = Math.tan(Math.PI * 0.20) / 0.92;
+let prevWorldZ = 960.0;
+const HALTON_2 = [0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.0625];
+const HALTON_3 = [0.33333, 0.66667, 0.11111, 0.44444, 0.77778, 0.22222, 0.55556, 0.88889];
 
 function renderFrame(now) {
   requestAnimationFrame(renderFrame);
@@ -8178,6 +8272,11 @@ function renderFrame(now) {
   const camMat = buildCamBasis(finalYaw, finalPitch, finalRoll);
   const pal = PALETTES[state.paletteIndex];
   const budgets = getQualityBudgets();
+  const useJit = state.opticsOn && !state.paused && !state.capturePending;
+  const hIdx = state.frameCount & 7;
+  const jitX = useJit ? ((HALTON_2[hIdx] - 0.5) * 0.70 * 2.0 / Math.max(1, rtW)) : 0.0;
+  const jitY = useJit ? ((HALTON_3[hIdx] - 0.5) * 0.70 * 2.0 / Math.max(1, rtH)) : 0.0;
+  if (Math.abs(state.worldZ - prevWorldZ) > 400.0) state.resetHistory = true;
 
   if ((state.frameCount & 3) === 0) {
     $('telAlt').textContent = `${finalAlt.toFixed(2)} m`;
@@ -8197,6 +8296,7 @@ function renderFrame(now) {
   gl.uniform3f(uG.uCamPos, finalX, finalAlt, state.worldZ);
   gl.uniformMatrix3fv(uG.uCamMat, false, camMat);
   gl.uniform1f(uG.uTanHalfFov, tanHalfFov);
+  gl.uniform2f(uG.uJitter, jitX, jitY);
   gl.uniform1i(uG.uMaxCells, budgets.cells);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -8267,6 +8367,7 @@ function renderFrame(now) {
   gl.uniform3f(uSH.uCamPos, finalX, finalAlt, state.worldZ);
   gl.uniformMatrix3fv(uSH.uCamMat, false, camMat);
   gl.uniform1f(uSH.uTanHalfFov, tanHalfFov);
+  gl.uniform2f(uSH.uJitter, jitX, jitY);
   gl.uniform3fv(uSH.uSkyTop, pal.skyTop);
   gl.uniform3fv(uSH.uSkyHor, pal.skyHor);
   gl.uniform3fv(uSH.uFogCol, pal.fogCol);
@@ -8313,6 +8414,7 @@ function renderFrame(now) {
   gl.uniform3f(uRD.uCamPos, finalX, finalAlt, state.worldZ);
   gl.uniformMatrix3fv(uRD.uCamMat, false, camMat);
   gl.uniform1f(uRD.uTanHalfFov, tanHalfFov);
+  gl.uniform2f(uRD.uJitter, jitX, jitY);
   gl.uniform1i(uRD.uReflCells, budgets.refl);
   gl.uniform3fv(uRD.uSkyTop, pal.skyTop);
   gl.uniform3fv(uRD.uSkyHor, pal.skyHor);
@@ -8350,6 +8452,7 @@ function renderFrame(now) {
   gl.uniform3f(uV.uCamPos, finalX, finalAlt, state.worldZ);
   gl.uniformMatrix3fv(uV.uCamMat, false, camMat);
   gl.uniform1f(uV.uTanHalfFov, tanHalfFov);
+  gl.uniform2f(uV.uJitter, jitX, jitY);
   gl.uniform1i(uV.uMaxCells, budgets.cells);
   gl.uniform3fv(uV.uSkyHor, pal.skyHor);
   gl.uniform3fv(uV.uFogCol, pal.fogCol);
@@ -8384,6 +8487,7 @@ function renderFrame(now) {
   gl.uniform3f(uJ.uCamPos, finalX, finalAlt, state.worldZ);
   gl.uniformMatrix3fv(uJ.uCamMat, false, camMat);
   gl.uniform1f(uJ.uTanHalfFov, tanHalfFov);
+  gl.uniform2f(uJ.uJitter, jitX, jitY);
   gl.uniform1f(uJ.uFramePhase, (state.frameCount % 64) * 0.6180339);
   gl.uniform3fv(uJ.uHoloCol, pal.holoCol);
   gl.uniform3fv(uJ.uHoloAlt, pal.holoAlt);
@@ -8412,6 +8516,7 @@ function renderFrame(now) {
     gl.uniform3f(uVL.uCamPos, finalX, finalAlt, state.worldZ);
     gl.uniformMatrix3fv(uVL.uCamMat, false, camMat);
     gl.uniform1f(uVL.uTanHalfFov, tanHalfFov);
+    gl.uniform2f(uVL.uJitter, jitX, jitY);
     gl.uniform1f(uVL.uFramePhase, (state.frameCount % 64) * 0.6180339);
     gl.uniform1f(uVL.uExtrasOn, 1.0);
     gl.uniform1i(uVL.uVolSteps, budgets.vol);
@@ -8448,6 +8553,7 @@ function renderFrame(now) {
   gl.uniform3f(uA.uCamPos, finalX, finalAlt, state.worldZ);
   gl.uniformMatrix3fv(uA.uCamMat, false, camMat);
   gl.uniform1f(uA.uTanHalfFov, tanHalfFov);
+  gl.uniform2f(uA.uJitter, jitX, jitY);
   gl.uniform1f(uA.uExtrasOn, state.extrasOn ? 1.0 : 0.0);
   gl.uniform1f(uA.uIsLDR, useHDR ? 0.0 : 1.0);
   gl.uniform1i(uA.uMaxCells, budgets.cells);
@@ -8463,22 +8569,37 @@ function renderFrame(now) {
   gl.uniform1f(uA.uFlybyStrength, state.flybyStrength);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-  /* ---- PASS 2: TEMPORAL ---- */
+  /* ---- PASS 2: REPROJECTED YCoCg CLAMPED TAA ---- */
   const prevFbo = accumToggle ? fboAccumA : fboAccumB;
   const dstFbo  = accumToggle ? fboAccumB : fboAccumA;
   const uT = progTemporal.uniforms;
   gl.useProgram(progTemporal.program);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prevFbo.tex);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex1);
   gl.uniform1i(uT.uCurr, 0);
   gl.uniform1i(uT.uPrev, 1);
+  gl.uniform1i(uT.uDepthTex, 2);
+  gl.uniform2f(uT.uRes, rtW, rtH);
+  gl.uniform3f(uT.uCamPos, finalX, finalAlt, state.worldZ);
+  gl.uniformMatrix3fv(uT.uCamMat, false, camMat);
+  gl.uniform1f(uT.uTanHalfFov, tanHalfFov);
+  gl.uniform2f(uT.uJitter, jitX, jitY);
+  gl.uniform3fv(uT.uPrevCamPos, prevCamPos);
+  gl.uniformMatrix3fv(uT.uPrevCamMat, false, prevCamMat);
+  gl.uniform1f(uT.uPrevTanHalfFov, prevTanHalfFov);
   const velDamp = Math.max(0.08, 1.0 - Math.min(1.0, camVel * 14.0));
   const effBlur = (state.dragging ? state.motionBlur * 0.08 : state.motionBlur) * velDamp;
   gl.uniform1f(uT.uBlend, state.paused ? 0.0 : effBlur);
   gl.uniform1f(uT.uReset, state.resetHistory ? 1.0 : 0.0);
+  gl.uniform1f(uT.uOpticsOn, state.opticsOn ? 1.0 : 0.0);
   drawPass(progTemporal, dstFbo.fb, rtW, rtH);
   accumToggle = !accumToggle;
   state.resetHistory = false;
+  prevCamPos = [finalX, finalAlt, state.worldZ];
+  prevCamMat = new Float32Array(camMat);
+  prevTanHalfFov = tanHalfFov;
+  prevWorldZ = state.worldZ;
 
   /* ---- PASS 3: BLOOM DOWN ---- */
   const uBD = progBloomDown.uniforms;
