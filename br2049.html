@@ -4271,7 +4271,33 @@ void main() {
     // Tamed crisp aggregate normal (ZERO speckled grain noise!) + concentric raindrop ripples!
     vec2 bump = rn * 0.068 * roadAA * (1.0 - pMask * 0.96);
     vec2 rip = rainRippleGrad(p.xz, uTime, pMask * clamp(uRain, 0.0, 1.6) * (1.0 - uDustMode));
-    N = normalize(vec3(bump.x + rip.x, 1.0, bump.y + rip.y));
+    // Animated curb gutter runoff streams & swirling inflow around storm drains (v93!)
+    vec2 gutterGrad = vec2(0.0);
+    if (uWaterPhysics > 0.5 && uDustMode < 0.5 && wet > 0.08) {
+      float sqG = clamp(uSquall, 0.35, 1.5);
+      float gutterBand = smoothstep(5.35, 6.85, abs(p.x)) * smoothstep(ROAD_W + 0.04, 7.18, abs(p.x));
+      if (gutterBand > 0.01) {
+        float flowT = uTime * (1.35 + 0.85 * sqG);
+        float s1 = sin(p.x * 16.0 + fbm3(vec2(p.x * 3.5, p.z * 0.95 + flowT * 0.7)) * 3.8);
+        float s2 = sin(p.x * 28.0 - p.z * 2.2 - flowT * 2.8);
+        gutterGrad.x = (s1 * 0.055 + s2 * 0.028) * gutterBand;
+        gutterGrad.y = cos(p.z * 4.5 + flowT * 3.2) * 0.032 * gutterBand;
+        pMask = max(pMask, gutterBand * 0.72 * clamp(wet, 0.0, 1.0));
+      }
+      // Radial swirling drainage inflow converging toward each cell's curb storm-drain grate
+      float sideG = p.x >= 0.0 ? 1.0 : -1.0;
+      float grateZ = sideG > 0.0 ? 25.0 : 7.0;
+      vec2 dg = vec2(p.x - sideG * 7.28, mod(p.z, CELL_Z) - grateZ);
+      float rG = length(dg);
+      if (rG < 1.25 && rG > 0.02) {
+        float swirl = sin(atan(dg.y, dg.x) * 4.0 + rG * 14.0 - uTime * (4.5 + 2.5 * sqG));
+        float envG = smoothstep(1.25, 0.18, rG) * smoothstep(0.02, 0.18, rG);
+        gutterGrad += (dg / rG) * swirl * envG * 0.085;
+        pMask = max(pMask, envG * 0.82 * clamp(wet, 0.0, 1.0));
+      }
+      gutterGrad *= roadAA * wet * clamp(uRain * 0.8 + 0.35, 0.0, 1.3);
+    }
+    N = normalize(vec3(bump.x + rip.x + gutterGrad.x, 1.0, bump.y + rip.y + gutterGrad.y));
   } else {
     if (isCurbFace) {
       vec3 cCol = vec3(0.015, 0.017, 0.020) * evalStreetLighting(p, hN);
