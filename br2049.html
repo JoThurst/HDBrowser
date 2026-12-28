@@ -5235,28 +5235,25 @@ void main() {
   fragColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
 
-/* ------------------- PASS 1C1: VOLUMETRICS, CABLES & RAIN --------------- */
-const ATMO_FS = `#version 300 es
+/* ------------------- PASS 1C1a: HALF-RES VOLUMETRIC RAYMARCH (v82!) ------- */
+const VOL_FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 out vec4 fragColor;
 
-uniform sampler2D uBaseTex;
 uniform sampler2D uDepthTex;
 uniform sampler2D uTexCloud;
 
 uniform vec2  uRes;
+uniform vec2  uFullRes;
 uniform float uTime;
 uniform vec3  uCamPos;
 uniform mat3  uCamMat;
 uniform float uTanHalfFov;
 uniform float uFramePhase;
 uniform float uExtrasOn;
-uniform float uIsLDR;
-uniform int   uMaxCells;
 uniform int   uVolSteps;
 
-uniform vec3  uSkyHor;
 uniform vec3  uFogCol;
 uniform vec3  uKeyWarm;
 uniform vec3  uKeyCool;
@@ -5266,59 +5263,11 @@ uniform vec3  uHoloAlt;
 uniform vec3  uSearchCol;
 
 uniform float uSmog;
-uniform float uRain;
 uniform float uHolo;
 uniform float uDustMode;
 uniform float uFlybyPhase;
 uniform float uFlybyStrength;
 ` + GLSL_COMMON + `
-vec3 evalSpinners(vec3 ro, vec3 rd, float maxT) {
-  vec3 acc = vec3(0.0);
-  // Subtle distant deep-canyon twin light flares beyond solid 3D hull range (seamless horizon traffic!)
-  for (int lane = 0; lane < 3; lane++) {
-    float ly = lane == 0 ? 30.0 : (lane == 1 ? 46.0 : 64.0);
-    float lx = lane == 0 ? -5.8 : (lane == 1 ? 5.9 : -5.2);
-    float spd = lane == 0 ? -24.0 : (lane == 1 ? 29.0 : -34.0);
-    vec3 lCol = spd < 0.0 ? uSignAlt : mix(uKeyWarm, vec3(0.95, 0.98, 1.0), 0.55);
-    for (int k = 0; k < 2; k++) {
-      float zOff = mod(uTime * spd + float(k) * 110.0 + float(lane) * 61.0, 220.0);
-      float sz = ro.z - 165.0 - zOff;
-      for (int t = -1; t <= 1; t += 2) {
-        vec3 sp = vec3(lx + float(t) * 0.85, ly + sin(uTime * 1.1 + float(lane + k)) * 0.45, sz);
-        vec3 toS = sp - ro;
-        float proj = dot(toS, rd);
-        if (proj > 140.0 && proj < maxT) {
-          float perp = length(toS - rd * proj);
-          acc += lCol * exp(-perp * perp * 5.8) * (2.1 / (1.0 + proj * 0.020));
-        }
-      }
-    }
-  }
-  if (uFlybyStrength > 0.01) {
-    float u = uFlybyPhase;
-    float sz = ro.z + mix(24.0, -145.0, u);
-    float sy = 5.8 + pow((u - 0.35) * 2.1, 2.0) * 6.5;
-    float sx = sin(u * PI * 2.0) * 2.2;
-    for (int t = -1; t <= 1; t += 2) {
-      vec3 sp = vec3(sx + float(t) * 0.92, sy + 0.30, sz - 2.35);
-      vec3 toS = sp - ro;
-      float proj = dot(toS, rd);
-      if (proj > 2.5 && proj < maxT) {
-        float perp = length(toS - rd * proj);
-        acc += vec3(0.88, 0.95, 1.0) * exp(-perp * perp * 12.0) * 1.8 * uFlybyStrength;
-      }
-    }
-    float strobe = sin(uTime * 28.0);
-    vec3 toB = vec3(sx, sy + 1.05, sz) - ro;
-    float projB = dot(toB, rd);
-    if (projB > 2.5 && projB < maxT) {
-      float perpB = length(toB - rd * projB);
-      acc += (strobe > 0.0 ? vec3(1.0, 0.14, 0.22) : vec3(0.14, 0.58, 1.0)) * exp(-perpB * perpB * 14.0) * 3.8 * uFlybyStrength;
-    }
-  }
-  return min(acc, vec3(3.0));
-}
-
 float skybridgeShadow(vec3 p, vec3 lightDir) {
   if (abs(lightDir.y) < 0.08) return 1.0;
   float iz = floor(p.z / CELL_Z);
@@ -5358,7 +5307,7 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
   }
   float invSteps = 1.0 / float(max(1, steps));
   float tPrev = 0.0;
-  for (int i = 0; i < 28; i++) {
+  for (int i = 0; i < 32; i++) {
     if (i >= steps) break;
     float u0 = (float(i) + jitter) * invSteps;
     float u1 = float(i + 1) * invSteps;
@@ -5472,21 +5421,18 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
       float jBaseZ = floor((ro.z - 42.0) / 384.0) * 384.0 + 112.0;
       if (jBaseZ > ro.z - 34.0) jBaseZ -= 384.0;
       float violetGate = smoothstep(0.08, 0.32, uHoloAlt.b - uHoloAlt.g) * (1.0 - uDustMode);
-      // Lower/mid billowing magenta-violet mist envelope anchored to portrait bust & gaze
       vec3 djM = p - vec3(-2.6, 36.2, jBaseZ - 2.0);
       float jdM2 = dot(djM, djM) + 110.0;
       if (jdM2 < 3200.0) {
         vec3 hMag = mix(uHoloAlt, vec3(0.68, 0.16, 0.88), 0.30 * violetGate);
         sum += hMag * (64.0 / jdM2) * haze * 0.54 * uHolo * (1.0 - 0.36 * uDustMode) * dtW;
       }
-      // Subtle atmospheric projection haze around floating 'JOI' wordmark (x ~ +5.4, y ~ 38.5)
       vec3 djW = p - vec3(5.4, 38.5, jBaseZ + 1.8);
       float jdW2 = dot(djW, djW) + 85.0;
       if (jdW2 < 2400.0) {
         vec3 hWord = mix(uHoloAlt, uHoloCol, 0.48);
         sum += hWord * (42.0 / jdW2) * haze * 0.42 * uHolo * (1.0 - 0.34 * uDustMode) * dtW;
       }
-      // Upper-left icy cyan-blue mist trail sweeping off her bob hair crown
       vec3 djC = p - vec3(-6.2, 46.5, jBaseZ);
       float jdC2 = dot(djC, djC) + 90.0;
       if (jdC2 < 2400.0) {
@@ -5495,6 +5441,122 @@ vec3 integrateVolumetrics(vec3 ro, vec3 rd, float maxT) {
     }
   }
   return min(sum, vec3(1.65));
+}
+
+void main() {
+  ivec2 fullMax = ivec2(uFullRes) - 1;
+  ivec2 fp = clamp(ivec2(gl_FragCoord.xy) * 2, ivec2(0), fullMax);
+  float hitT = texelFetch(uDepthTex, fp, 0).x;
+  vec2 ndc = (vUv * 2.0 - 1.0);
+  ndc.x *= uRes.x / max(1.0, uRes.y);
+  vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
+  vec3 vol = integrateVolumetrics(uCamPos, rd, hitT);
+  fragColor = vec4(max(vol, vec3(0.0)), 1.0);
+}`;
+
+/* ------------------- PASS 1C1b: BILATERAL VOL, CABLES & RAIN ------------ */
+const ATMO_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform sampler2D uBaseTex;
+uniform sampler2D uDepthTex;
+uniform sampler2D uVolTex;
+
+uniform vec2  uRes;
+uniform vec2  uVolRes;
+uniform float uTime;
+uniform vec3  uCamPos;
+uniform mat3  uCamMat;
+uniform float uTanHalfFov;
+uniform float uExtrasOn;
+uniform float uIsLDR;
+uniform int   uMaxCells;
+
+uniform vec3  uSkyHor;
+uniform vec3  uFogCol;
+uniform vec3  uKeyWarm;
+uniform vec3  uKeyCool;
+uniform vec3  uSignAlt;
+
+uniform float uSmog;
+uniform float uRain;
+uniform float uDustMode;
+uniform float uFlybyPhase;
+uniform float uFlybyStrength;
+` + GLSL_COMMON + `
+vec3 sampleVolBilateral(vec2 uv, float hitT) {
+  vec2 vCoord = uv * uVolRes - 0.5;
+  ivec2 i0 = ivec2(floor(vCoord));
+  vec2 f = fract(vCoord);
+  ivec2 vMax = ivec2(uVolRes) - 1;
+  ivec2 fMax = ivec2(uRes) - 1;
+  float denom = max(2.0, hitT * 0.14);
+  vec3 sum = vec3(0.0);
+  vec3 rawAvg = vec3(0.0);
+  float wSum = 0.0;
+  for (int oy = 0; oy < 2; oy++) {
+    for (int ox = 0; ox < 2; ox++) {
+      ivec2 vp = clamp(i0 + ivec2(ox, oy), ivec2(0), vMax);
+      ivec2 fp = clamp(vp * 2, ivec2(0), fMax);
+      vec3 vc = texelFetch(uVolTex, vp, 0).rgb;
+      float sT = texelFetch(uDepthTex, fp, 0).x;
+      float sw = (ox == 0 ? (1.0 - f.x) : f.x) * (oy == 0 ? (1.0 - f.y) : f.y);
+      float dw = exp(-abs(hitT - sT) / denom);
+      float w = sw * max(0.002, dw);
+      sum += vc * w;
+      rawAvg += vc * sw;
+      wSum += w;
+    }
+  }
+  return wSum > 1e-4 ? (sum / wSum) : rawAvg;
+}
+vec3 evalSpinners(vec3 ro, vec3 rd, float maxT) {
+  vec3 acc = vec3(0.0);
+  // Subtle distant deep-canyon twin light flares beyond solid 3D hull range (seamless horizon traffic!)
+  for (int lane = 0; lane < 3; lane++) {
+    float ly = lane == 0 ? 30.0 : (lane == 1 ? 46.0 : 64.0);
+    float lx = lane == 0 ? -5.8 : (lane == 1 ? 5.9 : -5.2);
+    float spd = lane == 0 ? -24.0 : (lane == 1 ? 29.0 : -34.0);
+    vec3 lCol = spd < 0.0 ? uSignAlt : mix(uKeyWarm, vec3(0.95, 0.98, 1.0), 0.55);
+    for (int k = 0; k < 2; k++) {
+      float zOff = mod(uTime * spd + float(k) * 110.0 + float(lane) * 61.0, 220.0);
+      float sz = ro.z - 165.0 - zOff;
+      for (int t = -1; t <= 1; t += 2) {
+        vec3 sp = vec3(lx + float(t) * 0.85, ly + sin(uTime * 1.1 + float(lane + k)) * 0.45, sz);
+        vec3 toS = sp - ro;
+        float proj = dot(toS, rd);
+        if (proj > 140.0 && proj < maxT) {
+          float perp = length(toS - rd * proj);
+          acc += lCol * exp(-perp * perp * 5.8) * (2.1 / (1.0 + proj * 0.020));
+        }
+      }
+    }
+  }
+  if (uFlybyStrength > 0.01) {
+    float u = uFlybyPhase;
+    float sz = ro.z + mix(24.0, -145.0, u);
+    float sy = 5.8 + pow((u - 0.35) * 2.1, 2.0) * 6.5;
+    float sx = sin(u * PI * 2.0) * 2.2;
+    for (int t = -1; t <= 1; t += 2) {
+      vec3 sp = vec3(sx + float(t) * 0.92, sy + 0.30, sz - 2.35);
+      vec3 toS = sp - ro;
+      float proj = dot(toS, rd);
+      if (proj > 2.5 && proj < maxT) {
+        float perp = length(toS - rd * proj);
+        acc += vec3(0.88, 0.95, 1.0) * exp(-perp * perp * 12.0) * 1.8 * uFlybyStrength;
+      }
+    }
+    float strobe = sin(uTime * 28.0);
+    vec3 toB = vec3(sx, sy + 1.05, sz) - ro;
+    float projB = dot(toB, rd);
+    if (projB > 2.5 && projB < maxT) {
+      float perpB = length(toB - rd * projB);
+      acc += (strobe > 0.0 ? vec3(1.0, 0.14, 0.22) : vec3(0.14, 0.58, 1.0)) * exp(-perpB * perpB * 14.0) * 3.8 * uFlybyStrength;
+    }
+  }
+  return min(acc, vec3(3.0));
 }
 
 vec3 evalCatenaryCables(vec3 ro, vec3 rd, float maxT, inout float cableMask) {
@@ -5622,7 +5684,7 @@ void main() {
   vec3 cableCol = evalCatenaryCables(ro, rd, hitT, cableMask);
   col = mix(col, cableCol, cableMask * 0.90);
   col += evalSpinners(ro, rd, hitT);
-  col += integrateVolumetrics(ro, rd, hitT);
+  if (uExtrasOn > 0.5) col += sampleVolBilateral(vUv, hitT);
   col += evalRainOrDust(vUv, hitT);
 
   if (uIsLDR > 0.5) col = col / (1.0 + col * 0.28);
@@ -5883,7 +5945,7 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
   }
 }
 
-let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, progShadeRoad = null, progVehicles = null, progJoi = null, progAtmo = null;
+let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, progShadeRoad = null, progVehicles = null, progJoi = null, progVol = null, progAtmo = null;
 let progTemporal = null, progBloomDown = null, progBloomUp = null, progComposite = null;
 let vao = null;
 let texConcD = null, texConcN = null, texDarkD = null, texDarkN = null, texMetD = null, texMetN = null;
@@ -7211,7 +7273,7 @@ function createVehMRT(w, h) {
   return { fb, tex0: texes[0], tex1: texes[1], w, h };
 }
 
-let fboGBuf = null, fboAO = null, fboAOBlur = null, fboBase = null, fboLit = null, fboVeh = null, fboJoi = null, fboScene = null, fboAccumA = null, fboAccumB = null;
+let fboGBuf = null, fboAO = null, fboAOBlur = null, fboBase = null, fboLit = null, fboVeh = null, fboJoi = null, fboVol = null, fboScene = null, fboAccumA = null, fboAccumB = null;
 let bloomDown = [], bloomUp = [];
 let accumToggle = false;
 let rtW = 0, rtH = 0;
@@ -7230,12 +7292,12 @@ function destroyRTs() {
     gl.deleteFramebuffer(fboVeh.fb);
     fboVeh = null;
   }
-  [fboAO, fboAOBlur, fboBase, fboLit, fboJoi, fboScene, fboAccumA, fboAccumB, ...bloomDown, ...bloomUp].forEach(rt => {
+  [fboAO, fboAOBlur, fboBase, fboLit, fboJoi, fboVol, fboScene, fboAccumA, fboAccumB, ...bloomDown, ...bloomUp].forEach(rt => {
     if (!rt) return;
     gl.deleteTexture(rt.tex);
     gl.deleteFramebuffer(rt.fb);
   });
-  fboAO = fboAOBlur = fboBase = fboLit = fboJoi = fboScene = fboAccumA = fboAccumB = null;
+  fboAO = fboAOBlur = fboBase = fboLit = fboJoi = fboVol = fboScene = fboAccumA = fboAccumB = null;
   bloomDown = [];
   bloomUp = [];
 }
@@ -7256,6 +7318,7 @@ function rebuildRTs(w, h) {
   fboBase = createRT(w, h, useHDR);
   fboLit = createRT(w, h, useHDR);
   fboJoi = createRT(w, h, useHDR);
+  fboVol = createRT(Math.max(80, w >> 1), Math.max(50, h >> 1), useHDR);
   fboAO = createRT(Math.max(80, w >> 1), Math.max(50, h >> 1), false);
   fboAOBlur = createRT(Math.max(80, w >> 1), Math.max(50, h >> 1), false);
   fboGBuf = createGBufferMRT(w, h);
@@ -7291,14 +7354,14 @@ function getTargetScale() {
 
 function getQualityBudgets() {
   switch (state.resMode) {
-    case 'perf':   return { cells: 18, refl: 8,  vol: 12 };
-    case 'native': return { cells: 24, refl: 11, vol: 18 };
-    case 'high':   return { cells: 34, refl: 14, vol: 26 };
+    case 'perf':   return { cells: 18, refl: 8,  vol: 16 };
+    case 'native': return { cells: 24, refl: 11, vol: 22 };
+    case 'high':   return { cells: 34, refl: 14, vol: 30 };
     default: {
       const s = state.autoScale;
-      if (s < 0.72) return { cells: 20, refl: 9,  vol: 14 };
-      if (s < 0.95) return { cells: 24, refl: 11, vol: 18 };
-      return { cells: 28, refl: 13, vol: 22 };
+      if (s < 0.72) return { cells: 20, refl: 9,  vol: 18 };
+      if (s < 0.95) return { cells: 24, refl: 11, vol: 22 };
+      return { cells: 28, refl: 13, vol: 26 };
     }
   }
 }
@@ -8332,7 +8395,42 @@ function renderFrame(now) {
   gl.uniform1f(uJ.uSmog, state.smog);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-  /* ---- PASS 1C1: VOLUMETRICS, CABLES & RAIN ---- */
+  /* ---- PASS 1C1a: HALF-RES VOLUMETRIC RAYMARCH ---- */
+  if (state.extrasOn) {
+    const uVL = progVol.uniforms;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboVol.fb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+    gl.viewport(0, 0, fboVol.w, fboVol.h);
+    gl.useProgram(progVol.program);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex1);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texCloudNoise);
+    gl.uniform1i(uVL.uDepthTex, 0);
+    gl.uniform1i(uVL.uTexCloud, 1);
+    gl.uniform2f(uVL.uRes, fboVol.w, fboVol.h);
+    gl.uniform2f(uVL.uFullRes, rtW, rtH);
+    gl.uniform1f(uVL.uTime, state.simTime);
+    gl.uniform3f(uVL.uCamPos, finalX, finalAlt, state.worldZ);
+    gl.uniformMatrix3fv(uVL.uCamMat, false, camMat);
+    gl.uniform1f(uVL.uTanHalfFov, tanHalfFov);
+    gl.uniform1f(uVL.uFramePhase, (state.frameCount % 64) * 0.6180339);
+    gl.uniform1f(uVL.uExtrasOn, 1.0);
+    gl.uniform1i(uVL.uVolSteps, budgets.vol);
+    gl.uniform3fv(uVL.uFogCol, pal.fogCol);
+    gl.uniform3fv(uVL.uKeyWarm, pal.keyWarm);
+    gl.uniform3fv(uVL.uKeyCool, pal.keyCool);
+    gl.uniform3fv(uVL.uSignAlt, pal.signAlt);
+    gl.uniform3fv(uVL.uHoloCol, pal.holoCol);
+    gl.uniform3fv(uVL.uHoloAlt, pal.holoAlt);
+    gl.uniform3fv(uVL.uSearchCol, pal.searchCol);
+    gl.uniform1f(uVL.uSmog, state.smog);
+    gl.uniform1f(uVL.uHolo, state.holo);
+    gl.uniform1f(uVL.uDustMode, pal.dustMode);
+    gl.uniform1f(uVL.uFlybyPhase, state.flybyPhase > 0 ? (1.0 - state.flybyPhase / 12.0) : 0.0);
+    gl.uniform1f(uVL.uFlybyStrength, state.flybyStrength);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /* ---- PASS 1C1b: BILATERAL VOL, CABLES & RAIN ---- */
   const uA = progAtmo.uniforms;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fb);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
@@ -8340,31 +8438,26 @@ function renderFrame(now) {
   gl.useProgram(progAtmo.program);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboJoi.tex);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex1);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texCloudNoise);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fboVol.tex);
   gl.uniform1i(uA.uBaseTex, 0);
   gl.uniform1i(uA.uDepthTex, 1);
-  gl.uniform1i(uA.uTexCloud, 2);
+  gl.uniform1i(uA.uVolTex, 2);
   gl.uniform2f(uA.uRes, rtW, rtH);
+  gl.uniform2f(uA.uVolRes, fboVol.w, fboVol.h);
   gl.uniform1f(uA.uTime, state.simTime);
   gl.uniform3f(uA.uCamPos, finalX, finalAlt, state.worldZ);
   gl.uniformMatrix3fv(uA.uCamMat, false, camMat);
   gl.uniform1f(uA.uTanHalfFov, tanHalfFov);
-  gl.uniform1f(uA.uFramePhase, (state.frameCount % 64) * 0.6180339);
   gl.uniform1f(uA.uExtrasOn, state.extrasOn ? 1.0 : 0.0);
   gl.uniform1f(uA.uIsLDR, useHDR ? 0.0 : 1.0);
   gl.uniform1i(uA.uMaxCells, budgets.cells);
-  gl.uniform1i(uA.uVolSteps, budgets.vol);
   gl.uniform3fv(uA.uSkyHor, pal.skyHor);
   gl.uniform3fv(uA.uFogCol, pal.fogCol);
   gl.uniform3fv(uA.uKeyWarm, pal.keyWarm);
   gl.uniform3fv(uA.uKeyCool, pal.keyCool);
   gl.uniform3fv(uA.uSignAlt, pal.signAlt);
-  gl.uniform3fv(uA.uHoloCol, pal.holoCol);
-  gl.uniform3fv(uA.uHoloAlt, pal.holoAlt);
-  gl.uniform3fv(uA.uSearchCol, pal.searchCol);
   gl.uniform1f(uA.uSmog, state.smog);
   gl.uniform1f(uA.uRain, state.rain);
-  gl.uniform1f(uA.uHolo, state.holo);
   gl.uniform1f(uA.uDustMode, pal.dustMode);
   gl.uniform1f(uA.uFlybyPhase, state.flybyPhase > 0 ? (1.0 - state.flybyPhase / 12.0) : 0.0);
   gl.uniform1f(uA.uFlybyStrength, state.flybyStrength);
@@ -8478,6 +8571,7 @@ function boot() {
     { key: 'shadeRoad', name: 'SHADE_ROAD_FS', src: SHADE_ROAD_FS },
     { key: 'vehicles',  name: 'VEHICLES_FS',   src: VEHICLES_FS },
     { key: 'joi',       name: 'JOI_FS',        src: JOI_FS },
+    { key: 'vol',       name: 'VOL_FS',        src: VOL_FS },
     { key: 'atmo',      name: 'ATMO_FS',       src: ATMO_FS },
     { key: 'temporal',  name: 'TEMPORAL_FS',   src: TEMPORAL_FS },
     { key: 'bloomDown', name: 'BLOOM_DOWN_FS', src: BLOOM_DOWN_FS },
@@ -8496,6 +8590,7 @@ function boot() {
         progShadeRoad = progs.shadeRoad;
         progVehicles  = progs.vehicles;
         progJoi       = progs.joi;
+        progVol       = progs.vol;
         progAtmo      = progs.atmo;
         progTemporal  = progs.temporal;
         progBloomDown = progs.bloomDown;
