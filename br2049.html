@@ -5610,6 +5610,26 @@ void main() {
     float seam = smoothstep(0.06, 0.0, abs(fract(lp.z * 0.35) - 0.5)) * 0.35;
     bCol *= (1.0 - seam);
 
+    // Angled Illuminated Flank Micro-LED Video Screens (pure-vector texBlimpAtlas, v103!)
+    if (partId < 1.5 && abs(lp.z) < 11.8 && lp.y > -4.3 && lp.y < 2.2 && abs(ln.x) > 0.28) {
+      float su = (lp.z + 11.8) / 23.6;
+      if (lp.x > 0.0) su = 1.0 - su;
+      float sv = 1.0 - (lp.y + 4.3) / 6.5;
+      float mX = smoothstep(0.025, 0.008, abs(fract(su * 4.0) - 0.5));
+      float mY = smoothstep(0.032, 0.010, abs(fract(sv * 2.0) - 0.5));
+      float mull = max(mX, mY);
+      vec2 ledG = vec2(su * 64.0, sv * 32.0);
+      vec2 lf = fract(ledG) - 0.5;
+      float bulb = mix(0.75, smoothstep(0.46, 0.16, length(lf)), smoothstep(210.0, 48.0, t));
+      vec3 rawArt = texture(uTexBlimp, vec2(clamp(su, 0.01, 0.99), clamp(sv, 0.01, 0.99))).rgb;
+      float sweep = 0.88 + 0.22 * smoothstep(0.18, 0.0, abs(fract(uTime * 0.18) - su));
+      vec3 palTint = mix(uKeyCool, uKeyWarm, 0.52);
+      vec3 artCol = mix(rawArt, rawArt * (palTint * 1.15 + vec3(0.28)), 0.52);
+      float frameBorder = smoothstep(0.0, 0.04, su) * smoothstep(1.0, 0.96, su) * smoothstep(0.0, 0.06, sv) * smoothstep(1.0, 0.94, sv);
+      vec3 screen = artCol * (0.30 + 2.05 * bulb) * sweep * (1.0 - 0.80 * mull) * frameBorder;
+      bCol = mix(bCol * 0.65, screen + bCol * 0.35, frameBorder);
+    }
+
     // Command gondola warm amber bridge slits (partId == 2)
     if (partId > 1.5 && partId < 2.5 && lp.y < -5.8 && lp.y > -6.9 && lp.z < -2.0) {
       float slit = smoothstep(0.18, 0.04, abs(lp.y + 6.35)) * step(0.32, fract(lp.x * 1.4 + lp.z * 0.9));
@@ -5622,9 +5642,32 @@ void main() {
       bCol += thrC * exp(-pow((rT - 0.72) * 5.0, 2.0)) * 2.8;
     }
 
+    // Upper storm-cloud veil wisps drifting across the dirigible hull
+    vec2 cUv = vec2((ro.z - uBlimpPos.z) * 0.008 + lp.z * 0.022 - uTime * 0.012, lp.y * 0.032 + 1.7);
+    float clV = texture(uTexCloud, cUv).r;
+    float cloudVeil = smoothstep(0.48, 0.92, clV) * 0.28 * (0.55 + 0.45 * uSmog) * (1.0 - 0.32 * uDustMode);
+
     // Distance smog integration matching scene depth
     float smogAmt = clamp(1.0 - exp(-max(0.0, t - 28.0) * 0.0052 * uSmog), 0.0, 0.84);
-    col = mix(bCol, mix(uFogCol, uSkyHor, 0.55), smogAmt);
+    col = mix(bCol, mix(uFogCol, uSkyHor, 0.55), clamp(smogAmt + cloudVeil, 0.0, 0.88));
+  }
+
+  // Crisp pulsing aviation navigation strobes (nose, tail fin tip, gondola belly)
+  float stA = 0.2 + 0.8 * pow(max(0.0, sin(uTime * 3.1)), 6.0);
+  float stB = 0.2 + 0.8 * pow(max(0.0, sin(uTime * 3.1 + 3.14)), 6.0);
+  vec3 sPts[3];
+  sPts[0] = vec3(0.0, -0.4, -20.8);
+  sPts[1] = vec3(0.0,  7.9,  17.4);
+  sPts[2] = vec3(0.0, -7.8,  -3.6);
+  for (int k = 0; k < 3; k++) {
+    vec3 toS = sPts[k] - lRo;
+    float pr = dot(toS, lRd);
+    if (pr > 1.0 && pr < hitT) {
+      float perp = length(toS - lRd * pr);
+      float pulse = (k == 2 ? stB : stA);
+      vec3 sCol = k == 0 ? mix(uKeyWarm, vec3(1.0, 0.95, 0.85), 0.5) : uSignAlt;
+      col += sCol * exp(-perp * perp * 2.8) * (k == 2 ? 2.6 : 3.4) * pulse * exp(-pr * 0.003);
+    }
   }
   fragColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
