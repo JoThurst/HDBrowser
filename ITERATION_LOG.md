@@ -201,6 +201,16 @@
 | v99 | 2026-12-28 | Jittered bead-dominant overhang drips, calmer glassy ripple amplitudes (`0.062/0.046/0.034`), asymmetric organic Vegas sand-drift gusts (`dede8c6`) | **`3.55 s`** warm boot · **`117–120 FPS`** (`1280×800`, `RGBA16F HDR`, `0` errs) | `step_91_shot_1..3_v99_*.png`, `step_93_shot_1_v99_k_vegas.png` | All 3 `v98` defects 100% eliminated! Drips look like delicate natural falling water beads; `02 Puddle Mirror` is glassy & rich; `Vegas Dust` sand drift is silky & asymmetric. | Verify Block 2 toggles & static audits (`v100`). | **PASS** |
 | v100 | 2026-12-28 | Block 2 Milestone QA (`#btnToggleWater`, `#btnToggleLensDrops` ON/OFF, `K` Vegas purity, zero-URL/`fillText`/untouched-files audits) | **`3.55 s`** boot · **`117–120 FPS`** (`reqCount=1`, `0` errs) | `step_91_shot_1..3_v99_*.png`, `step_93_shot_1_v99_k_vegas.png` | Both Block 2 toggles verified cleanly with 0 errors; `URLs=0`, `fillText=0`, ONLY `br2049.html` + `ITERATION_LOG.md` changed (20 commits). | Start Block 3 (`v101`–`v110`): Colossal Off-World Advertising Blimp & Storm Lightning. | **PASS** |
 
+### Phase 1 Escalation — `v101` → `v110` (Block 3: Colossal Off-World Advertising Blimp & Storm Lightning)
+
+> **Scope:** Desktop-first (`br2049.html` only; `br2049-mobile.html`, `index.html`, `mobile.html` untouched).  
+> **Git Baseline:** `fda5151` (`v100`).
+
+| Pass | Date | Target Scope | Cold `tBoot` / FPS | Screenshot Paths | Honest Defects Spotted | Fixes Queued / Applied | Gate Status |
+|---|---|---|---|---|---|---|---|
+| v101–v107 | 2026-12-28 | Pure-vector `bakeBlimpAtlas()` (`1024×512`, zero `fillText`), `BLIMP_FS` sculpted 3D Syd-Mead dirigible, angled micro-LED flank screens & strobes, twin sweeping `VOL_FS` floodlights, Deakins storm lightning scheduler + `L`/UI trigger, synced blimp/lightning puddle & facade reflections, delayed stereo thunder + PA chime + sub-hum | **`7.64 s`** cold boot · **`120 FPS`** (`1280×800`, `RGBA16F HDR`) | Pending `v108` sweep | Implemented cleanly across 7 linear commits (`41cacdc`..`5a56e99`). | Run `v108` live browser critique sweep across presets, lightning & all 5 palettes. | Queued |
+| v108 | 2026-12-28 | Block 3 live browser critique sweep (13 shots: `01`, `02`, `04`, `05`, `06`, `07`, `08`, `L` lightning on `07`/`01`, all 5 palettes) | **`7.64 s`** cold boot · **`120 FPS`** (`reqCount=1`, `0` errs) | `step_103..109_v108_*.png`, `step_131_shot_2/4_v108_*.png` | **JAW-DROPPING blimp & floodlights in `Wallace`/`Chinatown`/`Blackout` (`120 FPS`!)** **Honest defects caught:** (1) `byW=72m` lets blimp overlap the `J` of `JOI` from street level `01`/`02`; (2) `L` hotkey lacked toast feedback, and `0.065s` lightning flash decayed too quickly for crisp Deakins cloud-deck visibility; (3) `cloudVeil=0.28` softens blimp dark armor contrast slightly; (4) `bYaw=0.52` under-exposes the full broadside `OFF-WORLD` screen silhouette. | Raise blimp to `byW=88m`, `bzW=worldZ-116m`, broader `bYaw=0.88` (zero JOI overlap, hero in `04`/`07`!), add toast to `L`, widen dramatic double-pulse lightning envelope + immediate `1.0` flash + bolder cloud glow, reduce `cloudVeil` `0.28→0.18` (`v109`). | PASS w/ Polish |
+
 ---
 
 ## Phase 2 Log — `arrakeen.html` (Arrakeen City — Dune: Part Three)
