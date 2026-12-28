@@ -6274,21 +6274,41 @@ void main() {
   vec2 centered = uv - 0.5;
   float dist2 = dot(centered, centered);
 
-  // Ultra-subtle outer-edge optical lens raindrop micro-refraction (toggleable via V, off in Vegas Dust!)
+  // Restrained outer-edge optical lens droplets + gravity-sliding wet trails (center 55% untouched!, v97!)
+  float dropHighlight = 0.0;
   if (uLensRain > 0.01) {
-    float edgeMask = smoothstep(0.10, 0.34, dist2) * uLensRain;
+    float edgeMask = smoothstep(0.115, 0.34, dist2) * uLensRain;
     if (edgeMask > 0.005) {
       vec2 asp = vec2(uRes.x / max(1.0, uRes.y), 1.0);
-      vec2 dc = uv * asp * vec2(11.0, 8.5);
+      // Layer A: Fine static outer-perimeter rain beads
+      vec2 dc = uv * asp * vec2(14.0, 10.0);
       vec2 id = floor(dc);
       vec2 f = fract(dc) - 0.5;
       float r0 = hash12(id * 1.7 + 3.1);
       if (r0 > 0.72) {
-        vec2 off = vec2(hash12(id + 5.7) - 0.5, fract(r0 * 13.7 - uTime * 0.025) - 0.5) * 0.42;
+        vec2 off = vec2(hash12(id + 5.7) - 0.5, hash12(id + 11.3) - 0.5) * 0.44;
         vec2 d = f - off;
         float r = length(d);
-        float drop = smoothstep(0.14, 0.02, r) * edgeMask;
-        uv += d * drop * 0.045;
+        float drop = smoothstep(0.13, 0.02, r) * edgeMask;
+        uv += d * drop * 0.040;
+        dropHighlight += smoothstep(0.06, 0.01, length(d - vec2(-0.025, 0.030))) * drop * 0.14;
+      }
+      // Layer B: Intermittent slow gravity-sliding droplets leaving tapering wet trails
+      vec2 sc = uv * asp * vec2(6.0, 4.0);
+      vec2 sid = floor(sc);
+      vec2 sf = fract(sc) - 0.5;
+      float sr0 = hash12(sid * 3.3 + 9.7);
+      if (sr0 > 0.58) {
+        float tDrop = fract(uTime * (0.045 + sr0 * 0.045) + sr0 * 5.3);
+        float xDrop = (hash12(sid + 17.1) - 0.5) * 0.48 + sin(tDrop * 12.0 + sr0 * 9.0) * 0.025;
+        float yDrop = 0.48 - tDrop * 0.96;
+        vec2 sd = sf - vec2(xDrop, yDrop);
+        float rHead = length(sd * vec2(1.0, 0.85));
+        float head = smoothstep(0.095, 0.018, rHead) * edgeMask;
+        float trailY = sf.y - yDrop;
+        float trail = step(0.0, trailY) * smoothstep(0.26, 0.0, trailY) * smoothstep(0.024, 0.004, abs(sf.x - xDrop)) * edgeMask * 0.55;
+        uv += sd * head * 0.052 + vec2(sf.x - xDrop, 0.0) * trail * 0.024;
+        dropHighlight += smoothstep(0.045, 0.008, length(sd - vec2(-0.018, 0.022))) * head * 0.18;
       }
     }
   }
@@ -6303,7 +6323,7 @@ void main() {
   if (uIsLDR > 0.5) {
     col = col / max(vec3(0.05), vec3(1.0) - col * 0.30);
   }
-  col += bloom * uBloomStrength;
+  col += bloom * uBloomStrength + vec3(dropHighlight) * (0.28 + 0.72 * clamp(dot(bloom, vec3(0.33)), 0.0, 1.0));
   // Subtle Panavision horizontal lens-coat flare glint on high HDR peaks (palette-harmonized, v87!)
   if (uOpticsOn > 0.5) {
     vec3 bW1 = texture(uBloom, clamp(uv + vec2( 0.036, 0.0), vec2(0.0), vec2(1.0))).rgb
@@ -9090,7 +9110,7 @@ function renderFrame(now) {
   gl.uniform1f(uC.uIsLDR, useHDR ? 0.0 : 1.0);
   gl.uniform2f(uC.uRes, canvas.width, canvas.height);
   gl.uniform1f(uC.uFlyby, state.flybyStrength);
-  gl.uniform1f(uC.uLensRain, (state.extrasOn ? 1.0 : 0.0) * Math.max(0.0, 1.0 - pal.dustMode * 1.4) * Math.min(1.0, state.rain));
+  gl.uniform1f(uC.uLensRain, (state.extrasOn && state.lensDrops ? 1.0 : 0.0) * Math.max(0.0, 1.0 - pal.dustMode * 1.5) * Math.min(1.2, state.rain * (0.75 + 0.35 * state.squall)));
   gl.uniform1f(uC.uFilmGrain, state.filmGrain ? 1.0 : 0.0);
   gl.uniform1f(uC.uTime, state.simTime);
   gl.uniform1f(uC.uOpticsOn, state.opticsOn ? 1.0 : 0.0);
