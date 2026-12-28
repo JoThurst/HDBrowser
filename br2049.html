@@ -2149,6 +2149,8 @@ uniform float uHolo;
 uniform float uDustMode;
 uniform float uCaustics;
 uniform float uFlybyStrength;
+uniform float uWaterPhysics;
+uniform float uSquall;
 ` + GLSL_COMMON + `
 /* Dual-scale stochastic-offset sampling kills visible tiling completely! */
 void sampleConcretePBR(vec2 uvWorld, out vec4 dOut, out vec4 nOut) {
@@ -3319,8 +3321,9 @@ vec3 shadeBrutalistFacade(vec3 pos, vec3 n, vec3 rd, vec2 cell, vec3 bInfo, floa
     float sAO = texture(uTexAO, vUv).r;
     float aoMul = mix(0.40, 1.0, sAO);
     float curvEdge = curvEdgePre;
-    float splashFilm = smoothstep(3.4, 0.08, fv) * wet;
-    float clearcoatW = clamp(rivMask * 0.92 + splashFilm * 0.78, 0.0, 1.0) * (1.0 - uDustMode * 0.96);
+    float splashFilm = smoothstep(3.4, 0.08, fv) * wet * (uWaterPhysics > 0.5 ? (0.72 + 0.42 * clamp(uSquall, 0.35, 1.5)) : 1.0);
+    float rivScale = uWaterPhysics > 0.5 ? (0.74 + 0.40 * clamp(uSquall, 0.35, 1.5)) : 1.0;
+    float clearcoatW = clamp(rivMask * rivScale * 0.92 + splashFilm * 0.78, 0.0, 1.0) * (1.0 - uDustMode * 0.96);
     baseCol = concrete * (0.68 + 2.45 * extLight * (0.48 + 0.52 * max(0.0, dot(bN, normalize(vec3(0.0, 0.8, 0.0) + n))))) * edgeAO * aoMul;
     baseCol *= mix(0.24, 1.0, groundAO);
     // Subtle matte desert silt accumulation on upward-facing micro-normals in Vegas Dust!
@@ -5901,6 +5904,23 @@ vec3 evalRainOrDust(vec2 uv, vec3 ro, vec3 rd, float maxT) {
       acc += uKeyWarm * mote * smoothstep(0.10, 0.55, uv.y) * (i == 0 ? 0.18 : 0.11) * uDustMode * uRain;
     }
     acc += uFogCol * fbm3(vec2(uv.x * 3.5 - uTime * 0.18, uv.y * 2.2)) * smoothstep(0.62, 0.0, uv.y) * 0.28 * uDustMode;
+    // Wind-driven low-altitude amber sand/silt ribbons skimming dry Vegas boulevard (v96!)
+    if (uDustMode > 0.35) {
+      float xzL = length(rd.xz);
+      for (int s = 0; s < 2; s++) {
+        float tS = (s == 0 ? 7.5 : 18.0) / max(0.20, xzL);
+        if (tS < maxT - 0.2 && tS > 1.0) {
+          vec3 sp = ro + rd * tS;
+          if (sp.y > 0.05 && sp.y < 5.2 && abs(sp.x) < 11.5) {
+            float gust = uTime * (1.8 + 1.1 * sq) + float(s) * 4.3;
+            float r1 = fbm3(vec2(sp.z * 0.18 + sp.x * 0.14 - gust * 0.55, sp.y * 0.85));
+            float r2 = fbm3(vec2(sp.z * 0.36 - gust * 0.95, sp.y * 1.4 + float(s)));
+            float rib = smoothstep(0.42, 0.86, r1 * 0.62 + r2 * 0.38) * smoothstep(5.2, 0.8, sp.y) * smoothstep(0.05, 0.45, sp.y);
+            acc += uKeyWarm * rib * (s == 0 ? 0.16 : 0.12) * uDustMode * (0.7 + 0.35 * sq) * exp(-tS * 0.02);
+          }
+        }
+      }
+    }
   }
   return acc;
 }
@@ -8770,6 +8790,8 @@ function renderFrame(now) {
   gl.uniform1f(uSH.uDustMode, pal.dustMode);
   gl.uniform1f(uSH.uCaustics, pal.caustics || 0.0);
   gl.uniform1f(uSH.uFlybyStrength, state.flybyStrength);
+  gl.uniform1f(uSH.uWaterPhysics, state.waterPhysics ? 1.0 : 0.0);
+  gl.uniform1f(uSH.uSquall, state.squall);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   /* ---- PASS 1B2: WET ROAD, PUDDLES & REFLECTIONS ---- */
