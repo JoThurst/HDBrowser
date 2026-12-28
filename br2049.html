@@ -3883,23 +3883,104 @@ vec3 evalHoloAdsRefl(vec3 ro, vec3 rd, float maxT) {
   return min(acc * uHolo * (1.0 - 0.18 * uDustMode), vec3(1.45));
 }
 
+/* Synced 3D parked vehicle puddle reflections (matches VEHICLES_FS slots 0..4, v85!) */
+vec3 evalParkedVehRefl(vec3 ro, vec3 rd, float maxT, inout float hitMask, inout float bestT) {
+  hitMask = 0.0;
+  bestT = maxT;
+  vec3 outCol = vec3(0.0);
+  vec3 safeRd = vec3(abs(rd.x) < 1e-5 ? 1e-5 : rd.x, abs(rd.y) < 1e-5 ? 1e-5 : rd.y, abs(rd.z) < 1e-5 ? 1e-5 : rd.z);
+  vec3 invRd = 1.0 / safeRd;
+  float iz0 = floor(ro.z / CELL_Z);
+  for (int i = -1; i <= 3; i++) {
+    float dz = rd.z > 0.25 ? float(i) : -float(i);
+    float iz = iz0 + dz;
+    float wz = wrapIZ(int(iz));
+    float sRoll = hash11(wz * 5.73 + 2.1);
+    if (sRoll < 0.22) continue;
+    float side = sRoll > 0.61 ? 1.0 : -1.0;
+    float sz = iz * CELL_Z + 17.0 + (hash11(wz * 11.3) - 0.5) * 5.2;
+    if (abs(sz - 950.0) < 12.0 || (side < 0.0 && abs(sz - 964.0) < 9.0)) continue;
+    float typeP = mod(wz, 3.0);
+    float hover = typeP > 1.5 ? (0.30 + 0.03 * sin(uTime * 1.6 + wz * 2.3)) : (typeP > 0.5 ? 0.0 : 0.06);
+    float hw = typeP > 1.5 ? 1.24 : 1.12;
+    float hh = typeP > 1.5 ? 1.56 : (typeP > 0.5 ? 1.04 : 1.12);
+    float hl = typeP > 1.5 ? 2.28 : 2.30;
+    vec3 bmin = vec3(side * 5.38 - hw, hover + 0.05, sz - hl);
+    vec3 bmax = vec3(side * 5.38 + hw, hover + hh, sz + hl);
+    vec3 n0, n1;
+    vec2 tb = rayBox(ro, invRd, bmin, bmax, n0, n1);
+    if (tb.x > 0.2 && tb.x < tb.y && tb.x < bestT && tb.x < 110.0) {
+      bestT = tb.x;
+      hitMask = 1.0;
+      vec3 hp = ro + rd * tb.x;
+      float dirP = side > 0.0 ? 1.0 : -1.0; // rear = +1 * dirP, front = -1 * dirP
+      vec2 dp = vec2(hp.x - side * 5.38, (hp.z - sz) * dirP);
+      vec3 hull = vec3(0.008, 0.010, 0.014) + uFogCol * (0.06 + 0.14 * max(0.0, n0.y));
+      // Rear crimson tailbar reflected cleanly in mirror puddles
+      if (n0.z * dirP > 0.55) {
+        float barY = typeP > 1.5 ? 1.02 : 0.46;
+        float tail = smoothstep(0.16, 0.02, abs(hp.y - hover - barY)) * smoothstep(hw * 0.96, hw * 0.25, abs(dp.x));
+        hull += uSignAlt * tail * (typeP > 0.5 && typeP < 1.5 ? 4.4 : 3.2);
+      }
+      // Front cool-white headlamp flare reflected in puddles
+      if (n0.z * dirP < -0.55) {
+        float hLamp = smoothstep(0.14, 0.02, abs(hp.y - hover - (typeP > 1.5 ? 0.62 : 0.34))) * smoothstep(0.32, 0.06, abs(abs(dp.x) - 0.72));
+        hull += mix(uKeyCool, vec3(0.95, 0.98, 1.0), 0.70) * hLamp * 3.8;
+      }
+      // Cyan hover underglow for Police Spinner & Utility Hopper
+      if ((typeP < 0.5 || typeP > 1.5) && hp.y - hover < 0.28) {
+        hull += uKeyCool * exp(-abs(hp.y - hover) * 5.5) * 0.75 * (1.0 - 0.5 * uDustMode);
+      }
+      outCol = hull;
+    }
+  }
+  return outCol;
+}
+
 vec3 evalSpinnersRefl(vec3 ro, vec3 rd, float maxT) {
   vec3 acc = vec3(0.0);
-  for (int lane = 0; lane < 3; lane++) {
-    float ly = lane == 0 ? 30.0 : (lane == 1 ? 46.0 : 64.0);
-    float lx = lane == 0 ? -3.4 : (lane == 1 ? 3.8 : -0.8);
-    float spd = lane == 0 ? -24.0 : (lane == 1 ? 29.0 : -34.0);
+  // Synced 4 flanking aerial lanes (matches VEHICLES_FS slots 5..12!)
+  for (int lane = 0; lane < 4; lane++) {
+    float ly = lane == 0 ? 22.0 : (lane == 1 ? 36.0 : (lane == 2 ? 50.0 : 66.0));
+    float lx = lane == 0 ? -6.2 : (lane == 1 ? 6.3 : (lane == 2 ? -6.5 : 6.0));
+    float spd = lane == 0 ? -18.0 : (lane == 1 ? 22.0 : (lane == 2 ? -25.0 : 28.0));
     vec3 lCol = spd < 0.0 ? uSignAlt : mix(uKeyWarm, vec3(0.95, 0.98, 1.0), 0.55);
     for (int k = 0; k < 2; k++) {
-      float sz = ro.z - 25.0 - mod(uTime * spd + float(k) * 145.0 + float(lane) * 61.0, 290.0);
+      float sz = ro.z - 18.0 - mod(uTime * spd + float(k) * 115.0 + float(lane) * 43.0, 230.0);
+      float sx = lx + sin(uTime * 0.45 + float(lane * 2 + k)) * 0.65;
+      float sy = ly + sin(uTime * 0.8 + float(lane * 2 + k)) * 0.7;
       for (int t = -1; t <= 1; t += 2) {
-        vec3 toS = vec3(lx + float(t) * 0.85, ly, sz) - ro;
+        vec3 toS = vec3(sx + float(t) * 0.82, sy, sz) - ro;
         float proj = dot(toS, rd);
-        if (proj > 4.0 && proj < maxT) acc += lCol * exp(-dot(toS - rd * proj, toS - rd * proj) * 6.2) * (2.2 / (1.0 + proj * 0.024));
+        if (proj > 4.0 && proj < maxT) {
+          float perp2 = dot(toS - rd * proj, toS - rd * proj);
+          acc += lCol * exp(-perp2 * 6.0) * (2.3 / (1.0 + proj * 0.022));
+        }
       }
     }
   }
-  return min(acc, vec3(2.8));
+  // Synced Hero Banking Spinner (slot 13!)
+  vec3 heroP = vec3(6.3 + sin(uTime * 0.28) * 0.8, 20.5 + sin(uTime * 0.52) * 0.9, ro.z - 42.0 - 14.0 * sin(uTime * 0.17));
+  vec3 toH = heroP - ro;
+  float projH = dot(toH, rd);
+  if (projH > 4.0 && projH < maxT) {
+    float pH2 = dot(toH - rd * projH, toH - rd * projH);
+    acc += mix(uKeyCool, vec3(0.90, 0.96, 1.0), 0.55) * exp(-pH2 * 2.8) * 1.45;
+  }
+  // Synced E-flyby Police Interceptor headlights & alternating red/blue strobe bar (slot 14!)
+  if (uFlybyStrength > 0.02) {
+    float fu = uFlybyPhase;
+    vec3 fPos = vec3(sin(fu * PI * 2.0) * 2.2, 5.8 + pow((fu - 0.35) * 2.1, 2.0) * 6.5, ro.z + mix(24.0, -145.0, fu));
+    vec3 toF = fPos + vec3(0.0, 1.05, 0.0) - ro;
+    float pF = dot(toF, rd);
+    if (pF > 2.0 && pF < maxT) {
+      float strobe = sin(uTime * 28.0);
+      vec3 sCol = strobe > 0.0 ? vec3(1.0, 0.14, 0.22) : vec3(0.14, 0.62, 1.0);
+      acc += sCol * exp(-dot(toF - rd * pF, toF - rd * pF) * 10.0) * 4.2 * uFlybyStrength;
+      acc += vec3(0.90, 0.96, 1.0) * exp(-dot((fPos + vec3(0.0, 0.25, -2.0) - ro) - rd * pF, (fPos + vec3(0.0, 0.25, -2.0) - ro) - rd * pF) * 8.5) * 2.0 * uFlybyStrength;
+    }
+  }
+  return min(acc, vec3(3.2));
 }
 
 vec3 evalStreetLighting(vec3 p, vec3 n) {
@@ -4060,6 +4141,13 @@ vec3 shadeReflectionRay(vec3 ro, vec3 rd) {
     }
     else rc = vec3(0.012, 0.015, 0.020);
     rc = mix(rc, mix(uFogCol, rSkyHaze, clamp(rh.t / 190.0, 0.0, 1.0)), clamp(1.0 - exp(-max(0.0, rh.t - 8.0) * 0.0080 * uSmog), 0.0, 0.92));
+  }
+  float pvMask = 0.0, pvT = rDist;
+  vec3 pvCol = evalParkedVehRefl(ro, rd, rDist, pvMask, pvT);
+  if (pvMask > 0.5 && pvT < rDist) {
+    float pvFog = clamp(1.0 - exp(-max(0.0, pvT - 8.0) * 0.0080 * uSmog), 0.0, 0.92);
+    rc = mix(pvCol, mix(uFogCol, rSkyHaze, clamp(pvT / 190.0, 0.0, 1.0)), pvFog);
+    rDist = pvT;
   }
   rc += evalJoiRefl(ro, rd, rDist) * 0.85 + evalHoloAdsRefl(ro, rd, rDist) * 0.78 + evalSpinnersRefl(ro, rd, rDist) * 0.75;
   return rc;
