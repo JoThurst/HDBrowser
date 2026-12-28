@@ -5479,9 +5479,153 @@ uniform vec3  uSignAlt;
 uniform float uSmog;
 uniform float uDustMode;
 ` + GLSL_COMMON + `
+/* ---------- Sculpted 3D Syd-Mead Armored Dirigible SDF (v102!) ---------- */
+float sdBox3(vec3 p, vec3 b) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0);
+}
+float sdCappedCylZ(vec3 p, float h, float r) {
+  vec2 d = abs(vec2(length(p.xy), p.z)) - vec2(r, h);
+  return min(max(d.x, d.y), 0.0) + length(max(d, 0.0));
+}
+
+// returns (dist, partId): 1=armored hull, 2=gondola, 3=tail fins, 4=VTOL nacelles
+vec2 mapBlimp(vec3 p) {
+  // Faceted twin-chine armored dirigible envelope (42m long x 14.4m wide x 11.6m tall)
+  vec3 ep = p;
+  float zNorm = clamp(ep.z / 21.0, -1.0, 1.0);
+  float taper = sqrt(max(0.04, 1.0 - zNorm * zNorm * 0.92));
+  // Subtle ribbed armored rings + flattened lower screen flank chine
+  float rib = 0.06 * smoothstep(0.35, 0.95, cos(ep.z * 1.45));
+  vec3 q = vec3(ep.x / max(0.18, 7.2 * taper), ep.y / max(0.18, 5.8 * taper), ep.z / 21.0);
+  // Superquadric slightly faceted cross-section for brutalist Syd-Mead silhouette
+  float dHull = (pow(pow(abs(q.x), 2.5) + pow(abs(q.y), 2.3) + pow(abs(q.z), 2.2), 1.0 / 2.35) - 1.0) * 5.2 - rib;
+  // Recessed dark longitudinal dorsal spine ridge
+  float dSpine = sdBox3(ep - vec3(0.0, 4.9 * taper, 0.5), vec3(0.85, 0.85, 13.5)) - 0.15;
+  dHull = smin(dHull, dSpine, 0.65);
+  vec2 res = vec2(dHull, 1.0);
+
+  // Slung underside armored command gondola
+  vec3 gp = ep - vec3(0.0, -6.2, -3.5);
+  float dGon = sdBox3(gp, vec3(2.2, 1.35, 6.8)) - 0.25;
+  float dBridge = sdBox3(ep - vec3(0.0, -6.5, -10.0), vec3(1.55, 0.72, 1.5)) - 0.15;
+  dGon = smin(dGon, dBridge, 0.45);
+  if (dGon < res.x) res = vec2(dGon, 2.0);
+
+  // Swept cruciform rear stabilizer fins
+  vec3 fp = vec3(abs(ep.x), abs(ep.y), ep.z - 15.8);
+  float sweep = (ep.z - 12.5) * 0.35;
+  float finV = sdBox3(vec3(ep.x, abs(ep.y) - 4.2 - sweep * 0.45, fp.z), vec3(0.28, 3.6, 3.2)) - 0.08;
+  float finH = sdBox3(vec3(abs(ep.x) - 5.2 - sweep * 0.55, ep.y, fp.z), vec3(3.8, 0.28, 3.0)) - 0.08;
+  float dFins = min(finV, finH);
+  if (dFins < res.x) res = vec2(dFins, 3.0);
+
+  // 4 flanking ducted swivel VTOL thruster pods
+  float px = abs(ep.x) - 6.8;
+  float py = ep.y + 2.8;
+  float pz = abs(ep.z + 1.0) - 7.8;
+  float dPod = sdCappedCylZ(vec3(px, py, pz), 1.65, 1.15);
+  float dStrut = sdBox3(vec3(abs(ep.x) - 5.4, ep.y + 2.5, pz), vec3(1.5, 0.32, 0.55));
+  float dNac = min(dPod, dStrut);
+  if (dNac < res.x) res = vec2(dNac, 4.0);
+
+  return res;
+}
+
+vec3 calcBlimpNormal(vec3 p) {
+  vec2 e = vec2(0.06, -0.06);
+  return normalize(
+    e.xyy * mapBlimp(p + e.xyy).x +
+    e.yyx * mapBlimp(p + e.yyx).x +
+    e.yxy * mapBlimp(p + e.yxy).x +
+    e.xxx * mapBlimp(p + e.xxx).x
+  );
+}
+
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy);
   vec3 col = texelFetch(uBaseTex, px, 0).rgb;
+  if (uBlimpOn < 0.5) {
+    fragColor = vec4(max(col, vec3(0.0)), 1.0);
+    return;
+  }
+  float hitT = texelFetch(uDepthTex, px, 0).x;
+  vec2 ndc = (vUv * 2.0 - 1.0) + uJitter;
+  ndc.x *= uRes.x / max(1.0, uRes.y);
+  vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
+  vec3 ro = uCamPos;
+
+  // Tight bounding-sphere early-out (near-zero cost on non-blimp pixels!)
+  vec3 oc = ro - uBlimpPos;
+  float b = dot(oc, rd);
+  float c = dot(oc, oc) - 26.5 * 26.5;
+  float disc = b * b - c;
+  if (disc < 0.0) {
+    fragColor = vec4(max(col, vec3(0.0)), 1.0);
+    return;
+  }
+  float sqD = sqrt(disc);
+  float t0 = max(1.0, -b - sqD);
+  float t1 = min(hitT, -b + sqD);
+  if (t0 >= t1) {
+    fragColor = vec4(max(col, vec3(0.0)), 1.0);
+    return;
+  }
+
+  // Transform ray to local blimp space
+  vec3 lRo = ro - uBlimpPos;
+  vec3 lRd = rd;
+  lRo.xz = rot2(-uBlimpYaw) * lRo.xz; lRd.xz = rot2(-uBlimpYaw) * lRd.xz;
+  lRo.xy = rot2(-uBlimpBank) * lRo.xy; lRd.xy = rot2(-uBlimpBank) * lRd.xy;
+
+  float t = t0;
+  float partId = 0.0;
+  bool hit = false;
+  for (int i = 0; i < 36; i++) {
+    vec3 lp = lRo + lRd * t;
+    vec2 m = mapBlimp(lp);
+    if (m.x < 0.04) { partId = m.y; hit = true; break; }
+    t += max(0.18, m.x * 0.92);
+    if (t > t1) break;
+  }
+
+  if (hit) {
+    vec3 lp = lRo + lRd * t;
+    vec3 ln = calcBlimpNormal(lp);
+    // Rotate normal back to world for sky/city lighting
+    vec3 wn = ln;
+    wn.xy = rot2(uBlimpBank) * wn.xy;
+    wn.xz = rot2(uBlimpYaw) * wn.xz;
+
+    vec3 dTex = texture(uTexDarkD, vec2(lp.z * 0.14, lp.y * 0.18 + lp.x * 0.08)).rgb;
+    vec3 baseA = (partId < 1.5 ? vec3(0.014, 0.017, 0.022) : vec3(0.010, 0.012, 0.016)) * (0.72 + 0.65 * dTex.r);
+    float ndlCity = max(0.0, dot(wn, normalize(vec3(0.12, -0.78, 0.62))));
+    float ndlSky  = max(0.0, dot(wn, normalize(vec3(-0.55, 0.65, 0.52))));
+    float fres = pow(1.0 - max(0.0, dot(wn, -rd)), 3.2);
+    vec3 bCol = baseA * (0.65 + 1.85 * ndlSky)
+      + (uKeyWarm * 0.18 + uKeyCool * 0.12) * ndlCity * (0.45 + 0.55 * dTex.r)
+      + (uFogCol * 0.42 + uKeyCool * 0.14) * fres;
+
+    // Armored seam rivets & longitudinal rib darkening
+    float seam = smoothstep(0.06, 0.0, abs(fract(lp.z * 0.35) - 0.5)) * 0.35;
+    bCol *= (1.0 - seam);
+
+    // Command gondola warm amber bridge slits (partId == 2)
+    if (partId > 1.5 && partId < 2.5 && lp.y < -5.8 && lp.y > -6.9 && lp.z < -2.0) {
+      float slit = smoothstep(0.18, 0.04, abs(lp.y + 6.35)) * step(0.32, fract(lp.x * 1.4 + lp.z * 0.9));
+      bCol += uKeyWarm * slit * 2.2;
+    }
+    // Ducted VTOL thruster nacelle glowing rings (partId == 4)
+    if (partId > 3.5 && abs(ln.z) > 0.45) {
+      float rT = length(vec2(abs(lp.x) - 6.8, lp.y + 2.8));
+      vec3 thrC = ln.z < 0.0 ? mix(uKeyCool, vec3(0.85, 0.96, 1.0), 0.4) : uKeyWarm;
+      bCol += thrC * exp(-pow((rT - 0.72) * 5.0, 2.0)) * 2.8;
+    }
+
+    // Distance smog integration matching scene depth
+    float smogAmt = clamp(1.0 - exp(-max(0.0, t - 28.0) * 0.0052 * uSmog), 0.0, 0.84);
+    col = mix(bCol, mix(uFogCol, uSkyHor, 0.55), smogAmt);
+  }
   fragColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
 
@@ -9142,10 +9286,10 @@ function renderFrame(now) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   /* ---- PASS 1C0b: OFF-WORLD BLIMP ---- */
-  const bxW = state.blimpOverride ? state.blimpOverride.x : (4.0 + Math.sin(state.simTime * 0.055) * 22.0);
-  const byW = state.blimpOverride ? state.blimpOverride.y : (86.0 + Math.sin(state.simTime * 0.09) * 4.0);
-  const bzW = state.blimpOverride ? state.blimpOverride.z : (state.worldZ - 122.0 - Math.cos(state.simTime * 0.045) * 22.0);
-  const bYaw = state.blimpOverride ? (state.blimpOverride.yaw || 0.48) : (0.48 + Math.sin(state.simTime * 0.055) * 0.18);
+  const bxW = state.blimpOverride ? state.blimpOverride.x : (4.0 + Math.sin(state.simTime * 0.055) * 18.0);
+  const byW = state.blimpOverride ? state.blimpOverride.y : (72.0 + Math.sin(state.simTime * 0.09) * 3.0);
+  const bzW = state.blimpOverride ? state.blimpOverride.z : (state.worldZ - 118.0 - Math.cos(state.simTime * 0.045) * 18.0);
+  const bYaw = state.blimpOverride ? (state.blimpOverride.yaw || 0.52) : (0.52 + Math.sin(state.simTime * 0.055) * 0.16);
   const bBank = state.blimpOverride ? (state.blimpOverride.bank || 0.04) : (Math.cos(state.simTime * 0.055) * 0.05);
   let blimpSrcTex = fboJoi.tex;
   if (state.blimpOn) {
