@@ -5681,6 +5681,8 @@ uniform float uRain;
 uniform float uDustMode;
 uniform float uFlybyPhase;
 uniform float uFlybyStrength;
+uniform float uWaterPhysics;
+uniform float uSquall;
 ` + GLSL_COMMON + `
 vec3 sampleVolBilateral(vec2 uv, float hitT) {
   vec2 vCoord = uv * uVolRes - 0.5;
@@ -5817,35 +5819,73 @@ vec3 evalCatenaryCables(vec3 ro, vec3 rd, float maxT, inout float cableMask) {
 
 /* Solid Hero Banking Spinners moved to dedicated VEHICLES_FS pass (v31). */
 
-vec3 evalRainOrDust(vec2 uv, float maxT) {
+vec3 evalRainOrDust(vec2 uv, vec3 ro, vec3 rd, float maxT) {
   if (uExtrasOn < 0.5 || uRain < 0.02) return vec3(0.0);
-  float rainBoost = uRain * (1.0 + uFlybyStrength * 0.95);
+  float sq = clamp(uSquall, 0.35, 1.5);
+  float rainBoost = uRain * (0.72 + 0.44 * sq) * (1.0 + uFlybyStrength * 0.75);
   vec3 acc = vec3(0.0);
   float aspect = uRes.x / max(1.0, uRes.y);
   if (uDustMode < 0.72) {
     float rainAmt = rainBoost * (1.0 - uDustMode * 1.15);
-    float tilt = 0.08 + 0.06 * uFlybyStrength;
-    // Physically backlit rain mask derived from ACTUAL rendered scene luminance (jewelled near lights, whisper-subtle in dark shadows!)
     vec3 bgSample = texelFetch(uBaseTex, ivec2(gl_FragCoord.xy), 0).rgb;
     float bgLum = dot(bgSample, vec3(0.2126, 0.7152, 0.0722));
-    float litReact = 0.16 + 1.35 * smoothstep(0.02, 0.55, bgLum) + 0.55 * smoothstep(0.55, 0.08, abs(uv.x - 0.5));
-    for (int i = 0; i < 3; i++) {
-      float fi = float(i);
-      float density = i == 0 ? 22.0 : (i == 1 ? 42.0 : 76.0);
-      float speed = i == 0 ? 4.4 : (i == 1 ? 6.6 : 8.8);
-      float streakLen = i == 0 ? 0.30 : (i == 1 ? 0.22 : 0.14);
-      vec2 ruv = vec2((uv.x * aspect) + uv.y * tilt, uv.y) * vec2(density, density * 0.26);
-      ruv.y += uTime * speed + fi * 13.7;
-      ruv.x += fi * 7.3;
-      vec2 cid = floor(ruv);
-      vec2 f = fract(ruv);
-      if (hash12(cid + fi * 31.7) > 0.78) {
-        float xPos = 0.2 + 0.6 * hash12(cid * 1.7 + fi);
-        float w = i == 0 ? 0.032 : (i == 1 ? 0.024 : 0.016);
-        float line = smoothstep(w, 0.0, abs(f.x - xPos)) * smoothstep(0.0, streakLen, f.y) * smoothstep(1.0, 1.0 - streakLen, f.y);
-        vec3 dropCol = mix(uKeyCool * 0.42 + uSkyHor * 1.8, uKeyWarm * 0.85, smoothstep(0.65, 0.15, abs(uv.x - 0.5)) * 0.45);
-        float layerAlpha = (i == 0 ? 0.12 : (i == 1 ? 0.085 : 0.05)) * min(1.0, maxT / 14.0);
-        acc += dropCol * line * litReact * layerAlpha * rainAmt;
+    float litReact = 0.14 + 1.45 * smoothstep(0.02, 0.52, bgLum) + 0.42 * smoothstep(0.55, 0.08, abs(uv.x - 0.5));
+    if (uWaterPhysics > 0.5) {
+      // 3 world-anchored 3D cylindrical depth-parallax rain shells (strictly depth-occluded!, v94!)
+      float xzLen = length(rd.xz);
+      float ang = atan(rd.x, rd.z);
+      float windTilt = 0.055 + 0.085 * sq + 0.045 * uFlybyStrength;
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float R = i == 0 ? 4.2 : (i == 1 ? 11.5 : 24.0);
+        float tSheet = R / max(0.18, xzLen);
+        if (tSheet >= maxT - 0.15 || tSheet < 0.8) continue;
+        vec3 wp = ro + rd * tSheet;
+        if (wp.y < 0.05) continue;
+        float arcX = ang * R;
+        float colFreq = i == 0 ? 5.2 : (i == 1 ? 4.6 : 3.8);
+        float rowFreq = i == 0 ? 0.62 : (i == 1 ? 0.52 : 0.42);
+        float spd = (i == 0 ? 18.0 : (i == 1 ? 21.0 : 24.0)) * (0.80 + 0.28 * sq);
+        vec2 ruv = vec2((arcX + wp.y * windTilt) * colFreq + fi * 13.7, (wp.y + uTime * spd) * rowFreq + fi * 7.3);
+        vec2 cid = floor(ruv);
+        vec2 f = fract(ruv);
+        float dropRoll = hash12(cid + fi * 31.7);
+        float thresh = i == 0 ? 0.83 : (i == 1 ? 0.78 : 0.74);
+        if (dropRoll > thresh - 0.07 * sq) {
+          float xPos = 0.18 + 0.64 * hash12(cid * 1.7 + fi);
+          float w = i == 0 ? 0.042 : (i == 1 ? 0.036 : 0.032);
+          float sLen = i == 0 ? 0.34 : (i == 1 ? 0.28 : 0.22);
+          float line = smoothstep(w, 0.0, abs(f.x - xPos)) * smoothstep(0.0, sLen, f.y) * smoothstep(1.0, 1.0 - sLen, f.y);
+          // Physical streetlamp proximity lighting on real 3D raindrop position!
+          float lzN = floor(wp.z / CELL_Z) * CELL_Z + 16.0;
+          float dLamp2 = min(dot(wp - vec3(-5.95, 7.05, lzN), wp - vec3(-5.95, 7.05, lzN)),
+                             dot(wp - vec3( 5.95, 7.05, lzN), wp - vec3( 5.95, 7.05, lzN)));
+          float lampGlow = 14.0 / (dLamp2 + 8.0);
+          vec3 dropCol = mix(uKeyCool * 0.48 + uSkyHor * 1.7, uKeyWarm * 1.15, clamp(lampGlow * 0.85, 0.0, 0.85));
+          float alpha = (i == 0 ? 0.13 : (i == 1 ? 0.095 : 0.068)) * exp(-tSheet * 0.016);
+          acc += dropCol * line * (litReact + lampGlow * 0.9) * alpha * rainAmt;
+        }
+      }
+    } else {
+      float tilt = 0.08 + 0.06 * uFlybyStrength;
+      for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float density = i == 0 ? 22.0 : (i == 1 ? 42.0 : 76.0);
+        float speed = i == 0 ? 4.4 : (i == 1 ? 6.6 : 8.8);
+        float streakLen = i == 0 ? 0.30 : (i == 1 ? 0.22 : 0.14);
+        vec2 ruv = vec2((uv.x * aspect) + uv.y * tilt, uv.y) * vec2(density, density * 0.26);
+        ruv.y += uTime * speed + fi * 13.7;
+        ruv.x += fi * 7.3;
+        vec2 cid = floor(ruv);
+        vec2 f = fract(ruv);
+        if (hash12(cid + fi * 31.7) > 0.78) {
+          float xPos = 0.2 + 0.6 * hash12(cid * 1.7 + fi);
+          float w = i == 0 ? 0.032 : (i == 1 ? 0.024 : 0.016);
+          float line = smoothstep(w, 0.0, abs(f.x - xPos)) * smoothstep(0.0, streakLen, f.y) * smoothstep(1.0, 1.0 - streakLen, f.y);
+          vec3 dropCol = mix(uKeyCool * 0.42 + uSkyHor * 1.8, uKeyWarm * 0.85, smoothstep(0.65, 0.15, abs(uv.x - 0.5)) * 0.45);
+          float layerAlpha = (i == 0 ? 0.12 : (i == 1 ? 0.085 : 0.05)) * min(1.0, maxT / 14.0);
+          acc += dropCol * line * litReact * layerAlpha * rainAmt;
+        }
       }
     }
   }
@@ -5881,7 +5921,7 @@ void main() {
   col = mix(col, cableCol, cableMask * 0.90);
   col += evalSpinners(ro, rd, hitT);
   if (uExtrasOn > 0.5) col += sampleVolBilateral(vUv, hitT);
-  col += evalRainOrDust(vUv, hitT);
+  col += evalRainOrDust(vUv, ro, rd, hitT);
 
   if (uIsLDR > 0.5) col = col / (1.0 + col * 0.28);
   fragColor = vec4(max(col, vec3(0.0)), 1.0);
@@ -8841,6 +8881,8 @@ function renderFrame(now) {
   gl.uniform1f(uA.uDustMode, pal.dustMode);
   gl.uniform1f(uA.uFlybyPhase, state.flybyPhase > 0 ? (1.0 - state.flybyPhase / 12.0) : 0.0);
   gl.uniform1f(uA.uFlybyStrength, state.flybyStrength);
+  gl.uniform1f(uA.uWaterPhysics, state.waterPhysics ? 1.0 : 0.0);
+  gl.uniform1f(uA.uSquall, state.squall);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   /* ---- PASS 2: REPROJECTED YCoCg CLAMPED TAA ---- */
