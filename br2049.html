@@ -3362,6 +3362,12 @@ vec3 shadeBrutalistFacade(vec3 pos, vec3 n, vec3 rd, vec2 cell, vec3 bInfo, floa
     vec3 R = reflect(rd, bN);
     vec3 envCol = mix(uSkyHor, uSkyTop, clamp(R.y * 1.4, 0.0, 1.0)) * 0.75 + uFogCol * 0.36;
     baseCol += envCol * (fBase * (isDark > 0.5 ? (0.20 + 0.26 * curvEdge) : (0.14 + 0.14 * curvEdge)) + fCoat * clearcoatW * (isDark > 0.5 ? 0.50 : (arch > 2.5 ? 0.42 : 0.34)));
+    // Subtle grazing wet-facade storm lightning rim glint (dry-zero in Vegas Dust, v106!)
+    if (uLightning > 0.01 && uDustMode < 0.85) {
+      float lRim = max(0.0, dot(bN, normalize(uLightningDir))) * 0.45 + fCoat * clearcoatW * 0.85;
+      vec3 lTint = mix(uKeyCool, vec3(0.80, 0.90, 1.0), 0.58);
+      baseCol += lTint * lRim * uLightning * 0.32 * (1.0 - uDustMode);
+    }
     bounceN = bN;
     bounceRough = mix(pbrRough, max(0.05, pbrRough * 0.35), clearcoatW);
     bounceDiffCol = (concrete * (isDark > 0.5 ? 2.1 : 2.4) + vec3(0.004)) * edgeAO;
@@ -3727,6 +3733,8 @@ uniform float uWaterPhysics;
 uniform float uSquall;
 uniform float uLightning;
 uniform vec3  uLightningDir;
+uniform float uBlimpOn;
+uniform vec3  uBlimpPos;
 ` + GLSL_COMMON + `
 vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
   vec3 sky = mix(uSkyHor, uSkyTop, pow(clamp(rd.y * 1.45, 0.0, 1.0), 0.58));
@@ -3735,6 +3743,12 @@ vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
   float cLow = fbm3(cuv * 1.15 + vec2(uTime * 0.015, uTime * 0.008));
   float cMid = fbm3(cuv * 2.35 - vec2(uTime * 0.008, uTime * 0.013));
   sky += mix(uSkyTop * 0.65, mix(uFogCol * 0.92 + uKeyWarm * 0.032, uKeyWarm * 0.28, uDustMode), smoothstep(0.42, 0.90, cLow)) * smoothstep(0.24, 0.86, cLow * 0.62 + cMid * 0.38) * smoothstep(-0.02, 0.30, rd.y);
+  // Distant cloud lightning flash reflected inside mirror puddles (dry-zero in Vegas Dust, v106!)
+  if (uLightning > 0.01 && uDustMode < 0.85) {
+    float lDot = max(0.0, dot(normalize(rd), normalize(uLightningDir)));
+    vec3 lCol = mix(uKeyCool, vec3(0.76, 0.88, 1.0), 0.58);
+    sky += lCol * (pow(lDot, 3.0) * 1.1 + 0.22 * smoothstep(0.0, 0.35, rd.y)) * uLightning * (1.0 - uDustMode);
+  }
   if (!includeMega) return sky;
   if (rd.z < -0.1 && rd.y > -0.02) {
     vec2 p = vec2(rd.x / (-rd.z), rd.y / (-rd.z));
@@ -4187,6 +4201,18 @@ vec3 shadeReflectionRay(vec3 ro, vec3 rd) {
     rDist = pvT;
   }
   rc += evalJoiRefl(ro, rd, rDist) * 0.85 + evalHoloAdsRefl(ro, rd, rDist) * 0.78 + evalSpinnersRefl(ro, rd, rDist) * 0.75;
+  // Synced Off-World Blimp flank screen & floodlight reflection in road puddles (v106!)
+  if (uBlimpOn > 0.5) {
+    vec3 toB = uBlimpPos - ro;
+    float pB = dot(toB, rd);
+    if (pB > 18.0 && pB < rDist + 40.0) {
+      vec3 dB = toB - rd * pB;
+      float rB = dot(dB, dB);
+      vec3 bGlow = mix(uKeyCool, uKeyWarm, 0.50);
+      rc += bGlow * exp(-rB * 0.012) * 0.62;
+      rc += mix(uKeyCool, vec3(0.92, 0.96, 1.0), 0.45) * exp(-dot(toB + vec3(0.0, -7.2, 0.0) - rd * pB, toB + vec3(0.0, -7.2, 0.0) - rd * pB) * 0.055) * 0.78;
+    }
+  }
   return rc;
 }
 
@@ -9325,6 +9351,13 @@ function renderFrame(now) {
   gl.uniform1f(uRD.uFlybyStrength, state.flybyStrength);
   gl.uniform1f(uRD.uWaterPhysics, state.waterPhysics ? 1.0 : 0.0);
   gl.uniform1f(uRD.uSquall, state.squall);
+  gl.uniform1f(uRD.uLightning, state.lightning);
+  gl.uniform3fv(uRD.uLightningDir, state.lightningDir);
+  gl.uniform1f(uRD.uBlimpOn, state.blimpOn ? 1.0 : 0.0);
+  gl.uniform3f(uRD.uBlimpPos,
+    state.blimpOverride ? state.blimpOverride.x : (4.0 + Math.sin(state.simTime * 0.055) * 18.0),
+    state.blimpOverride ? state.blimpOverride.y : (72.0 + Math.sin(state.simTime * 0.09) * 3.0),
+    state.blimpOverride ? state.blimpOverride.z : (state.worldZ - 118.0 - Math.cos(state.simTime * 0.045) * 18.0));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   /* ---- PASS 1B3: DEDICATED 3-ARCHETYPE VEHICLES (MRT) ---- */
