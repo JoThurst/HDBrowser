@@ -3696,6 +3696,8 @@ uniform float uHolo;
 uniform float uDustMode;
 uniform float uFlybyPhase;
 uniform float uFlybyStrength;
+uniform float uWaterPhysics;
+uniform float uSquall;
 ` + GLSL_COMMON + `
 vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
   vec3 sky = mix(uSkyHor, uSkyTop, pow(clamp(rd.y * 1.45, 0.0, 1.0), 0.58));
@@ -4162,18 +4164,64 @@ vec3 shadeReflectionRay(vec3 ro, vec3 rd) {
 vec2 rainRippleGrad(vec2 p, float t, float strength) {
   if (strength < 0.01) return vec2(0.0);
   vec2 g = vec2(0.0);
-  for (int layer = 0; layer < 2; layer++) {
-    float scale = layer == 0 ? 1.35 : 2.15;
+  if (uWaterPhysics < 0.5) {
+    for (int layer = 0; layer < 2; layer++) {
+      float scale = layer == 0 ? 1.35 : 2.15;
+      vec2 uv = p * scale + float(layer) * vec2(17.3, 31.7);
+      vec2 cell = floor(uv), f = fract(uv) - 0.5;
+      vec2 h = hash22(cell + float(layer) * 19.1);
+      float age = fract(t * (0.72 + h.x * 0.45) + h.y);
+      vec2 dv = f - (h - 0.5) * 0.48;
+      float d = length(dv), r = age * 0.44;
+      float ring = exp(-pow((d - r) * 26.0, 2.0)) * (1.0 - age) * (1.0 - age);
+      g += (dv / max(0.008, d)) * cos((d - r) * 48.0) * ring * 0.095;
+    }
+    return g * strength;
+  }
+  // 3-tier squall-scaled gravity/capillary concentric ripple interference (v92!)
+  float sq = clamp(uSquall, 0.35, 1.5);
+  for (int layer = 0; layer < 3; layer++) {
+    float scale = layer == 0 ? 1.15 : (layer == 1 ? 2.05 : 3.35);
     vec2 uv = p * scale + float(layer) * vec2(17.3, 31.7);
     vec2 cell = floor(uv), f = fract(uv) - 0.5;
     vec2 h = hash22(cell + float(layer) * 19.1);
-    float age = fract(t * (0.72 + h.x * 0.45) + h.y);
-    vec2 dv = f - (h - 0.5) * 0.48;
-    float d = length(dv), r = age * 0.44;
-    float ring = exp(-pow((d - r) * 26.0, 2.0)) * (1.0 - age) * (1.0 - age);
-    g += (dv / max(0.008, d)) * cos((d - r) * 48.0) * ring * 0.095;
+    float gate = layer == 2 ? smoothstep(0.28, 0.78, sq * 0.85) : 1.0;
+    float spd = (layer == 0 ? 0.68 : (layer == 1 ? 0.92 : 1.35)) * (0.78 + 0.32 * sq);
+    float age = fract(t * (spd + h.x * 0.42) + h.y);
+    vec2 dv = f - (h - 0.5) * 0.52;
+    float d = length(dv), r = age * (layer == 2 ? 0.34 : 0.46);
+    float envW = layer == 2 ? 32.0 : 18.0;
+    float freqW = layer == 2 ? 64.0 : 52.0;
+    float env = exp(-pow((d - r) * envW, 2.0)) * (1.0 - age) * (1.0 - age) * gate;
+    float wAmp = layer == 0 ? 0.088 : (layer == 1 ? 0.068 : 0.048);
+    g += (dv / max(0.008, d)) * cos((d - r) * freqW) * env * wAmp;
   }
-  return g * strength;
+  return g * strength * (0.78 + 0.42 * sq);
+}
+
+/* Brief crisp impact splash-crown micro-spray glints on mirror puddles (v92!) */
+float evalPuddleSplashes(vec2 p, float t, float strength) {
+  if (uWaterPhysics < 0.5 || strength < 0.04) return 0.0;
+  float sq = clamp(uSquall, 0.35, 1.5);
+  float glints = 0.0;
+  for (int layer = 0; layer < 2; layer++) {
+    float sc = layer == 0 ? 2.65 : 4.25;
+    vec2 uv = p * sc + float(layer) * vec2(11.7, 23.9);
+    vec2 cell = floor(uv), f = fract(uv) - 0.5;
+    vec2 h = hash22(cell + float(layer) * 41.3);
+    float rate = (1.15 + h.x * 0.85) * (0.72 + 0.45 * sq);
+    float age = fract(t * rate + h.y * 7.13);
+    if (age < 0.16 && hash12(cell + floor(t * rate + h.y * 7.13) * 3.7) > (0.58 - 0.22 * sq)) {
+      float life = 1.0 - age / 0.16;
+      vec2 dv = f - (h - 0.5) * 0.52;
+      float d = length(dv);
+      float crownR = age * 0.72;
+      float ring = exp(-pow((d - crownR) * 36.0, 2.0)) * life;
+      float jet = exp(-d * d * 260.0) * life * life;
+      glints += (ring * 0.65 + jet * 1.15) * (layer == 0 ? 1.0 : 0.72);
+    }
+  }
+  return min(glints * strength * (0.70 + 0.45 * sq), 1.8);
 }
 
 float puddleMask(vec2 p) {
@@ -4339,6 +4387,15 @@ void main() {
       reflCol *= (1.0 + oilTint * oilEdge * 0.16);
     }
     lit = mix(lit, reflCol * mix(0.42, 1.0, vehShadow), clamp(fres * wet, 0.0, isSidewalk ? 0.36 : 0.88));
+    // Crisp backlit puddle splash-crown micro-spray glints (suppressed in arid Vegas Dust, v92!)
+    if (!isSidewalk && uDustMode < 0.5 && pMask > 0.15) {
+      float spAA = smoothstep(52.0, 6.0, g0.x);
+      float sp = evalPuddleSplashes(p.xz, uTime, pMask * clamp(uRain, 0.0, 1.6) * (1.0 - uDustMode)) * spAA * vehShadow;
+      if (sp > 0.002) {
+        vec3 spTint = mix(uKeyWarm * 0.42 + uKeyCool * 0.30, reflCol * 1.15 + vec3(0.08), 0.58);
+        lit += spTint * sp * 0.38 * wet;
+      }
+    }
   }
   lit *= mix(0.45, 1.0, vehShadow);
   if (uDustMode > 0.1 && isSidewalk) {
@@ -8620,6 +8677,8 @@ function renderFrame(now) {
   gl.uniform1f(uRD.uDustMode, pal.dustMode);
   gl.uniform1f(uRD.uFlybyPhase, state.flybyPhase > 0 ? (1.0 - state.flybyPhase / 12.0) : 0.0);
   gl.uniform1f(uRD.uFlybyStrength, state.flybyStrength);
+  gl.uniform1f(uRD.uWaterPhysics, state.waterPhysics ? 1.0 : 0.0);
+  gl.uniform1f(uRD.uSquall, state.squall);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   /* ---- PASS 1B3: DEDICATED 3-ARCHETYPE VEHICLES (MRT) ---- */
