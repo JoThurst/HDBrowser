@@ -2711,8 +2711,8 @@ vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
     float cloudCore = pow(lDot, 4.2) * (0.45 + 0.55 * cMid);
     float cloudSpread = pow(lDot, 1.5) * smoothstep(0.28, 0.88, cLow * 0.65 + cMid * 0.35);
     vec3 lCol = mix(mix(uKeyCool, vec3(0.76, 0.88, 1.0), 0.58), uKeyWarm * vec3(1.0, 0.68, 0.36), uDustMode * 0.85);
-    float str = uLightning * mix(1.0, 0.52, uDustMode);
-    sky += lCol * (cloudCore * 1.45 + cloudSpread * 0.62) * smoothstep(-0.02, 0.22, rd.y) * str;
+    float str = uLightning * mix(1.0, 0.55, uDustMode);
+    sky += lCol * (cloudCore * 2.25 + cloudSpread * 1.05) * smoothstep(-0.02, 0.20, rd.y) * str;
   }
   if (uDustMode > 0.05) {
     vec3 sunDir = normalize(vec3(0.06, 0.20, -1.0));
@@ -5690,10 +5690,10 @@ void main() {
     // Upper storm-cloud veil wisps drifting across the dirigible hull
     vec2 cUv = vec2((ro.z - uBlimpPos.z) * 0.008 + lp.z * 0.022 - uTime * 0.012, lp.y * 0.032 + 1.7);
     float clV = texture(uTexCloud, cUv).r;
-    float cloudVeil = smoothstep(0.48, 0.92, clV) * 0.28 * (0.55 + 0.45 * uSmog) * (1.0 - 0.32 * uDustMode);
+    float cloudVeil = smoothstep(0.52, 0.94, clV) * 0.18 * (0.55 + 0.45 * uSmog) * (1.0 - 0.32 * uDustMode);
 
     // Distance smog integration matching scene depth
-    float smogAmt = clamp(1.0 - exp(-max(0.0, t - 28.0) * 0.0052 * uSmog), 0.0, 0.84);
+    float smogAmt = clamp(1.0 - exp(-max(0.0, t - 28.0) * 0.0044 * uSmog), 0.0, 0.78);
     col = mix(bCol, mix(uFogCol, uSkyHor, 0.55), clamp(smogAmt + cloudVeil, 0.0, 0.88));
   }
 
@@ -8891,9 +8891,10 @@ $('btnToggleLightning').addEventListener('click', () => {
 });
 function triggerLightningStrike() {
   state.lightningAge = 0.0;
+  state.lightning = 1.0;
   state.lightningNext = 16.0 + Math.random() * 12.0;
-  const lx = (Math.random() * 2.0 - 1.0) * 0.42;
-  const ly = 0.24 + Math.random() * 0.20;
+  const lx = (Math.random() * 2.0 - 1.0) * 0.36;
+  const ly = 0.22 + Math.random() * 0.18;
   const len = Math.hypot(lx, ly, -0.88) || 1;
   state.lightningDir = [lx / len, ly / len, -0.88 / len];
   state.thunderPending = 1.2 + Math.random() * 1.4;
@@ -9039,7 +9040,7 @@ window.addEventListener('keydown', e => {
   else if (k === '0') { state.tour = false; $('btnTour').classList.remove('active'); selectPreset(9); }
   else if (k === 't') toggleTour();
   else if (k === 'e') triggerFlyby();
-  else if (k === 'l') { triggerLightningStrike(); }
+  else if (k === 'l') { triggerLightningStrike(); toast('Storm lightning strike', 1100); }
   else if (k === 'o') toggleWalk();
   else if (k === 'k') toggleCompareVegas();
   else if (k === 'r') { resetCameraOffsets(); toast('Camera reset', 1200); }
@@ -9275,12 +9276,12 @@ function renderFrame(now) {
   if (state.lightningOn && !state.paused) {
     state.lightningNext -= dtRaw;
     if (state.lightningNext <= 0) triggerLightningStrike();
-    if (state.lightningAge < 0.72) {
+    if (state.lightningAge < 1.15) {
       state.lightningAge += dtRaw;
       const la = state.lightningAge;
-      const p1 = Math.exp(-Math.pow((la - 0.08) / 0.065, 2.0));
-      const p2 = 0.78 * Math.exp(-Math.pow((la - 0.28) / 0.095, 2.0));
-      const tail = Math.exp(-Math.max(0, la - 0.28) * 6.5) * (la > 0.22 ? 0.35 : 0.0);
+      const p1 = Math.exp(-Math.pow((la - 0.10) / 0.11, 2.0));
+      const p2 = 0.86 * Math.exp(-Math.pow((la - 0.36) / 0.14, 2.0));
+      const tail = Math.exp(-Math.max(0, la - 0.36) * 3.8) * (la > 0.26 ? 0.48 : 0.0);
       state.lightning = Math.min(1.0, Math.max(p1, p2) + tail);
     } else {
       state.lightning = 0.0;
@@ -9296,7 +9297,7 @@ function renderFrame(now) {
       audio.triggerThunder(state.thunderPan);
     }
   }
-  const bPanNow = Math.max(-0.85, Math.min(0.85, (4.0 + Math.sin(state.simTime * 0.055) * 18.0) / 26.0));
+  const bPanNow = Math.max(-0.85, Math.min(0.85, (4.0 + Math.sin(state.simTime * 0.055) * 16.0) / 26.0));
   if (state.blimpOn && !state.paused) {
     state.blimpChimeNext -= dtRaw;
     if (state.blimpChimeNext <= 0) {
@@ -9462,9 +9463,9 @@ function renderFrame(now) {
   gl.uniform3fv(uRD.uLightningDir, state.lightningDir);
   gl.uniform1f(uRD.uBlimpOn, state.blimpOn ? 1.0 : 0.0);
   gl.uniform3f(uRD.uBlimpPos,
-    state.blimpOverride ? state.blimpOverride.x : (4.0 + Math.sin(state.simTime * 0.055) * 18.0),
-    state.blimpOverride ? state.blimpOverride.y : (72.0 + Math.sin(state.simTime * 0.09) * 3.0),
-    state.blimpOverride ? state.blimpOverride.z : (state.worldZ - 118.0 - Math.cos(state.simTime * 0.045) * 18.0));
+    state.blimpOverride ? state.blimpOverride.x : (4.0 + Math.sin(state.simTime * 0.055) * 16.0),
+    state.blimpOverride ? state.blimpOverride.y : (88.0 + Math.sin(state.simTime * 0.09) * 3.0),
+    state.blimpOverride ? state.blimpOverride.z : (state.worldZ - 116.0 - Math.sin(state.simTime * 0.045) * 14.0));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   /* ---- PASS 1B3: DEDICATED 3-ARCHETYPE VEHICLES (MRT) ---- */
@@ -9534,10 +9535,10 @@ function renderFrame(now) {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   /* ---- PASS 1C0b: OFF-WORLD BLIMP ---- */
-  const bxW = state.blimpOverride ? state.blimpOverride.x : (4.0 + Math.sin(state.simTime * 0.055) * 18.0);
-  const byW = state.blimpOverride ? state.blimpOverride.y : (72.0 + Math.sin(state.simTime * 0.09) * 3.0);
-  const bzW = state.blimpOverride ? state.blimpOverride.z : (state.worldZ - 118.0 - Math.cos(state.simTime * 0.045) * 18.0);
-  const bYaw = state.blimpOverride ? (state.blimpOverride.yaw || 0.52) : (0.52 + Math.sin(state.simTime * 0.055) * 0.16);
+  const bxW = state.blimpOverride ? state.blimpOverride.x : (4.0 + Math.sin(state.simTime * 0.055) * 16.0);
+  const byW = state.blimpOverride ? state.blimpOverride.y : (88.0 + Math.sin(state.simTime * 0.09) * 3.0);
+  const bzW = state.blimpOverride ? state.blimpOverride.z : (state.worldZ - 116.0 - Math.sin(state.simTime * 0.045) * 14.0);
+  const bYaw = state.blimpOverride ? (state.blimpOverride.yaw || 0.88) : (0.88 + Math.sin(state.simTime * 0.055) * 0.18);
   const bBank = state.blimpOverride ? (state.blimpOverride.bank || 0.04) : (Math.cos(state.simTime * 0.055) * 0.05);
   let blimpSrcTex = fboJoi.tex;
   if (state.blimpOn) {
