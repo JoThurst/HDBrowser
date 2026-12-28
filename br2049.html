@@ -857,6 +857,9 @@
         <button class="ghost-btn" id="btnToggleOptics">Cinema optics & TAA: ON</button>
         <button class="ghost-btn" id="btnToggleWater">Water & rain physics: ON</button>
         <button class="ghost-btn" id="btnToggleLensDrops">Lens rain droplets: ON</button>
+        <button class="ghost-btn" id="btnToggleBlimp">Off-World blimp: ON</button>
+        <button class="ghost-btn" id="btnToggleLightning">Storm lightning: ON</button>
+        <button class="ghost-btn event-btn" id="btnStrikeLightning">Trigger storm lightning (L)</button>
       </div>
     </div>
 
@@ -1140,6 +1143,16 @@ const state = {
   lensDrops: true,
   squall: 0.75,
   squallOverride: null,
+  blimpOn: true,
+  blimpOverride: null,
+  lightningOn: true,
+  lightningAge: 99.0,
+  lightningNext: 14.0,
+  lightning: 0.0,
+  lightningDir: [-0.22, 0.34, -0.91],
+  thunderPending: -1.0,
+  thunderPan: 0.0,
+  blimpChimeNext: 18.0,
   smog: 1.0,
   rain: 1.0,
   wetness: 1.0,
@@ -5432,6 +5445,46 @@ void main() {
   fragColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
 
+/* ------------------- PASS 1C0b: OFF-WORLD BLIMP (v101 scaffold) --------- */
+const BLIMP_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform sampler2D uBaseTex;
+uniform sampler2D uDepthTex;
+uniform sampler2D uTexBlimp;
+uniform sampler2D uTexDarkD;
+uniform sampler2D uTexCloud;
+
+uniform vec2  uRes;
+uniform float uTime;
+uniform vec3  uCamPos;
+uniform mat3  uCamMat;
+uniform float uTanHalfFov;
+uniform vec2  uJitter;
+
+uniform float uBlimpOn;
+uniform vec3  uBlimpPos;
+uniform float uBlimpYaw;
+uniform float uBlimpBank;
+uniform float uLightning;
+uniform vec3  uLightningDir;
+
+uniform vec3  uSkyHor;
+uniform vec3  uFogCol;
+uniform vec3  uKeyWarm;
+uniform vec3  uKeyCool;
+uniform vec3  uSignAlt;
+uniform float uSmog;
+uniform float uDustMode;
+` + GLSL_COMMON + `
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  vec3 col = texelFetch(uBaseTex, px, 0).rgb;
+  fragColor = vec4(max(col, vec3(0.0)), 1.0);
+}`;
+
 /* ------------------- PASS 1C1a: HALF-RES VOLUMETRIC RAYMARCH (v82!) ------- */
 const VOL_FS = `#version 300 es
 precision highp float;
@@ -6447,11 +6500,11 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
   }
 }
 
-let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, progShadeRoad = null, progVehicles = null, progJoi = null, progVol = null, progAtmo = null;
+let progGBuffer = null, progSSAO = null, progSSAOBlur = null, progShade = null, progShadeRoad = null, progVehicles = null, progJoi = null, progBlimp = null, progVol = null, progAtmo = null;
 let progTemporal = null, progDof = null, progBloomDown = null, progBloomUp = null, progComposite = null;
 let vao = null;
 let texConcD = null, texConcN = null, texDarkD = null, texDarkN = null, texMetD = null, texMetN = null;
-let texRGD = null, texRGN = null, texCloudNoise = null, texSigns = null, texHoloAds = null, texJoiColor = null, texJoiGeom = null;
+let texRGD = null, texRGN = null, texCloudNoise = null, texSigns = null, texHoloAds = null, texJoiColor = null, texJoiGeom = null, texBlimpAtlas = null;
 
 /* =========================================================================
    3A. ZERO-FONT PURE-VECTOR CANVAS2D CYBERPUNK SIGN & LED BILLBOARD ATLAS
@@ -7574,6 +7627,135 @@ function bakeJoiAtlases() {
 }
 
 /* =========================================================================
+   3A2. PURE-VECTOR 1024x512 OFF-WORLD BLIMP LED ATLAS (ZERO fillText!, v101)
+   ========================================================================= */
+function bakeBlimpAtlas() {
+  const W = 1024, H = 512;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#03060a';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle horizontal backdrop gradient & micro-scan rails
+  const bg = ctx.createLinearGradient(0, 0, W, 0);
+  bg.addColorStop(0.0, 'rgba(18, 120, 165, 0.24)');
+  bg.addColorStop(0.45, 'rgba(6, 14, 24, 0.10)');
+  bg.addColorStop(1.0, 'rgba(215, 118, 34, 0.22)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = 'rgba(110, 210, 245, 0.08)';
+  for (let y = 12; y < H; y += 16) ctx.fillRect(18, y, W - 36, 2);
+
+  // Crisp outer LED border & corner registration brackets
+  ctx.strokeStyle = 'rgba(120, 232, 255, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(18, 18, W - 36, H - 36);
+  ctx.strokeStyle = '#ffaa44';
+  ctx.lineWidth = 7;
+  const bLen = 46;
+  [[18, 18, 1, 1], [W - 18, 18, -1, 1], [18, H - 18, 1, -1], [W - 18, H - 18, -1, -1]].forEach(([x, y, sx, sy]) => {
+    ctx.beginPath(); ctx.moveTo(x, y + sy * bLen); ctx.lineTo(x, y); ctx.lineTo(x + sx * bLen, y); ctx.stroke();
+  });
+
+  // Left: Monumental Ringed Off-World Planet + Orbital Habitat Torus
+  const px = 195, py = 256, pr = 112;
+  const pg = ctx.createRadialGradient(px - 38, py - 42, 16, px, py, pr);
+  pg.addColorStop(0.0, '#fff0c8');
+  pg.addColorStop(0.42, '#f59e42');
+  pg.addColorStop(0.78, '#1a6882');
+  pg.addColorStop(1.0, '#040a12');
+  ctx.fillStyle = pg;
+  ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+  // Equatorial latitude rings
+  ctx.strokeStyle = 'rgba(255, 224, 170, 0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(px, py, pr * 0.92, 24, -0.22, 0, Math.PI * 2); ctx.stroke();
+  // Wide sweeping planetary ring
+  ctx.strokeStyle = '#5ee8ff';
+  ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.ellipse(px, py, 162, 40, -0.26, -0.1, Math.PI + 0.1); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 194, 102, 0.78)';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(px, py, 144, 34, -0.26, 0, Math.PI * 2); ctx.stroke();
+  // Tiny orbital station silhouette above ring
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(px + 68, py - 98, 22, 5);
+  ctx.fillRect(px + 77, py - 108, 4, 24);
+
+  // Center: Bold pure-vector geometric stencil glyphs ("OFF-WORLD", zero fillText!)
+  const strokeGlyph = (segs, x0, y0, gw, gh, col, lw = 11) => {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    for (const [ax, ay, bx, by] of segs) {
+      ctx.beginPath();
+      ctx.moveTo(x0 + ax * gw, y0 + ay * gh);
+      ctx.lineTo(x0 + bx * gw, y0 + by * gh);
+      ctx.stroke();
+    }
+  };
+  const G = {
+    O: [[0,0,1,0],[1,0,1,1],[1,1,0,1],[0,1,0,0]],
+    F: [[0,1,0,0],[0,0,1,0],[0,0.48,0.82,0.48]],
+    W: [[0,0,0.18,1],[0.18,1,0.5,0.45],[0.5,0.45,0.82,1],[0.82,1,1,0]],
+    R: [[0,1,0,0],[0,0,0.95,0],[0.95,0,0.95,0.48],[0.95,0.48,0,0.48],[0.45,0.48,1,1]],
+    L: [[0,0,0,1],[0,1,0.95,1]],
+    D: [[0,1,0,0],[0,0,0.72,0],[0.72,0,1,0.28],[1,0.28,1,0.72],[1,0.72,0.72,1],[0.72,1,0,1]]
+  };
+  // Top line: "OFF"
+  const topCol = '#68efff';
+  strokeGlyph(G.O, 405, 88, 66, 108, topCol, 13);
+  strokeGlyph(G.F, 496, 88, 58, 108, topCol, 13);
+  strokeGlyph(G.F, 578, 88, 58, 108, topCol, 13);
+  // Subtle hazard accent bar right of "OFF"
+  ctx.fillStyle = '#ffaa44';
+  for (let k = 0; k < 5; k++) ctx.fillRect(674 + k * 28, 106, 16, 72);
+  // Bottom rule divider
+  ctx.fillStyle = 'rgba(255, 178, 76, 0.90)';
+  ctx.fillRect(402, 224, 558, 6);
+  // Second line: "WORLD"
+  const botCol = '#ffbe66';
+  strokeGlyph(G.W, 405, 258, 88, 118, botCol, 13);
+  strokeGlyph(G.O, 514, 258, 70, 118, botCol, 13);
+  strokeGlyph(G.R, 606, 258, 70, 118, botCol, 13);
+  strokeGlyph(G.L, 698, 258, 62, 118, botCol, 13);
+  strokeGlyph(G.D, 782, 258, 70, 118, botCol, 13);
+
+  // Right: Upward chevron flight-vector arrows & colonist telemetry bars
+  ctx.strokeStyle = '#68efff';
+  ctx.lineWidth = 8;
+  for (let i = 0; i < 3; i++) {
+    const cy = 285 + i * 38;
+    ctx.beginPath();
+    ctx.moveTo(892, cy + 20); ctx.lineTo(926, cy); ctx.lineTo(960, cy + 20);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(104, 239, 255, 0.72)';
+  [0.82, 0.56, 0.94, 0.68, 0.44, 0.88, 0.62, 0.76].forEach((h, i) => {
+    ctx.fillRect(405 + i * 68, 420, 48 * h, 16);
+  });
+  ctx.fillStyle = '#ff5460';
+  ctx.fillRect(405, 452, 140, 10);
+  ctx.fillStyle = '#68efff';
+  ctx.fillRect(560, 452, 220, 10);
+  ctx.fillStyle = '#ffbe66';
+  ctx.fillRect(796, 452, 164, 10);
+
+  texBlimpAtlas = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texBlimpAtlas);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+  gl.generateMipmap(gl.TEXTURE_2D);
+}
+
+/* =========================================================================
    3B. BOOT-TIME GPU PROCEDURAL PBR TEXTURE BAKER (ZERO EXTERNAL ASSETS)
    ========================================================================= */
 function createTiledTex(w, h) {
@@ -7775,7 +7957,7 @@ function createVehMRT(w, h) {
   return { fb, tex0: texes[0], tex1: texes[1], w, h };
 }
 
-let fboGBuf = null, fboAO = null, fboAOBlur = null, fboBase = null, fboLit = null, fboVeh = null, fboJoi = null, fboVol = null, fboScene = null, fboAccumA = null, fboAccumB = null, fboDof = null;
+let fboGBuf = null, fboAO = null, fboAOBlur = null, fboBase = null, fboLit = null, fboVeh = null, fboJoi = null, fboBlimp = null, fboVol = null, fboScene = null, fboAccumA = null, fboAccumB = null, fboDof = null;
 let bloomDown = [], bloomUp = [];
 let accumToggle = false;
 let rtW = 0, rtH = 0;
@@ -7794,12 +7976,12 @@ function destroyRTs() {
     gl.deleteFramebuffer(fboVeh.fb);
     fboVeh = null;
   }
-  [fboAO, fboAOBlur, fboBase, fboLit, fboJoi, fboVol, fboScene, fboAccumA, fboAccumB, fboDof, ...bloomDown, ...bloomUp].forEach(rt => {
+  [fboAO, fboAOBlur, fboBase, fboLit, fboJoi, fboBlimp, fboVol, fboScene, fboAccumA, fboAccumB, fboDof, ...bloomDown, ...bloomUp].forEach(rt => {
     if (!rt) return;
     gl.deleteTexture(rt.tex);
     gl.deleteFramebuffer(rt.fb);
   });
-  fboAO = fboAOBlur = fboBase = fboLit = fboJoi = fboVol = fboScene = fboAccumA = fboAccumB = fboDof = null;
+  fboAO = fboAOBlur = fboBase = fboLit = fboJoi = fboBlimp = fboVol = fboScene = fboAccumA = fboAccumB = fboDof = null;
   bloomDown = [];
   bloomUp = [];
 }
@@ -7820,6 +8002,7 @@ function rebuildRTs(w, h) {
   fboBase = createRT(w, h, useHDR);
   fboLit = createRT(w, h, useHDR);
   fboJoi = createRT(w, h, useHDR);
+  fboBlimp = createRT(w, h, useHDR);
   fboVol = createRT(Math.max(80, w >> 1), Math.max(50, h >> 1), useHDR);
   fboAO = createRT(Math.max(80, w >> 1), Math.max(50, h >> 1), false);
   fboAOBlur = createRT(Math.max(80, w >> 1), Math.max(50, h >> 1), false);
@@ -8345,6 +8528,28 @@ $('btnToggleLensDrops').addEventListener('click', () => {
   $('btnToggleLensDrops').textContent = `Lens rain droplets: ${state.lensDrops ? 'ON' : 'OFF'}`;
   toast(state.lensDrops ? 'Lens rain droplets ON' : 'Lens rain droplets OFF', 1200);
 });
+$('btnToggleBlimp').addEventListener('click', () => {
+  state.blimpOn = !state.blimpOn;
+  $('btnToggleBlimp').textContent = `Off-World blimp: ${state.blimpOn ? 'ON' : 'OFF'}`;
+  toast(state.blimpOn ? 'Off-World blimp ON' : 'Off-World blimp OFF', 1200);
+});
+$('btnToggleLightning').addEventListener('click', () => {
+  state.lightningOn = !state.lightningOn;
+  if (!state.lightningOn) { state.lightning = 0; state.lightningAge = 99; state.thunderPending = -1; }
+  $('btnToggleLightning').textContent = `Storm lightning: ${state.lightningOn ? 'ON' : 'OFF'}`;
+  toast(state.lightningOn ? 'Storm lightning ON' : 'Storm lightning OFF', 1200);
+});
+function triggerLightningStrike() {
+  state.lightningAge = 0.0;
+  state.lightningNext = 16.0 + Math.random() * 12.0;
+  const lx = (Math.random() * 2.0 - 1.0) * 0.42;
+  const ly = 0.24 + Math.random() * 0.20;
+  const len = Math.hypot(lx, ly, -0.88) || 1;
+  state.lightningDir = [lx / len, ly / len, -0.88 / len];
+  state.thunderPending = 1.2 + Math.random() * 1.4;
+  state.thunderPan = Math.max(-0.85, Math.min(0.85, lx * 2.0));
+}
+$('btnStrikeLightning').addEventListener('click', () => { triggerLightningStrike(); toast('Storm lightning strike', 1200); });
 
 $('presetTrigger').addEventListener('click', e => {
   e.stopPropagation();
@@ -8484,6 +8689,7 @@ window.addEventListener('keydown', e => {
   else if (k === '0') { state.tour = false; $('btnTour').classList.remove('active'); selectPreset(9); }
   else if (k === 't') toggleTour();
   else if (k === 'e') triggerFlyby();
+  else if (k === 'l') { triggerLightningStrike(); }
   else if (k === 'o') toggleWalk();
   else if (k === 'k') toggleCompareVegas();
   else if (k === 'r') { resetCameraOffsets(); toast('Camera reset', 1200); }
@@ -8659,6 +8865,8 @@ function renderFrame(now) {
       },
       clearCam() { this.override = null; state.resetHistory = true; },
       setSquall(val) { state.squallOverride = (val === null || val === undefined) ? null : Number(val); },
+      setBlimp(o) { state.blimpOverride = o || null; },
+      triggerLightning() { triggerLightningStrike(); },
       listParkedNear(centerZ) {
         const hash11 = (p) => { p = (p * 0.1031) % 1; if (p < 0) p += 1; p *= p + 33.33; p *= p + p; return ((p % 1) + 1) % 1; };
         const out = [];
@@ -8933,6 +9141,52 @@ function renderFrame(now) {
   gl.uniform1f(uJ.uSmog, state.smog);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+  /* ---- PASS 1C0b: OFF-WORLD BLIMP ---- */
+  const bxW = state.blimpOverride ? state.blimpOverride.x : (4.0 + Math.sin(state.simTime * 0.055) * 22.0);
+  const byW = state.blimpOverride ? state.blimpOverride.y : (86.0 + Math.sin(state.simTime * 0.09) * 4.0);
+  const bzW = state.blimpOverride ? state.blimpOverride.z : (state.worldZ - 122.0 - Math.cos(state.simTime * 0.045) * 22.0);
+  const bYaw = state.blimpOverride ? (state.blimpOverride.yaw || 0.48) : (0.48 + Math.sin(state.simTime * 0.055) * 0.18);
+  const bBank = state.blimpOverride ? (state.blimpOverride.bank || 0.04) : (Math.cos(state.simTime * 0.055) * 0.05);
+  let blimpSrcTex = fboJoi.tex;
+  if (state.blimpOn) {
+    const uBL = progBlimp.uniforms;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboBlimp.fb);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+    gl.viewport(0, 0, rtW, rtH);
+    gl.useProgram(progBlimp.program);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboJoi.tex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texBlimpAtlas);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texDarkD);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, texCloudNoise);
+    gl.uniform1i(uBL.uBaseTex, 0);
+    gl.uniform1i(uBL.uDepthTex, 1);
+    gl.uniform1i(uBL.uTexBlimp, 2);
+    gl.uniform1i(uBL.uTexDarkD, 3);
+    gl.uniform1i(uBL.uTexCloud, 4);
+    gl.uniform2f(uBL.uRes, rtW, rtH);
+    gl.uniform1f(uBL.uTime, state.simTime);
+    gl.uniform3f(uBL.uCamPos, finalX, finalAlt, state.worldZ);
+    gl.uniformMatrix3fv(uBL.uCamMat, false, camMat);
+    gl.uniform1f(uBL.uTanHalfFov, tanHalfFov);
+    gl.uniform2f(uBL.uJitter, jitX, jitY);
+    gl.uniform1f(uBL.uBlimpOn, 1.0);
+    gl.uniform3f(uBL.uBlimpPos, bxW, byW, bzW);
+    gl.uniform1f(uBL.uBlimpYaw, bYaw);
+    gl.uniform1f(uBL.uBlimpBank, bBank);
+    gl.uniform1f(uBL.uLightning, state.lightning);
+    gl.uniform3fv(uBL.uLightningDir, state.lightningDir);
+    gl.uniform3fv(uBL.uSkyHor, pal.skyHor);
+    gl.uniform3fv(uBL.uFogCol, pal.fogCol);
+    gl.uniform3fv(uBL.uKeyWarm, pal.keyWarm);
+    gl.uniform3fv(uBL.uKeyCool, pal.keyCool);
+    gl.uniform3fv(uBL.uSignAlt, pal.signAlt);
+    gl.uniform1f(uBL.uSmog, state.smog);
+    gl.uniform1f(uBL.uDustMode, pal.dustMode);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    blimpSrcTex = fboBlimp.tex;
+  }
+
   /* ---- PASS 1C1a: HALF-RES VOLUMETRIC RAYMARCH ---- */
   if (state.extrasOn) {
     const uVL = progVol.uniforms;
@@ -8975,7 +9229,7 @@ function renderFrame(now) {
   gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
   gl.viewport(0, 0, rtW, rtH);
   gl.useProgram(progAtmo.program);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboJoi.tex);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, blimpSrcTex);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, fboVeh.tex1);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, fboVol.tex);
   gl.uniform1i(uA.uBaseTex, 0);
@@ -9164,6 +9418,7 @@ function boot() {
     { key: 'shadeRoad', name: 'SHADE_ROAD_FS', src: SHADE_ROAD_FS },
     { key: 'vehicles',  name: 'VEHICLES_FS',   src: VEHICLES_FS },
     { key: 'joi',       name: 'JOI_FS',        src: JOI_FS },
+    { key: 'blimp',     name: 'BLIMP_FS',      src: BLIMP_FS },
     { key: 'vol',       name: 'VOL_FS',        src: VOL_FS },
     { key: 'atmo',      name: 'ATMO_FS',       src: ATMO_FS },
     { key: 'temporal',  name: 'TEMPORAL_FS',   src: TEMPORAL_FS },
@@ -9184,6 +9439,7 @@ function boot() {
         progShadeRoad = progs.shadeRoad;
         progVehicles  = progs.vehicles;
         progJoi       = progs.joi;
+        progBlimp     = progs.blimp;
         progVol       = progs.vol;
         progAtmo      = progs.atmo;
         progTemporal  = progs.temporal;
@@ -9198,6 +9454,7 @@ function boot() {
         bakeSignAtlas();
         bakeHoloAdAtlas();
         bakeJoiAtlases();
+        bakeBlimpAtlas();
         applyPalette(0);
         ensureCanvasSize();
         requestAnimationFrame(renderFrame);
