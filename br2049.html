@@ -7886,7 +7886,7 @@ function bakeJoiAtlases() {
 }
 
 /* =========================================================================
-   3A2. PURE-VECTOR 1024x512 OFF-WORLD BLIMP LED ATLAS (ZERO fillText!, v101)
+   3A2. PURE-VECTOR 1024x512 OFF-WORLD BLIMP LED ATLAS (ZERO FONT API, v101)
    ========================================================================= */
 function bakeBlimpAtlas() {
   const W = 1024, H = 512;
@@ -7943,7 +7943,7 @@ function bakeBlimpAtlas() {
   ctx.fillRect(px + 68, py - 98, 22, 5);
   ctx.fillRect(px + 77, py - 108, 4, 24);
 
-  // Center: Bold pure-vector geometric stencil glyphs ("OFF-WORLD", zero fillText!)
+  // Center: Bold pure-vector geometric stencil glyphs ("OFF-WORLD", pure vector!)
   const strokeGlyph = (segs, x0, y0, gw, gh, col, lw = 11) => {
     ctx.strokeStyle = col;
     ctx.lineWidth = lw;
