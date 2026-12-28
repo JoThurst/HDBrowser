@@ -3902,9 +3902,9 @@ vec3 evalParkedVehRefl(vec3 ro, vec3 rd, float maxT, inout float hitMask, inout 
     if (abs(sz - 950.0) < 12.0 || (side < 0.0 && abs(sz - 964.0) < 9.0)) continue;
     float typeP = mod(wz, 3.0);
     float hover = typeP > 1.5 ? (0.30 + 0.03 * sin(uTime * 1.6 + wz * 2.3)) : (typeP > 0.5 ? 0.0 : 0.06);
-    float hw = typeP > 1.5 ? 1.24 : 1.12;
-    float hh = typeP > 1.5 ? 1.56 : (typeP > 0.5 ? 1.04 : 1.12);
-    float hl = typeP > 1.5 ? 2.28 : 2.30;
+    float hw = typeP > 1.5 ? 1.24 : 1.10;
+    float hh = typeP > 1.5 ? 1.52 : (typeP > 0.5 ? 0.78 : 0.90);
+    float hl = typeP > 1.5 ? 2.28 : 2.24;
     vec3 bmin = vec3(side * 5.38 - hw, hover + 0.05, sz - hl);
     vec3 bmax = vec3(side * 5.38 + hw, hover + hh, sz + hl);
     vec3 n0, n1;
@@ -3919,8 +3919,8 @@ vec3 evalParkedVehRefl(vec3 ro, vec3 rd, float maxT, inout float hitMask, inout 
       // Rear crimson tailbar reflected cleanly in mirror puddles
       if (n0.z * dirP > 0.55) {
         float barY = typeP > 1.5 ? 1.02 : 0.46;
-        float tail = smoothstep(0.16, 0.02, abs(hp.y - hover - barY)) * smoothstep(hw * 0.96, hw * 0.25, abs(dp.x));
-        hull += uSignAlt * tail * (typeP > 0.5 && typeP < 1.5 ? 4.4 : 3.2);
+        float tail = smoothstep(0.11, 0.015, abs(hp.y - hover - barY)) * smoothstep(hw * 0.96, hw * 0.25, abs(dp.x));
+        hull += uSignAlt * tail * (typeP > 0.5 && typeP < 1.5 ? 4.6 : 3.2);
       }
       // Front cool-white headlamp flare reflected in puddles
       if (n0.z * dirP < -0.55) {
@@ -5599,7 +5599,7 @@ vec3 sampleVolBilateral(vec2 uv, float hitT) {
   vec2 f = fract(vCoord);
   ivec2 vMax = ivec2(uVolRes) - 1;
   ivec2 fMax = ivec2(uRes) - 1;
-  float denom = max(2.0, hitT * 0.14);
+  float denom = max(1.2, hitT * 0.09);
   vec3 sum = vec3(0.0);
   vec3 rawAvg = vec3(0.0);
   float wSum = 0.0;
@@ -5919,8 +5919,8 @@ void main() {
     return;
   }
   float d0 = texelFetch(uDepthTex, px, 0).x;
-  float coc0 = clamp(abs(d0 - uFocusDist) / max(8.0, d0 * 0.85 + uFocusDist * 0.45), 0.0, 1.0) * eff;
-  float radius = min(5.5, coc0 * 4.8);
+  float coc0 = clamp(abs(d0 - uFocusDist) / max(9.0, d0 * 0.90 + uFocusDist * 0.45), 0.0, 1.0) * eff;
+  float radius = min(4.8, coc0 * 4.2);
   if (radius < 0.25) {
     fragColor = vec4(c0, 1.0);
     return;
@@ -8772,16 +8772,16 @@ function renderFrame(now) {
 
   /* ---- PASS 2B: AUTO-FOCUS ANAMORPHIC OVAL BOKEH DOF ---- */
   const dofTargets = [
-    [36.0, 0.55], // 01 Boulevard Walk
-    [13.5, 1.15], // 02 Puddle Mirror
-    [18.0, 0.55], // 03 Alleyway Market
-    [40.0, 0.40], // 04 Megatower Spire
-    [36.0, 0.55], // 05 Skybridge Overlook
-    [48.0, 0.40], // 06 Hologram Plaza
-    [72.0, 0.40], // 07 Spinner Lane
-    [52.0, 1.15], // 08 Anamorphic Tele
-    [36.0, 0.55], // 09 Rain Watch
-    [36.0, 0.55]  // 00 Endless Patrol
+    [36.0, 0.50], // 01 Boulevard Walk
+    [14.5, 0.85], // 02 Puddle Mirror (crisp puddles + legible JOI + soft bokeh)
+    [18.0, 0.50], // 03 Alleyway Market
+    [40.0, 0.38], // 04 Megatower Spire
+    [36.0, 0.50], // 05 Skybridge Overlook
+    [48.0, 0.35], // 06 Hologram Plaza
+    [72.0, 0.35], // 07 Spinner Lane
+    [52.0, 1.05], // 08 Anamorphic Tele
+    [36.0, 0.50], // 09 Rain Watch
+    [36.0, 0.50]  // 00 Endless Patrol
   ];
   const dofTgt = dofTargets[state.presetIndex] || dofTargets[0];
   state.focusDist += (dofTgt[0] - state.focusDist) * k;
