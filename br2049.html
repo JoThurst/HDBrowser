@@ -2164,6 +2164,8 @@ uniform float uCaustics;
 uniform float uFlybyStrength;
 uniform float uWaterPhysics;
 uniform float uSquall;
+uniform float uLightning;
+uniform vec3  uLightningDir;
 ` + GLSL_COMMON + `
 /* Dual-scale stochastic-offset sampling kills visible tiling completely! */
 void sampleConcretePBR(vec2 uvWorld, out vec4 dOut, out vec4 nOut) {
@@ -2703,6 +2705,15 @@ vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
   // Crisp distant lightning-dim sheet pulse inside storm deck (rain mode only, super subtle!)
   float sheet = pow(max(0.0, sin(uTime * 0.27) * sin(uTime * 1.9 + 1.1)), 28.0) * (1.0 - uDustMode);
   sky += uKeyCool * sheet * smoothstep(0.55, 0.92, cMid) * smoothstep(0.05, 0.42, rd.y) * 0.14;
+  // Dramatic Deakins intraclad storm lightning backlighting arcology & cloud deck (v105!)
+  if (uLightning > 0.005) {
+    float lDot = max(0.0, dot(normalize(rd), normalize(uLightningDir)));
+    float cloudCore = pow(lDot, 4.2) * (0.45 + 0.55 * cMid);
+    float cloudSpread = pow(lDot, 1.5) * smoothstep(0.28, 0.88, cLow * 0.65 + cMid * 0.35);
+    vec3 lCol = mix(mix(uKeyCool, vec3(0.76, 0.88, 1.0), 0.58), uKeyWarm * vec3(1.0, 0.68, 0.36), uDustMode * 0.85);
+    float str = uLightning * mix(1.0, 0.52, uDustMode);
+    sky += lCol * (cloudCore * 1.45 + cloudSpread * 0.62) * smoothstep(-0.02, 0.22, rd.y) * str;
+  }
   if (uDustMode > 0.05) {
     vec3 sunDir = normalize(vec3(0.06, 0.20, -1.0));
     float sd = max(0.0, dot(rd, sunDir));
@@ -3714,6 +3725,8 @@ uniform float uFlybyPhase;
 uniform float uFlybyStrength;
 uniform float uWaterPhysics;
 uniform float uSquall;
+uniform float uLightning;
+uniform vec3  uLightningDir;
 ` + GLSL_COMMON + `
 vec3 shadeHorizonSky(vec3 rd, bool includeMega) {
   vec3 sky = mix(uSkyHor, uSkyTop, pow(clamp(rd.y * 1.45, 0.0, 1.0), 0.58));
@@ -5605,6 +5618,12 @@ void main() {
     vec3 bCol = baseA * (0.65 + 1.85 * ndlSky)
       + (uKeyWarm * 0.18 + uKeyCool * 0.12) * ndlCity * (0.45 + 0.55 * dTex.r)
       + (uFogCol * 0.42 + uKeyCool * 0.14) * fres;
+    // Brief dramatic storm-lightning rim & belly flash on armored dirigible ribs (v105!)
+    if (uLightning > 0.01) {
+      float ndlL = max(0.0, dot(wn, normalize(uLightningDir)));
+      vec3 lCol = mix(mix(uKeyCool, vec3(0.78, 0.90, 1.0), 0.55), uKeyWarm, uDustMode * 0.8);
+      bCol += lCol * (ndlL * 0.55 + fres * 0.85) * uLightning * (0.65 + 0.35 * dTex.r) * mix(1.0, 0.45, uDustMode);
+    }
 
     // Armored seam rivets & longitudinal rib darkening
     float seam = smoothstep(0.06, 0.0, abs(fract(lp.z * 0.35) - 0.5)) * 0.35;
@@ -5951,6 +5970,8 @@ uniform float uFlybyPhase;
 uniform float uFlybyStrength;
 uniform float uWaterPhysics;
 uniform float uSquall;
+uniform float uLightning;
+uniform vec3  uLightningDir;
 ` + GLSL_COMMON + `
 vec3 sampleVolBilateral(vec2 uv, float hitT) {
   vec2 vCoord = uv * uVolRes - 0.5;
@@ -9133,6 +9154,23 @@ function renderFrame(now) {
   const tSq = state.simTime;
   const baseSquall = 0.72 + 0.34 * Math.sin(tSq * 0.13) + 0.22 * Math.sin(tSq * 0.29 + 1.7) + 0.12 * Math.cos(tSq * 0.07 - 0.8) + state.flybyStrength * 0.55;
   state.squall = state.squallOverride !== null ? state.squallOverride : Math.max(0.35, Math.min(1.45, baseSquall));
+  // Moody Deakins storm lightning scheduler (16-28s interval, 0.65s organic double-pulse!)
+  if (state.lightningOn && !state.paused) {
+    state.lightningNext -= dtRaw;
+    if (state.lightningNext <= 0) triggerLightningStrike();
+    if (state.lightningAge < 0.72) {
+      state.lightningAge += dtRaw;
+      const la = state.lightningAge;
+      const p1 = Math.exp(-Math.pow((la - 0.08) / 0.065, 2.0));
+      const p2 = 0.78 * Math.exp(-Math.pow((la - 0.28) / 0.095, 2.0));
+      const tail = Math.exp(-Math.max(0, la - 0.28) * 6.5) * (la > 0.22 ? 0.35 : 0.0);
+      state.lightning = Math.min(1.0, Math.max(p1, p2) + tail);
+    } else {
+      state.lightning = 0.0;
+    }
+  } else {
+    state.lightning = 0.0;
+  }
   audio.update(pal.dustMode, state.rain, state.flybyStrength, finalAlt, state.simTime, state.squall);
 
   /* ---- PASS 1A: MRT G-BUFFER ---- */
@@ -9235,6 +9273,8 @@ function renderFrame(now) {
   gl.uniform1f(uSH.uFlybyStrength, state.flybyStrength);
   gl.uniform1f(uSH.uWaterPhysics, state.waterPhysics ? 1.0 : 0.0);
   gl.uniform1f(uSH.uSquall, state.squall);
+  gl.uniform1f(uSH.uLightning, state.lightning);
+  gl.uniform3fv(uSH.uLightningDir, state.lightningDir);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   /* ---- PASS 1B2: WET ROAD, PUDDLES & REFLECTIONS ---- */
