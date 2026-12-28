@@ -854,6 +854,7 @@
         <div class="palette-grid" id="paletteGrid"></div>
         <button class="ghost-btn" id="btnToggleExtras">Toggle heavy volumetrics & rain (V)</button>
         <button class="ghost-btn" id="btnToggleGrain">Cinema 35mm film grain: ON</button>
+        <button class="ghost-btn" id="btnToggleOptics">Cinema optics & TAA: ON</button>
       </div>
     </div>
 
@@ -898,6 +899,10 @@
         <div class="slider-row">
           <div class="slider-head"><span>Anamorphic bloom</span><span class="slider-val" id="valBloom">0.62×</span></div>
           <input type="range" id="rngBloom" min="0.0" max="1.4" step="0.02" value="0.62">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Anamorphic DoF</span><span class="slider-val" id="valDof">55%</span></div>
+          <input type="range" id="rngDof" min="0.0" max="1.5" step="0.05" value="0.55">
         </div>
         <div class="slider-row">
           <div class="slider-head"><span>Motion blur</span><span class="slider-val" id="valBlur">14%</span></div>
@@ -1126,6 +1131,9 @@ const state = {
   prevPalBeforeVegas: 0,
   extrasOn: true,
   filmGrain: true,
+  opticsOn: true,
+  dofStrength: 0.55,
+  focusDist: 36.0,
   smog: 1.0,
   rain: 1.0,
   wetness: 1.0,
@@ -2019,113 +2027,7 @@ void hitCorridorProps(inout Hit h, vec3 ro, vec3 rd, vec3 invRd, float tMax) {
 }
 
 /* Legacy parked spinners moved to dedicated VEHICLES_FS pass (v31). */
-
-/* ---------- Lean Silhouette-Only Building & DDA Helpers for Puddle Reflections ---------- */
-void hitBuildingCellRefl(inout Hit h, vec3 ro, vec3 invRd, int ix, int iz, float tMax) {
-  float x0, x1;
-  cellBoundsX(ix, x0, x1);
-  float wz = wrapIZ(iz);
-  float z0 = float(iz) * CELL_Z;
-  float z1 = z0 + CELL_Z;
-  float arch, hMain, hCrown, inX, inZ;
-  blockParams(ix, wz, arch, hMain, hCrown, inX, inZ);
-  float sx0 = x0 + (ix > 0 ? inX : 0.4);
-  float sx1 = x1 - (ix < 0 ? inX : 0.4);
-  float sz0 = z0 + inZ;
-  float sz1 = z1 - inZ;
-  vec2 cell = vec2(float(ix), wz);
-  vec3 info = vec3(arch, hMain, ix > 0 ? -1.0 : 1.0);
-  testBox(h, ro, invRd, vec3(sx0 + 0.6, 0.0, sz0), vec3(sx1 - 0.6, 5.8, sz1), 3, cell, info, tMax);
-  testBox(h, ro, invRd, vec3(sx0, 5.8, sz0), vec3(sx1, 9.4, sz1), 3, cell, info, tMax);
-  testBox(h, ro, invRd, vec3(sx0 + (arch < 0.5 ? 0.45 : 0.15), 9.4, sz0 + 0.25), vec3(sx1 - (arch < 0.5 ? 0.45 : 0.15), hMain, sz1 - 0.25), 3, cell, info, tMax);
-  testBox(h, ro, invRd, vec3(sx0 + 2.8, hMain, sz0 + 3.0), vec3(sx1 - 2.8, hCrown, sz1 - 3.0), 4, cell, info, tMax);
-}
-
-Hit traceCityRefl(vec3 ro, vec3 rd, float tMax, int maxCells) {
-  Hit h;
-  h.t = tMax;
-  h.n = vec3(0.0, 1.0, 0.0);
-  h.mat = 0;
-  h.cell = vec2(0.0);
-  h.bInfo = vec3(0.0);
-
-  vec3 safeRd = vec3(
-    abs(rd.x) < 1e-5 ? (rd.x < 0.0 ? -1e-5 : 1e-5) : rd.x,
-    abs(rd.y) < 1e-5 ? (rd.y < 0.0 ? -1e-5 : 1e-5) : rd.y,
-    abs(rd.z) < 1e-5 ? (rd.z < 0.0 ? -1e-5 : 1e-5) : rd.z
-  );
-  vec3 invRd = 1.0 / safeRd;
-
-  if (rd.y < -0.0001) {
-    float tg = -ro.y / rd.y;
-    if (tg > 0.001 && tg < h.t && abs(ro.x + rd.x * tg) <= ROAD_W + 0.02) {
-      h.t = tg; h.n = vec3(0.0, 1.0, 0.0); h.mat = 1;
-    }
-  }
-  testBox(h, ro, invRd, vec3(-220.0, 0.0, ro.z - tMax), vec3(-ROAD_W, WALK_H, ro.z + tMax), 2, vec2(-1.0, 0.0), vec3(0.0), tMax);
-  testBox(h, ro, invRd, vec3(ROAD_W, 0.0, ro.z - tMax), vec3(220.0, WALK_H, ro.z + tMax), 2, vec2(1.0, 0.0), vec3(0.0), tMax);
-
-  int izStart = int(floor(ro.z / CELL_Z));
-  int span = min(maxCells, 6);
-  for (int d = -1; d <= 6; d++) {
-    if (d > span) break;
-    int iz = rd.z > 0.25 ? izStart + d : izStart - d;
-    float wz = wrapIZ(iz);
-    float cz = (float(iz) + 0.5) * CELL_Z;
-    if (hash11(wz * 3.17 + 1.2) > 0.72 && abs(mod(cz - 112.0 + 192.0, 384.0) - 192.0) > 52.0) {
-      float by = 22.5 + floor(hash11(wz * 7.1) * 3.0) * 9.5;
-      testBox(h, ro, invRd, vec3(-WALK_W - 2.0, by, cz - 2.4), vec3(WALK_W + 2.0, by + 3.2, cz + 2.4), 5, vec2(0.0, wz), vec3(by, 0.0, 0.0), tMax);
-    }
-    if (d < 4) {
-      float lz = float(iz) * CELL_Z + 16.0;
-      for (int s = -1; s <= 1; s += 2) {
-        float sx = float(s);
-        float px = sx * 8.05;
-        testBox(h, ro, invRd, vec3(px - 0.10, WALK_H, lz - 0.10), vec3(px + 0.10, 7.6, lz + 0.10), 4, vec2(sx, wz), vec3(0.0), tMax);
-        testBox(h, ro, invRd, vec3(sx * 5.95 - 0.48, 7.12, lz - 0.28), vec3(sx * 5.95 + 0.48, 7.38, lz + 0.28), 7, vec2(sx, wz), vec3(0.0), tMax);
-        float signRoll = hash12(vec2(sx * 3.1, wz * 1.7 + 2.3));
-        if (signRoll > 0.26) {
-          float sz = float(iz) * CELL_Z + 8.5 + hash12(vec2(sx, wz * 5.1)) * 14.0;
-          float sy0 = 4.6 + hash12(vec2(wz * 2.9, sx)) * 3.8;
-          float sh  = 7.2 + hash12(vec2(sx * 7.3, wz)) * 7.5;
-          testBox(h, ro, invRd, vec3(min(sx * 10.15, sx * 11.45), sy0, sz - 0.22), vec3(max(sx * 10.15, sx * 11.45), sy0 + sh, sz + 0.22), 8, vec2(sx, wz), vec3(sy0, sh, signRoll), tMax);
-        }
-        float ledRoll = hash11(wz * 4.71 + 0.9);
-        float ledSide = (mod(wz, 2.0) < 0.5) ? 1.0 : -1.0;
-        if (ledRoll > 0.54 && sx * ledSide > 0.0) {
-          float lz0 = float(iz) * CELL_Z + 8.5, ly0 = 18.0 + floor(hash11(wz * 9.3) * 2.0) * 6.0;
-          testBox(h, ro, invRd, vec3(min(sx * 10.95, sx * 11.45), ly0, lz0), vec3(max(sx * 10.95, sx * 11.45), ly0 + 23.0, lz0 + 14.5), 9, vec2(sx, wz), vec3(ly0, 23.0, lz0), tMax);
-        }
-      }
-    }
-  }
-
-  int ix = getCellX(ro.x);
-  int iz = int(floor(ro.z / CELL_Z));
-  int stepX = safeRd.x > 0.0 ? 1 : -1;
-  int stepZ = safeRd.z > 0.0 ? 1 : -1;
-  float x0, x1;
-  cellBoundsX(ix, x0, x1);
-  float tMaxX = ((safeRd.x > 0.0 ? x1 : x0) - ro.x) * invRd.x;
-  float tMaxZ = (float(safeRd.z > 0.0 ? iz + 1 : iz) * CELL_Z - ro.z) * invRd.z;
-  float tDeltaZ = abs(CELL_Z * invRd.z);
-  float tCurr = 0.0;
-  for (int i = 0; i < 20; i++) {
-    if (i >= maxCells || tCurr > h.t || tCurr > tMax) break;
-    if (ix != 0) {
-      hitBuildingCellRefl(h, ro, invRd, ix, iz, tMax);
-      if (h.t < min(tMaxX, tMaxZ)) break;
-    }
-    if (tMaxX < tMaxZ) {
-      tCurr = tMaxX; ix += stepX;
-      cellBoundsX(ix, x0, x1);
-      tMaxX = ((safeRd.x > 0.0 ? x1 : x0) - ro.x) * invRd.x;
-    } else {
-      tCurr = tMaxZ; iz += stepZ; tMaxZ += tDeltaZ;
-    }
-  }
-  return h;
-}
+/* Dead reflection helpers removed from GBUFFER_FS in v81 (SHADE_ROAD_FS owns its copy). */
 
 /* ---------- 2D DDA City Raytracer (Primary Rays Only) ---------- */
 Hit traceCity(vec3 ro, vec3 rd, float tMax, int maxCells) {
@@ -5914,10 +5816,14 @@ function finalizeProgram(p) {
 
 function buildProgramsAsync(defs, onProgress, onDone, onError) {
   try {
+    const tCompileStart = performance.now();
+    window._brPerf = window._brPerf || { tStart: performance.now(), tCompileMs: 0, tBakeMs: 0, tBootMs: 0, perShaderMs: {} };
+    window._brPerf.tStart = tCompileStart;
     const vs = gl.createShader(gl.VERTEX_SHADER);
     gl.shaderSource(vs, QUAD_VS);
     gl.compileShader(vs);
     const items = defs.map(d => {
+      const tS = performance.now();
       const fs = gl.createShader(gl.FRAGMENT_SHADER);
       gl.shaderSource(fs, d.src);
       gl.compileShader(fs);
@@ -5925,7 +5831,7 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
       gl.attachShader(p, vs);
       gl.attachShader(p, fs);
       gl.linkProgram(p);
-      return { name: d.name, key: d.key, fs, program: p, done: false };
+      return { name: d.name, key: d.key, fs, program: p, done: false, t0: tS };
     });
     const out = {};
     let completed = 0;
@@ -5951,6 +5857,7 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
               throw new Error(`Shader [${it.name}] failed: ${log}`);
             }
             out[it.key] = finalizeProgram(it.program);
+            window._brPerf.perShaderMs[it.name] = Math.round(performance.now() - it.t0);
             gl.deleteShader(it.fs);
             it.done = true;
             completed++;
@@ -5961,6 +5868,7 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
         }
         if (allDone) {
           gl.deleteShader(vs);
+          window._brPerf.tCompileMs = Math.round(performance.now() - tCompileStart);
           onDone(out);
         } else {
           requestAnimationFrame(poll);
@@ -7854,6 +7762,12 @@ $('btnToggleGrain').addEventListener('click', () => {
   $('btnToggleGrain').textContent = `Cinema 35mm film grain: ${state.filmGrain ? 'ON' : 'OFF'}`;
   toast(state.filmGrain ? 'Cinema film grain ON' : 'Cinema film grain OFF', 1200);
 });
+$('btnToggleOptics').addEventListener('click', () => {
+  state.opticsOn = !state.opticsOn;
+  state.resetHistory = true;
+  $('btnToggleOptics').textContent = `Cinema optics & TAA: ${state.opticsOn ? 'ON' : 'OFF'}`;
+  toast(state.opticsOn ? 'Cinema optics & TAA ON' : 'Cinema optics & TAA OFF', 1200);
+});
 
 $('presetTrigger').addEventListener('click', e => {
   e.stopPropagation();
@@ -7889,6 +7803,7 @@ bindRange('rngWalkSpeed', 'valWalkSpeed', v => `${v.toFixed(2)}×`,        v => 
 bindRange('rngTimeScale', 'valTimeScale', v => `${v.toFixed(2)}×`,        v => state.timeScale = v);
 bindRange('rngExposure',  'valExposure',  v => `${v.toFixed(2)}×`,        v => state.exposure = v);
 bindRange('rngBloom',     'valBloom',     v => `${v.toFixed(2)}×`,        v => state.bloom = v);
+bindRange('rngDof',       'valDof',       v => `${Math.round(v * 100)}%`, v => state.dofStrength = v);
 bindRange('rngBlur',      'valBlur',      v => `${Math.round(v * 100)}%`, v => state.motionBlur = v);
 bindRange('rngRoll',      'valRoll',      v => `${Math.round(v)}°`,       v => state.rollOffset = v);
 
@@ -7980,6 +7895,11 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 
 window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (e.target && typeof e.target.blur === 'function' && e.target.tagName === 'INPUT') e.target.blur();
+    closeAllDrawers();
+    return;
+  }
   if (e.target.tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
   if (k === ' ') { e.preventDefault(); togglePause(); }
@@ -8530,6 +8450,10 @@ function renderFrame(now) {
   if (state.frameCount === 1) {
     const ov = document.getElementById('bootOverlay');
     if (ov) ov.classList.add('done');
+    if (window._brPerf) {
+      window._brPerf.tBakeMs = (window._bakeMs || 0) + (window._joiBakeMs || 0);
+      window._brPerf.tBootMs = Math.round(performance.now() - window._brPerf.tStart);
+    }
   }
 }
 
