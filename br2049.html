@@ -855,6 +855,8 @@
         <button class="ghost-btn" id="btnToggleExtras">Toggle heavy volumetrics & rain (V)</button>
         <button class="ghost-btn" id="btnToggleGrain">Cinema 35mm film grain: ON</button>
         <button class="ghost-btn" id="btnToggleOptics">Cinema optics & TAA: ON</button>
+        <button class="ghost-btn" id="btnToggleWater">Water & rain physics: ON</button>
+        <button class="ghost-btn" id="btnToggleLensDrops">Lens rain droplets: ON</button>
       </div>
     </div>
 
@@ -1134,6 +1136,10 @@ const state = {
   opticsOn: true,
   dofStrength: 0.55,
   focusDist: 36.0,
+  waterPhysics: true,
+  lensDrops: true,
+  squall: 0.75,
+  squallOverride: null,
   smog: 1.0,
   rain: 1.0,
   wetness: 1.0,
@@ -7897,16 +7903,16 @@ const audio = {
     src.stop(now + dur); whine.stop(now + dur);
   },
 
-  update(dustMode, rainAmt, flyby, alt, t) {
+  update(dustMode, rainAmt, flyby, alt, t, squall = 1.0) {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
     const wetMix = Math.max(0, 1.0 - dustMode);
-    const sq = 1.0 + flyby * 0.75;
-    this.rainGain.gain.setTargetAtTime(0.085 * rainAmt * wetMix * sq, now, 0.2);
-    this.patterGain.gain.setTargetAtTime(0.13 * rainAmt * wetMix * sq * Math.max(0.25, 1.0 - alt / 40.0), now, 0.2);
-    this.windGain.gain.setTargetAtTime(0.05 + dustMode * 0.22 + flyby * 0.14 + Math.min(0.14, alt / 120.0), now, 0.25);
-    this.windFilter.frequency.setTargetAtTime(240 + dustMode * 190 + Math.sin(t * 0.32) * 85 + flyby * 220, now, 0.25);
-    this.droneFilter.frequency.setTargetAtTime(165 + Math.sin(t * 0.14) * 55 + flyby * 140, now, 0.3);
+    const sq = (0.72 + 0.38 * squall) * (1.0 + flyby * 0.65);
+    this.rainGain.gain.setTargetAtTime(0.082 * rainAmt * wetMix * sq, now, 0.25);
+    this.patterGain.gain.setTargetAtTime(0.125 * rainAmt * wetMix * sq * Math.max(0.25, 1.0 - alt / 40.0), now, 0.25);
+    this.windGain.gain.setTargetAtTime(0.048 + dustMode * 0.22 * (0.75 + 0.32 * squall) + flyby * 0.14 + (squall - 0.5) * 0.045 + Math.min(0.14, alt / 120.0), now, 0.3);
+    this.windFilter.frequency.setTargetAtTime(235 + dustMode * 190 + (squall - 0.65) * 145 + Math.sin(t * 0.32) * 75 + flyby * 200, now, 0.3);
+    this.droneFilter.frequency.setTargetAtTime(165 + Math.sin(t * 0.14) * 55 + flyby * 140 + (squall - 0.7) * 28, now, 0.35);
   }
 };
 
@@ -8087,6 +8093,16 @@ $('btnToggleOptics').addEventListener('click', () => {
   state.resetHistory = true;
   $('btnToggleOptics').textContent = `Cinema optics & TAA: ${state.opticsOn ? 'ON' : 'OFF'}`;
   toast(state.opticsOn ? 'Cinema optics & TAA ON' : 'Cinema optics & TAA OFF', 1200);
+});
+$('btnToggleWater').addEventListener('click', () => {
+  state.waterPhysics = !state.waterPhysics;
+  $('btnToggleWater').textContent = `Water & rain physics: ${state.waterPhysics ? 'ON' : 'OFF'}`;
+  toast(state.waterPhysics ? 'Water & rain physics ON' : 'Water & rain physics OFF', 1200);
+});
+$('btnToggleLensDrops').addEventListener('click', () => {
+  state.lensDrops = !state.lensDrops;
+  $('btnToggleLensDrops').textContent = `Lens rain droplets: ${state.lensDrops ? 'ON' : 'OFF'}`;
+  toast(state.lensDrops ? 'Lens rain droplets ON' : 'Lens rain droplets OFF', 1200);
 });
 
 $('presetTrigger').addEventListener('click', e => {
@@ -8401,6 +8417,7 @@ function renderFrame(now) {
         state.resetHistory = true;
       },
       clearCam() { this.override = null; state.resetHistory = true; },
+      setSquall(val) { state.squallOverride = (val === null || val === undefined) ? null : Number(val); },
       listParkedNear(centerZ) {
         const hash11 = (p) => { p = (p * 0.1031) % 1; if (p < 0) p += 1; p *= p + 33.33; p *= p + p; return ((p % 1) + 1) % 1; };
         const out = [];
@@ -8452,7 +8469,10 @@ function renderFrame(now) {
     $('telPitch').textContent = `${finalPitch >= 0 ? '+' : ''}${(finalPitch * 57.2958).toFixed(1)}°`;
     $('telZoom').textContent = `${finalZoom.toFixed(2)}×`;
   }
-  audio.update(pal.dustMode, state.rain, state.flybyStrength, finalAlt, state.simTime);
+  const tSq = state.simTime;
+  const baseSquall = 0.72 + 0.34 * Math.sin(tSq * 0.13) + 0.22 * Math.sin(tSq * 0.29 + 1.7) + 0.12 * Math.cos(tSq * 0.07 - 0.8) + state.flybyStrength * 0.55;
+  state.squall = state.squallOverride !== null ? state.squallOverride : Math.max(0.35, Math.min(1.45, baseSquall));
+  audio.update(pal.dustMode, state.rain, state.flybyStrength, finalAlt, state.simTime, state.squall);
 
   /* ---- PASS 1A: MRT G-BUFFER ---- */
   const uG = progGBuffer.uniforms;
