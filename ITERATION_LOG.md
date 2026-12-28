@@ -189,6 +189,16 @@
 | v89 | 2026-12-28 | Tightened `02`/`08` DoF scale & radius, sharpened bilateral depth threshold (`max(1.2, hitT*0.09)`), matched `evalParkedVehRefl` hull heights (`0.78`/`0.90`) & crisp tailbars (`22550ef`) | **`2.96 s`** warm boot · **`120 FPS`** (`1280×800`, `RGBA16F HDR`, `0` errs) | `step_57_shot_1_v89_p02.png`, `step_57_shot_2_v89_p08.png`, `step_57_shot_3_v89_p01.png` | All 3 `v88` polish items verified clean! `02 Puddle Mirror` keeps JOI crisp with lush foreground puddles; `08 Anamorphic Tele` looks like Panavision 70mm; zero shimmer or ghosting at locked `120 FPS`. | Run Block 1 QA (`Perf`/`Native`/`High`/`Auto`, `#rngDof`, `#btnToggleOptics`, `Escape` on `#rngDof`, static audits) (`v90`). | **PASS** |
 | v90 | 2026-12-28 | Block 1 Milestone QA (`Perf`/`Native`/`High`/`Auto`, `#btnToggleOptics` ON/OFF, `#rngDof=0%`, `Escape` on `#rngDof`), zero-URL/`fillText`/untouched-files audits | **`2.96 s`** boot · **`120 FPS`** across ALL 4 res modes (`reqCount=1`, `0` errs) | `step_59_shot_1_v90_dof_off.png` | `URLs=0`, `fillText=0`, ONLY `br2049.html` + `ITERATION_LOG.md` changed; `Escape` closes drawer cleanly even when `#rngDof` / `#rngHolo` holds focus; `v90_dof_off.png` razor-sharp edge-to-edge. | Start Block 2 (`v91`–`v100`): Water & Rain Physics Overhaul. | **PASS** |
 
+### Phase 1 Escalation — `v91` → `v100` (Block 2: Water & Rain Physics Overhaul)
+
+> **Scope:** Desktop-first (`br2049.html` only; `br2049-mobile.html`, `index.html`, `mobile.html` untouched).  
+> **Git Baseline:** `14d021b` (`v90`).
+
+| Pass | Date | Target Scope | Cold `tBoot` / FPS | Screenshot Paths | Honest Defects Spotted | Fixes Queued / Applied | Gate Status |
+|---|---|---|---|---|---|---|---|
+| v91–v97 | 2026-12-28 | Organic storm squall + Web Audio coupling, Block 2 toggles (`#btnToggleWater`, `#btnToggleLensDrops`), 3-tier puddle ripples & splash crowns, curb gutter runoff & drain swirl, 3D depth-parallax rain sheets, skybridge/awning drip curtains, squall facade runoff + Vegas sand-drift ribbons, gravity-sliding edge lens droplets | **`8.10 s`** cold boot · **`110–120 FPS`** (`1280×800`, `RGBA16F HDR`) | Pending `v98` sweep | Implemented cleanly across 7 linear commits (`dc7ce0d`..`a8cc8be`). | Run `v98` live browser critique sweep. | Queued |
+| v98 | 2026-12-28 | Block 2 live browser visual critique sweep (8 shots: `01`, `02`, `03`, `05`, `06`, `09`, peak squall `E`, `K` Vegas Dust) | **`8.10 s`** cold boot · **`110–120 FPS`** (`reqCount=1`, `0` errs) | `step_69_shot_1..5_v98_*.png`, `step_71_shot_1..3_v98_*.png` | **MASSIVE leap!** Awning drips, 3D slanted squall rain, wet curb gutters, and arid Vegas sand-drift look super cinematic! **Honest defects caught:** (1) awning drip curtains read slightly too evenly-spaced/bar-like (`seed>0.30`, `0.35+1.05*bead`, wide `0.11` strand); (2) `02 Puddle Mirror` far-left ripple amplitude (`0.088/0.068`) wiggles cyan window refl slightly too chunky; (3) foreground Vegas sand-drift ribbon (`tS=7.5`) forms a slightly symmetric curved arc across the asphalt. | Make awning/skybridge drips sparser, thinner, jittered & bead-dominant; calm ripple amplitudes for glassy puddles; break Vegas sand-drift arc with asymmetric lateral FBM (`v99`). | PASS w/ Polish |
+
 ---
 
 ## Phase 2 Log — `arrakeen.html` (Arrakeen City — Dune: Part Three)
