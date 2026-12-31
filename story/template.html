@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>THE LONG MERIDIAN • A Chronicle in Three Epochs</title>
+<meta name="description" content="A branching sci-fi chronicle spanning 400,000 years across three live procedural WebGL 2 worlds. Zero external dependencies.">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR4nGNgYeP8TwlmGNwGfF3mDcYDYwBUcxQU09kAmGb/ay9OgDA+Q6hvALpmQoZgMyAKjwFReA3AZTs+VzCgaybCABRD0A0gGtMnLxCDAdRqiqqTfH/XAAAAAElFTkSuQmCC">
+<style>
+/*__STORY_CSS__*/
+</style>
+</head>
+<body>
+
+<!-- Single active WebGL 2 iframe stage (mounted/unmounted cleanly per epoch) -->
+<div id="worldStage" aria-hidden="true"></div>
+<div class="stage-vignette" id="stageVignette" aria-hidden="true"></div>
+
+<!-- Full-screen Epoch Title Card (shown on launch & between epochs) -->
+<div id="epochCard" class="epoch-card show" aria-live="polite">
+  <div class="epoch-card-inner">
+    <div class="ec-overline" id="ecOverline">A CHRONICLE IN THREE EPOCHS</div>
+    <div class="ec-date" id="ecDate">2049 CE → 412,000 AG</div>
+    <h1 class="ec-title" id="ecTitle">THE LONG MERIDIAN</h1>
+    <p class="ec-sub" id="ecSub">One forbidden index. Three dying skies. Four hundred thousand years of human choice.</p>
+    <div class="ec-progress" id="ecProgress">
+      <div class="ec-bar"></div>
+      <span id="ecStatus">Awakening live WebGL 2 stage…</span>
+    </div>
+    <div class="ec-actions" id="ecActions">
+      <button class="ec-btn primary" id="btnBegin">Begin Chronicle</button>
+      <button class="ec-btn" id="btnContinue" style="display:none">Continue Saved</button>
+      <a class="ec-btn subtle" href="index.html">Return to Hub</a>
+    </div>
+  </div>
+</div>
+
+<!-- Persistent Minimal Top Bar -->
+<header class="story-bar" id="storyBar">
+  <div class="sb-left">
+    <a class="sb-pill sb-home" href="index.html" title="Return to HDBrowser Hub" aria-label="Return to Hub">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      <span>Hub</span>
+    </a>
+    <div class="sb-epoch" id="sbEpoch">
+      <span class="sb-epoch-dot"></span>
+      <span id="sbEpochText">EPOCH I · 2049 CE</span>
+    </div>
+  </div>
+  <div class="sb-right">
+    <button class="sb-pill" id="btnChapters" title="Jump to unlocked epoch">Epochs</button>
+    <button class="sb-pill" id="btnLog" title="Chronicle & Echoes (L)">Echoes</button>
+    <button class="sb-pill" id="btnGaze" title="Cinema Gaze — hide story UI (H)">Gaze</button>
+    <button class="sb-pill" id="btnAudio" title="Toggle procedural Web Audio (M)" aria-label="Toggle audio">
+      <span id="audioLbl">Audio Off</span>
+    </button>
+  </div>
+</header>
+
+<!-- Main Story Panel (anchored lower-left so center 3D scene breathes) -->
+<main class="story-dock" id="storyDock" aria-live="polite">
+  <article class="story-panel" id="storyPanel">
+    <div class="sp-meta">
+      <span class="sp-loc" id="nodeLocation">SECTOR 04 · RAIN CORRIDOR</span>
+      <span class="sp-step" id="nodeStep">I · 01</span>
+    </div>
+    <h2 class="sp-title" id="nodeTitle">The Rain Meridian</h2>
+    <div class="sp-body" id="nodeBody"></div>
+    <div class="sp-echo" id="nodeEcho" style="display:none"></div>
+    <div class="sp-choices" id="nodeChoices"></div>
+  </article>
+</main>
+
+<!-- Ending Chronicle Summary Overlay -->
+<section class="summary-overlay" id="summaryOverlay" aria-label="Chronicle Summary">
+  <div class="sum-card">
+    <div class="sum-overline" id="sumOverline">CHRONICLE COMPLETE · 412,000 AG</div>
+    <h2 class="sum-title" id="sumTitle">Ending Title</h2>
+    <p class="sum-epilogue" id="sumEpilogue"></p>
+    <div class="sum-grid">
+      <div class="sum-block">
+        <div class="sum-lbl">Philosophical Drift</div>
+        <div class="sum-axes" id="sumAxes"></div>
+      </div>
+      <div class="sum-block">
+        <div class="sum-lbl">Relics Carried Across Time</div>
+        <div class="sum-relics" id="sumRelics"></div>
+      </div>
+    </div>
+    <div class="sum-block">
+      <div class="sum-lbl">Your 400,000-Year Meridian</div>
+      <div class="sum-timeline" id="sumTimeline"></div>
+    </div>
+    <div class="sum-footer">
+      <span class="sum-discovered" id="sumDiscovered">Endings discovered: 1 / 4</span>
+      <div class="sum-actions">
+        <button class="ec-btn primary" id="btnReplay">Replay Chronicle</button>
+        <button class="ec-btn" id="btnSummaryGaze">Admire Final Horizon</button>
+        <a class="ec-btn subtle" href="index.html">Hub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Chronicle / Echoes Side Drawer -->
+<aside class="side-drawer" id="logDrawer" aria-label="Chronicle Echoes">
+  <div class="sd-hdr">
+    <span>Chronicle &amp; Echoes</span>
+    <button class="sd-close" id="closeLog" aria-label="Close drawer">&times;</button>
+  </div>
+  <div class="sd-body">
+    <div class="sd-section">
+      <div class="sum-lbl">Ideological Axes</div>
+      <div id="drawerAxes" class="sum-axes"></div>
+    </div>
+    <div class="sd-section">
+      <div class="sum-lbl">Relics &amp; Echo Flags</div>
+      <div id="drawerRelics" class="sum-relics"></div>
+    </div>
+    <div class="sd-section">
+      <div class="sum-lbl">Path Recorded</div>
+      <ol id="drawerPath" class="sd-path"></ol>
+    </div>
+  </div>
+</aside>
+
+<!-- Epoch Select Drawer -->
+<aside class="side-drawer" id="chaptersDrawer" aria-label="Unlocked Epochs">
+  <div class="sd-hdr">
+    <span>Unlocked Epochs</span>
+    <button class="sd-close" id="closeChapters" aria-label="Close drawer">&times;</button>
+  </div>
+  <div class="sd-body" id="chaptersList"></div>
+</aside>
+
+<div class="gaze-hint" id="gazeHint">Press H or tap Gaze to return to the chronicle</div>
+
+<script>
+/*__STORY_JS__*/
+</script>
+</body>
+</html>

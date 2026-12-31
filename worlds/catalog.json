@@ -5,11 +5,11 @@
   "pagesUrl": "https://jothurst.github.io/HDBrowser/",
   "defaultStageWorld": "event-horizon",
   "storyMode": {
-    "enabled": false,
+    "enabled": true,
     "title": "The Long Meridian",
     "subtitle": "A Chronicle in Three Epochs",
     "href": "story.html",
-    "status": "coming-soon",
+    "status": "live",
     "span": "2049 CE → 412,000 AG",
     "description": "A branching Dune × Foundation × Blade Runner chronicle spanning 400,000 years of human history—actively directing camera presets, palettes, weather surges, and relativistic physics across all three live WebGL 2 worlds."
   },
