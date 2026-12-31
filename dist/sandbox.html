@@ -135,6 +135,19 @@ button.pill:active { transform: scale(0.97); }
 }
 
 .brand-group { display: flex; align-items: center; gap: 10px; }
+.hub-back {
+  height: 36px;
+  padding: 0 12px 0 9px;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.hub-back svg { width: 14px; height: 14px; color: var(--accent); }
+body.is-embed #btnHub { display: none; }
+body.is-embed #bootOverlay { display: none; }
 .brand-mark {
   display: inline-flex;
   align-items: center;
@@ -603,30 +616,29 @@ kbd {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 26px 34px;
+  gap: 11px;
+  width: min(380px, calc(100vw - 36px));
+  padding: 26px 28px 22px;
   border-radius: 20px;
-  background: rgba(8, 11, 16, 0.72);
+  background: rgba(8, 11, 16, 0.78);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(215, 226, 236, 0.14);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 .boot-title { font-size: 13px; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; }
-.boot-sub { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: var(--text-dim); }
-.boot-bar { width: 180px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.10); overflow: hidden; position: relative; }
-.boot-bar::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, var(--accent), var(--accent-cool), transparent);
-  animation: bootSlide 1.25s ease-in-out infinite;
+.boot-track { width: 100%; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.10); overflow: hidden; }
+.boot-fill {
+  height: 100%;
+  width: 4%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-cool));
+  transition: width 0.22s ease;
 }
-@keyframes bootSlide {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(320%); }
-}
+.boot-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.boot-sub { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boot-pct { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; color: var(--accent); flex-shrink: 0; }
+.boot-note { font-size: 10.5px; line-height: 1.45; color: var(--text-faint); text-align: center; }
 
 @media (max-width: 820px) {
   .state-pill, .telemetry, .brand-ver { display: none; }
@@ -654,6 +666,10 @@ kbd {
 <div id="hud">
   <div class="hud-top">
     <div class="brand-group">
+      <a id="btnHub" class="pill hub-back interactive" href="../index.html" title="Back to HDBrowser Hub" aria-label="Back to Hub">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>Hub</span>
+      </a>
       <div class="brand-mark interactive">
         <span id="brandSvg"></span>
         <span class="brand-word" id="brandWord">HDENGINE</span>
@@ -794,8 +810,12 @@ kbd {
 <div id="bootOverlay">
   <div class="boot-card">
     <div class="boot-title" id="bootTitle">SANDBOX</div>
-    <div class="boot-bar"></div>
-    <div class="boot-sub" id="bootStatus">Initializing WebGL 2 pipeline…</div>
+    <div class="boot-track"><div class="boot-fill" id="bootFill"></div></div>
+    <div class="boot-row">
+      <span class="boot-sub" id="bootStatus">Initializing WebGL 2 pipeline…</span>
+      <span class="boot-pct" id="bootPct">0%</span>
+    </div>
+    <div class="boot-note">Zero external assets &middot; Compiling shaders &amp; procedural textures live on your GPU</div>
   </div>
 </div>
 
@@ -2636,6 +2656,18 @@ _hdInternal.bootFn = function bootHDEngine() {
 
   const canvas = document.getElementById('glCanvas');
   const statusEl = document.getElementById('bootStatus');
+  const bootFillEl = document.getElementById('bootFill');
+  const bootPctEl = document.getElementById('bootPct');
+  const _embedParams = _hdParseEmbedParams();
+  if (_embedParams.embed) document.body.classList.add('is-embed');
+  const _bootT0 = performance.now();
+  const reportBoot = (pct, label) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (statusEl) statusEl.textContent = label;
+    if (bootFillEl) bootFillEl.style.width = `${clamped}%`;
+    if (bootPctEl) bootPctEl.textContent = `${clamped}%`;
+    _hdEmit('bootProgress', { pct: clamped, label, elapsedMs: Math.round(performance.now() - _bootT0) });
+  };
   const failBoot = (err) => {
     console.error('[HDEngine] Boot failed:', err);
     const ov = document.getElementById('bootOverlay');
@@ -2663,7 +2695,6 @@ _hdInternal.bootFn = function bootHDEngine() {
     perShaderMs: {}
   };
 
-  const _embedParams = _hdParseEmbedParams();
   const scalerOpts = Object.assign({ maxAutoPixels: 2_600_000 }, manifest.scaler || {});
   if (_embedParams.scale != null) scalerOpts.scaleMultiplier = _embedParams.scale;
   const scaler = hdCreateScaler(scalerOpts);
@@ -3283,6 +3314,7 @@ _hdInternal.bootFn = function bootHDEngine() {
 
     state.frameCount++;
     if (state.frameCount === 1) {
+      reportBoot(100, 'Ready');
       const ov = document.getElementById('bootOverlay');
       if (ov) ov.classList.add('done');
       perf.tBootMs = Math.round(performance.now() - perf.tStart);
@@ -3311,39 +3343,30 @@ _hdInternal.bootFn = function bootHDEngine() {
     { key: 'composite', name: 'HD_COMPOSITE_FS',  src: HD_COMPOSITE_FS }
   );
 
-  requestAnimationFrame(() => setTimeout(() => {
+  reportBoot(6, `Compiling ${defs.length} GPU shaders…`);
+  requestAnimationFrame(() => {
     glRig.buildProgramsAsync(
       defs,
-      (done, total, label) => { if (statusEl) statusEl.textContent = label; },
+      (done, total, label) => {
+        const pct = 8 + (done / Math.max(1, total)) * 68;
+        reportBoot(pct, label);
+      },
       (built) => {
         try {
           progs = built;
           if (sceneHooks.onBake) {
-            if (statusEl) statusEl.textContent = 'Synthesizing procedural assets…';
-            const tBake = performance.now();
-            worldAssets = sceneHooks.onBake(glRig, hud) || null;
-            perf.tBakeMs = Math.round(performance.now() - tBake);
+            reportBoot(80, 'Synthesizing procedural PBR textures & volumes…');
+            requestAnimationFrame(() => {
+              try {
+                const tBake = performance.now();
+                worldAssets = sceneHooks.onBake(glRig, hud) || null;
+                perf.tBakeMs = Math.round(performance.now() - tBake);
+                finishBoot();
+              } catch (err) { failBoot(err); }
+            });
+          } else {
+            finishBoot();
           }
-          let initPalIdx = 0;
-          if (_embedParams.palette !== null) {
-            const pIdx = typeof _embedParams.palette === 'number'
-              ? _embedParams.palette
-              : manifest.palettes.findIndex((p) => p.id === _embedParams.palette);
-            if (pIdx >= 0 && pIdx < manifest.palettes.length) initPalIdx = pIdx;
-          }
-          if (_embedParams.preset !== null) {
-            const prIdx = typeof _embedParams.preset === 'number'
-              ? _embedParams.preset
-              : manifest.presets.findIndex((p) => p.key === String(_embedParams.preset) || p.idx === String(_embedParams.preset));
-            if (prIdx >= 0 && prIdx < manifest.presets.length) {
-              state.presetIndex = prIdx;
-              hud.syncPresetUI();
-              camRig.snapToPreset(manifest.presets[prIdx]);
-            }
-          }
-          applyPalette(initPalIdx, true);
-          ensureCanvasSize();
-          requestAnimationFrame(renderFrame);
         } catch (err) {
           failBoot(err);
         }
@@ -3351,7 +3374,31 @@ _hdInternal.bootFn = function bootHDEngine() {
       failBoot,
       perf
     );
-  }, 16));
+  });
+
+  function finishBoot() {
+    reportBoot(94, 'Preparing first HDR frame…');
+    let initPalIdx = 0;
+    if (_embedParams.palette !== null) {
+      const pIdx = typeof _embedParams.palette === 'number'
+        ? _embedParams.palette
+        : manifest.palettes.findIndex((p) => p.id === _embedParams.palette);
+      if (pIdx >= 0 && pIdx < manifest.palettes.length) initPalIdx = pIdx;
+    }
+    if (_embedParams.preset !== null) {
+      const prIdx = typeof _embedParams.preset === 'number'
+        ? _embedParams.preset
+        : manifest.presets.findIndex((p) => p.key === String(_embedParams.preset) || p.idx === String(_embedParams.preset));
+      if (prIdx >= 0 && prIdx < manifest.presets.length) {
+        state.presetIndex = prIdx;
+        hud.syncPresetUI();
+        camRig.snapToPreset(manifest.presets[prIdx]);
+      }
+    }
+    applyPalette(initPalIdx, true);
+    ensureCanvasSize();
+    requestAnimationFrame(renderFrame);
+  }
 };
 
 /* === worlds/sandbox/manifest.js === */

@@ -35,8 +35,47 @@
   let eventCycle = 0;
   let fpsPollTimer = null;
   let loadTimeout = null;
+  let loadTickTimer = null;
+  let loadStartAt = 0;
   let toastTimer = null;
   const selectedCardPal = new Map();
+
+  const stageLoader = $('stageLoader');
+  const slLabel = $('slLabel');
+  const slPct = $('slPct');
+  const slElapsed = $('slElapsed');
+  const slFill = $('slFill');
+
+  function startStageLoader(worldTitle) {
+    loadStartAt = performance.now();
+    if (slLabel) slLabel.textContent = `Fetching ${worldTitle}…`;
+    if (slPct) slPct.textContent = '2%';
+    if (slElapsed) slElapsed.textContent = '0.0s';
+    if (slFill) slFill.style.width = '2%';
+    if (stageLoader) stageLoader.classList.add('show');
+    if (loadTickTimer) clearInterval(loadTickTimer);
+    loadTickTimer = setInterval(() => {
+      if (stageReady) { clearInterval(loadTickTimer); loadTickTimer = null; return; }
+      const sec = ((performance.now() - loadStartAt) / 1000).toFixed(1);
+      if (slElapsed) slElapsed.textContent = `${sec}s`;
+    }, 100);
+  }
+
+  function updateStageLoader(pct, label) {
+    const c = Math.max(0, Math.min(100, Math.round(pct)));
+    if (slFill) slFill.style.width = `${c}%`;
+    if (slPct) slPct.textContent = `${c}%`;
+    if (label && slLabel) slLabel.textContent = label;
+    if (slElapsed) slElapsed.textContent = `${((performance.now() - loadStartAt) / 1000).toFixed(1)}s`;
+    setLiveStatus('boot', `BOOTING ${c}%`);
+  }
+
+  function stopStageLoader() {
+    if (loadTickTimer) { clearInterval(loadTickTimer); loadTickTimer = null; }
+    if (slFill) slFill.style.width = '100%';
+    if (slPct) slPct.textContent = '100%';
+    if (stageLoader) stageLoader.classList.remove('show');
+  }
 
   function fmtKB(bytes) {
     if (!bytes) return '—';
@@ -166,6 +205,7 @@
     stageFrame.classList.remove('ready');
     $('stageFallback').classList.remove('show');
     setLiveStatus('boot', `LOADING ${(next.shortTitle || next.title).toUpperCase()}`);
+    startStageLoader(next.shortTitle || next.title);
     updateHeroCopy();
     renderDirectorBar();
 
@@ -187,7 +227,8 @@
 
     loadTimeout = setTimeout(() => {
       if (!stageReady) {
-        setLiveStatus('off', 'WEBGL SLOW / FALLBACK');
+        if (slLabel) slLabel.textContent = 'Still compiling on GPU — you can also browse below';
+        setLiveStatus('off', 'STILL COMPILING…');
       }
     }, 18000);
   }
@@ -205,9 +246,13 @@
     if (!msg || msg.ns !== 'hdengine') return;
     if (e.source !== stageFrame.contentWindow) return;
 
-    if (msg.type === 'event' && msg.topic === 'ready') {
+    if (msg.type === 'event' && msg.topic === 'bootProgress') {
+      const p = msg.payload || {};
+      updateStageLoader(p.pct != null ? p.pct : 0, p.label || 'Compiling GPU shaders…');
+    } else if (msg.type === 'event' && msg.topic === 'ready') {
       stageReady = true;
       if (loadTimeout) { clearTimeout(loadTimeout); loadTimeout = null; }
+      stopStageLoader();
       stageFrame.classList.add('ready');
       const hdr = msg.payload && msg.payload.useHDR ? 'HDR' : 'LDR';
       setLiveStatus('ok', `LIVE · ${hdr}`);

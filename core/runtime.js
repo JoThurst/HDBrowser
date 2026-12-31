@@ -12,6 +12,18 @@ _hdInternal.bootFn = function bootHDEngine() {
 
   const canvas = document.getElementById('glCanvas');
   const statusEl = document.getElementById('bootStatus');
+  const bootFillEl = document.getElementById('bootFill');
+  const bootPctEl = document.getElementById('bootPct');
+  const _embedParams = _hdParseEmbedParams();
+  if (_embedParams.embed) document.body.classList.add('is-embed');
+  const _bootT0 = performance.now();
+  const reportBoot = (pct, label) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (statusEl) statusEl.textContent = label;
+    if (bootFillEl) bootFillEl.style.width = `${clamped}%`;
+    if (bootPctEl) bootPctEl.textContent = `${clamped}%`;
+    _hdEmit('bootProgress', { pct: clamped, label, elapsedMs: Math.round(performance.now() - _bootT0) });
+  };
   const failBoot = (err) => {
     console.error('[HDEngine] Boot failed:', err);
     const ov = document.getElementById('bootOverlay');
@@ -39,7 +51,6 @@ _hdInternal.bootFn = function bootHDEngine() {
     perShaderMs: {}
   };
 
-  const _embedParams = _hdParseEmbedParams();
   const scalerOpts = Object.assign({ maxAutoPixels: 2_600_000 }, manifest.scaler || {});
   if (_embedParams.scale != null) scalerOpts.scaleMultiplier = _embedParams.scale;
   const scaler = hdCreateScaler(scalerOpts);
@@ -659,6 +670,7 @@ _hdInternal.bootFn = function bootHDEngine() {
 
     state.frameCount++;
     if (state.frameCount === 1) {
+      reportBoot(100, 'Ready');
       const ov = document.getElementById('bootOverlay');
       if (ov) ov.classList.add('done');
       perf.tBootMs = Math.round(performance.now() - perf.tStart);
@@ -687,39 +699,30 @@ _hdInternal.bootFn = function bootHDEngine() {
     { key: 'composite', name: 'HD_COMPOSITE_FS',  src: HD_COMPOSITE_FS }
   );
 
-  requestAnimationFrame(() => setTimeout(() => {
+  reportBoot(6, `Compiling ${defs.length} GPU shaders…`);
+  requestAnimationFrame(() => {
     glRig.buildProgramsAsync(
       defs,
-      (done, total, label) => { if (statusEl) statusEl.textContent = label; },
+      (done, total, label) => {
+        const pct = 8 + (done / Math.max(1, total)) * 68;
+        reportBoot(pct, label);
+      },
       (built) => {
         try {
           progs = built;
           if (sceneHooks.onBake) {
-            if (statusEl) statusEl.textContent = 'Synthesizing procedural assets…';
-            const tBake = performance.now();
-            worldAssets = sceneHooks.onBake(glRig, hud) || null;
-            perf.tBakeMs = Math.round(performance.now() - tBake);
+            reportBoot(80, 'Synthesizing procedural PBR textures & volumes…');
+            requestAnimationFrame(() => {
+              try {
+                const tBake = performance.now();
+                worldAssets = sceneHooks.onBake(glRig, hud) || null;
+                perf.tBakeMs = Math.round(performance.now() - tBake);
+                finishBoot();
+              } catch (err) { failBoot(err); }
+            });
+          } else {
+            finishBoot();
           }
-          let initPalIdx = 0;
-          if (_embedParams.palette !== null) {
-            const pIdx = typeof _embedParams.palette === 'number'
-              ? _embedParams.palette
-              : manifest.palettes.findIndex((p) => p.id === _embedParams.palette);
-            if (pIdx >= 0 && pIdx < manifest.palettes.length) initPalIdx = pIdx;
-          }
-          if (_embedParams.preset !== null) {
-            const prIdx = typeof _embedParams.preset === 'number'
-              ? _embedParams.preset
-              : manifest.presets.findIndex((p) => p.key === String(_embedParams.preset) || p.idx === String(_embedParams.preset));
-            if (prIdx >= 0 && prIdx < manifest.presets.length) {
-              state.presetIndex = prIdx;
-              hud.syncPresetUI();
-              camRig.snapToPreset(manifest.presets[prIdx]);
-            }
-          }
-          applyPalette(initPalIdx, true);
-          ensureCanvasSize();
-          requestAnimationFrame(renderFrame);
         } catch (err) {
           failBoot(err);
         }
@@ -727,5 +730,29 @@ _hdInternal.bootFn = function bootHDEngine() {
       failBoot,
       perf
     );
-  }, 16));
+  });
+
+  function finishBoot() {
+    reportBoot(94, 'Preparing first HDR frame…');
+    let initPalIdx = 0;
+    if (_embedParams.palette !== null) {
+      const pIdx = typeof _embedParams.palette === 'number'
+        ? _embedParams.palette
+        : manifest.palettes.findIndex((p) => p.id === _embedParams.palette);
+      if (pIdx >= 0 && pIdx < manifest.palettes.length) initPalIdx = pIdx;
+    }
+    if (_embedParams.preset !== null) {
+      const prIdx = typeof _embedParams.preset === 'number'
+        ? _embedParams.preset
+        : manifest.presets.findIndex((p) => p.key === String(_embedParams.preset) || p.idx === String(_embedParams.preset));
+      if (prIdx >= 0 && prIdx < manifest.presets.length) {
+        state.presetIndex = prIdx;
+        hud.syncPresetUI();
+        camRig.snapToPreset(manifest.presets[prIdx]);
+      }
+    }
+    applyPalette(initPalIdx, true);
+    ensureCanvasSize();
+    requestAnimationFrame(renderFrame);
+  }
 };
