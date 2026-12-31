@@ -138,10 +138,12 @@ code, pre { font-family: var(--mono); }
   border: 0;
   display: block;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1);
   background: #040507;
 }
 #stageFrame.ready { opacity: 1; }
+.hero-stage.orbiting #stageFrame { pointer-events: auto; }
 
 .stage-scrim-top {
   position: absolute; inset: 0 0 auto 0; height: 160px; pointer-events: none;
@@ -291,8 +293,8 @@ code, pre { font-family: var(--mono); }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  max-width: 1120px;
-  padding: 8px 12px;
+  max-width: 1240px;
+  padding: 7px 11px;
   border-radius: 18px;
   background: var(--glass);
   backdrop-filter: blur(22px) saturate(145%);
@@ -304,11 +306,11 @@ code, pre { font-family: var(--mono); }
 .dir-sep { width: 1px; height: 22px; background: var(--border); }
 
 .dir-world-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 30px; padding: 0 11px;
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 29px; padding: 0 10px;
   border-radius: var(--pill);
-  font-size: 11.5px;
-  letter-spacing: 0.03em;
+  font-size: 11.2px;
+  letter-spacing: 0.02em;
   color: var(--text-dim);
   border: 1px solid transparent;
   transition: background 0.18s, color 0.18s, border-color 0.18s;
@@ -323,7 +325,7 @@ code, pre { font-family: var(--mono); }
 .dir-num { font-family: var(--mono); font-size: 10px; color: var(--stage-accent); }
 
 .dir-pal-dot {
-  width: 22px; height: 22px;
+  width: 18px; height: 18px;
   border-radius: 50%;
   border: 1.5px solid rgba(255, 255, 255, 0.22);
   transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
@@ -341,9 +343,9 @@ code, pre { font-family: var(--mono); }
 .dir-icon svg { width: 14px; height: 14px; }
 .dir-preset-label {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 10.2px;
   color: var(--text);
-  min-width: 128px;
+  min-width: 116px;
   text-align: center;
   white-space: nowrap;
 }
@@ -788,12 +790,12 @@ code, pre { font-family: var(--mono); }
   </div>
 
   <div class="hero-content" id="heroContent">
-    <div class="hero-eyebrow" id="heroEyebrow">EPOCH I · 2049 CE</div>
-    <h1 class="hero-title" id="heroTitle">BLADE RUNNER 2049</h1>
-    <p class="hero-sub" id="heroSub">Endless Rain Boulevard</p>
+    <div class="hero-eyebrow" id="heroEyebrow">EPOCH III · 412,000 AG</div>
+    <h1 class="hero-title" id="heroTitle">EVENT HORIZON</h1>
+    <p class="hero-sub" id="heroSub">Relativistic Singularity &amp; Accretion Disk</p>
     <p class="hero-spec" id="heroSpec"></p>
     <div class="hero-actions">
-      <a class="btn-primary" id="heroLaunchBtn" href="br2049.html">
+      <a class="btn-primary" id="heroLaunchBtn" href="dist/event-horizon.html">
         <span>Launch Fullscreen</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </a>
@@ -828,10 +830,11 @@ code, pre { font-family: var(--mono); }
           <span id="dirEventLbl">Spinner Flyby</span>
         </button>
         <button class="dir-btn" id="dirCaptionBtn" title="Push live caption overlay via HDEngine.setCaption">Caption</button>
+        <button class="dir-btn" id="dirOrbitBtn" title="Toggle mouse drag &amp; wheel zoom on the live 3D stage (Esc to unlock scroll)">Orbit</button>
         <button class="dir-btn dir-gaze" id="dirGazeBtn" title="Hide hero text to view canvas unobstructed">Gaze</button>
       </div>
     </div>
-    <div class="dir-hint">Live iframe directed via <code>window.postMessage</code> · 1 active WebGL 2 context</div>
+    <div class="dir-hint" id="dirHint">Scroll freely &middot; click <strong>Orbit</strong> to drag/zoom 3D view &middot; 1 active WebGL 2 context</div>
   </div>
 </section>
 
@@ -946,6 +949,8 @@ window.__HD_CATALOG__ = {"siteTitle":"HDBrowser","siteTagline":"Zero-Dependency 
   const dirEventBtn = $('dirEventBtn');
   const dirEventLbl = $('dirEventLbl');
   const dirCaptionBtn = $('dirCaptionBtn');
+  const dirOrbitBtn = $('dirOrbitBtn');
+  const dirHint = $('dirHint');
   const dirGazeBtn = $('dirGazeBtn');
 
   let activeWorld = flagships.find((w) => w.id === catalog.defaultStageWorld) || flagships[0];
@@ -1043,7 +1048,23 @@ window.__HD_CATALOG__ = {"siteTitle":"HDBrowser","siteTagline":"Zero-Dependency 
   }
 
   function getPreviewScale() {
-    return window.innerWidth <= 760 ? 0.65 : 0.85;
+    const budget = window.innerWidth <= 760 ? 420_000 : 1_150_000;
+    const area = Math.max(1, window.innerWidth * window.innerHeight);
+    return Number(Math.max(0.45, Math.min(0.85, Math.sqrt(budget / area))).toFixed(2));
+  }
+
+  function setOrbitMode(on) {
+    const active = Boolean(on);
+    stageSection.classList.toggle('orbiting', active);
+    if (dirOrbitBtn) {
+      dirOrbitBtn.classList.toggle('active', active);
+      dirOrbitBtn.textContent = active ? 'Unlock Scroll' : 'Orbit';
+    }
+    if (dirHint) {
+      dirHint.innerHTML = active
+        ? 'Orbit active &middot; drag/wheel controls 3D view &middot; press <strong>Esc</strong> or click <strong>Unlock Scroll</strong> to scroll page'
+        : 'Scroll freely &middot; click <strong>Orbit</strong> to drag/zoom 3D view &middot; 1 active WebGL 2 context';
+    }
   }
 
   function updateHeroCopy() {
@@ -1123,6 +1144,7 @@ window.__HD_CATALOG__ = {"siteTitle":"HDBrowser","siteTagline":"Zero-Dependency 
     activePresetIdx = Math.max(0, presets.findIndex((p) => p.key === defKey));
     captionShown = false;
     dirCaptionBtn.classList.remove('active');
+    setOrbitMode(false);
     stageReady = false;
 
     stageFrame.classList.remove('ready');
@@ -1238,6 +1260,21 @@ window.__HD_CATALOG__ = {"siteTitle":"HDBrowser","siteTagline":"Zero-Dependency 
       stageSection.classList.remove('gazing');
       dirGazeBtn.classList.remove('active');
       dirGazeBtn.textContent = 'Gaze';
+    }
+  });
+
+  // Orbit / unlock scroll toggle (prevents iframe from hijacking page wheel scroll)
+  if (dirOrbitBtn) {
+    dirOrbitBtn.addEventListener('click', () => {
+      const next = !stageSection.classList.contains('orbiting');
+      setOrbitMode(next);
+      showToast(next ? '3D orbit enabled — Esc to unlock scroll' : 'Page scrolling unlocked');
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && stageSection.classList.contains('orbiting')) {
+      setOrbitMode(false);
+      showToast('Page scrolling unlocked');
     }
   });
 

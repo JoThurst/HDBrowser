@@ -3,7 +3,7 @@
   "siteTagline": "Zero-Dependency Procedural WebGL 2 Worlds",
   "repoUrl": "https://github.com/JoThurst/HDBrowser",
   "pagesUrl": "https://jothurst.github.io/HDBrowser/",
-  "defaultStageWorld": "br2049",
+  "defaultStageWorld": "event-horizon",
   "storyMode": {
     "enabled": true,
     "title": "The Long Meridian",
@@ -16,7 +16,7 @@
   "worlds": [
     {
       "id": "br2049",
-      "order": 1,
+      "order": 2,
       "tier": "flagship",
       "era": "EPOCH I · 2049 CE",
       "title": "BLADE RUNNER 2049",
@@ -67,7 +67,7 @@
     },
     {
       "id": "ochre-citadel",
-      "order": 2,
+      "order": 3,
       "tier": "flagship",
       "era": "EPOCH II · 10,191 AG",
       "title": "OCHRE CITADEL",
@@ -118,7 +118,7 @@
     },
     {
       "id": "event-horizon",
-      "order": 3,
+      "order": 1,
       "tier": "flagship",
       "era": "EPOCH III · 412,000 AG",
       "title": "EVENT HORIZON",

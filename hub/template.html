@@ -72,12 +72,12 @@
   </div>
 
   <div class="hero-content" id="heroContent">
-    <div class="hero-eyebrow" id="heroEyebrow">EPOCH I · 2049 CE</div>
-    <h1 class="hero-title" id="heroTitle">BLADE RUNNER 2049</h1>
-    <p class="hero-sub" id="heroSub">Endless Rain Boulevard</p>
+    <div class="hero-eyebrow" id="heroEyebrow">EPOCH III · 412,000 AG</div>
+    <h1 class="hero-title" id="heroTitle">EVENT HORIZON</h1>
+    <p class="hero-sub" id="heroSub">Relativistic Singularity &amp; Accretion Disk</p>
     <p class="hero-spec" id="heroSpec"></p>
     <div class="hero-actions">
-      <a class="btn-primary" id="heroLaunchBtn" href="br2049.html">
+      <a class="btn-primary" id="heroLaunchBtn" href="dist/event-horizon.html">
         <span>Launch Fullscreen</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </a>
@@ -112,10 +112,11 @@
           <span id="dirEventLbl">Spinner Flyby</span>
         </button>
         <button class="dir-btn" id="dirCaptionBtn" title="Push live caption overlay via HDEngine.setCaption">Caption</button>
+        <button class="dir-btn" id="dirOrbitBtn" title="Toggle mouse drag &amp; wheel zoom on the live 3D stage (Esc to unlock scroll)">Orbit</button>
         <button class="dir-btn dir-gaze" id="dirGazeBtn" title="Hide hero text to view canvas unobstructed">Gaze</button>
       </div>
     </div>
-    <div class="dir-hint">Live iframe directed via <code>window.postMessage</code> · 1 active WebGL 2 context</div>
+    <div class="dir-hint" id="dirHint">Scroll freely &middot; click <strong>Orbit</strong> to drag/zoom 3D view &middot; 1 active WebGL 2 context</div>
   </div>
 </section>
 

@@ -23,6 +23,8 @@
   const dirEventBtn = $('dirEventBtn');
   const dirEventLbl = $('dirEventLbl');
   const dirCaptionBtn = $('dirCaptionBtn');
+  const dirOrbitBtn = $('dirOrbitBtn');
+  const dirHint = $('dirHint');
   const dirGazeBtn = $('dirGazeBtn');
 
   let activeWorld = flagships.find((w) => w.id === catalog.defaultStageWorld) || flagships[0];
@@ -120,7 +122,23 @@
   }
 
   function getPreviewScale() {
-    return window.innerWidth <= 760 ? 0.65 : 0.85;
+    const budget = window.innerWidth <= 760 ? 420_000 : 1_150_000;
+    const area = Math.max(1, window.innerWidth * window.innerHeight);
+    return Number(Math.max(0.45, Math.min(0.85, Math.sqrt(budget / area))).toFixed(2));
+  }
+
+  function setOrbitMode(on) {
+    const active = Boolean(on);
+    stageSection.classList.toggle('orbiting', active);
+    if (dirOrbitBtn) {
+      dirOrbitBtn.classList.toggle('active', active);
+      dirOrbitBtn.textContent = active ? 'Unlock Scroll' : 'Orbit';
+    }
+    if (dirHint) {
+      dirHint.innerHTML = active
+        ? 'Orbit active &middot; drag/wheel controls 3D view &middot; press <strong>Esc</strong> or click <strong>Unlock Scroll</strong> to scroll page'
+        : 'Scroll freely &middot; click <strong>Orbit</strong> to drag/zoom 3D view &middot; 1 active WebGL 2 context';
+    }
   }
 
   function updateHeroCopy() {
@@ -200,6 +218,7 @@
     activePresetIdx = Math.max(0, presets.findIndex((p) => p.key === defKey));
     captionShown = false;
     dirCaptionBtn.classList.remove('active');
+    setOrbitMode(false);
     stageReady = false;
 
     stageFrame.classList.remove('ready');
@@ -315,6 +334,21 @@
       stageSection.classList.remove('gazing');
       dirGazeBtn.classList.remove('active');
       dirGazeBtn.textContent = 'Gaze';
+    }
+  });
+
+  // Orbit / unlock scroll toggle (prevents iframe from hijacking page wheel scroll)
+  if (dirOrbitBtn) {
+    dirOrbitBtn.addEventListener('click', () => {
+      const next = !stageSection.classList.contains('orbiting');
+      setOrbitMode(next);
+      showToast(next ? '3D orbit enabled — Esc to unlock scroll' : 'Page scrolling unlocked');
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && stageSection.classList.contains('orbiting')) {
+      setOrbitMode(false);
+      showToast('Page scrolling unlocked');
     }
   });
 

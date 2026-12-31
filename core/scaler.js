@@ -43,17 +43,17 @@ function hdCreateScaler(opts = {}) {
     if (resMode !== 'auto' || cooldown > 0) return false;
     const cap = computeAutoCap(cssW, cssH);
     let changed = false;
-    if (autoScale > cap + 0.005) {
+    if (autoScale > cap + 0.015) {
       autoScale = cap;
       changed = true;
-    } else if (emaMs > 28.0 && autoScale > minScale + 0.05) {
-      autoScale = Math.max(minScale, autoScale - 0.05);
+    } else if (emaMs > 31.0 && autoScale > minScale + 0.06) {
+      autoScale = Math.max(minScale, autoScale - 0.07);
       changed = true;
-    } else if (emaMs < 15.0 && autoScale < cap - 0.01) {
-      autoScale = Math.min(cap, autoScale + 0.04);
+    } else if (emaMs < 14.0 && autoScale < cap - 0.03) {
+      autoScale = Math.min(cap, autoScale + 0.05);
       changed = true;
     }
-    if (changed) cooldown = 0.75;
+    if (changed) cooldown = 1.2;
     return changed;
   }
 
