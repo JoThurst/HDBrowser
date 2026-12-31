@@ -1288,7 +1288,7 @@ const gl = canvas.getContext('webgl2', {
   depth: false,
   stencil: false,
   powerPreference: 'high-performance',
-  preserveDrawingBuffer: true
+  preserveDrawingBuffer: false
 });
 
 if (!gl) {
@@ -8379,14 +8379,28 @@ function rebuildRTs(w, h) {
   updatePerfReadout();
 }
 
+const BR_MAX_AUTO_PIXELS = _brEmbedParams.embed ? 1_250_000 : 2_400_000;
+function computeBrAutoCap(cssW, cssH) {
+  const dpr = window.devicePixelRatio || 1;
+  const area = Math.max(1, cssW * cssH);
+  const pxCap = Math.sqrt(BR_MAX_AUTO_PIXELS / area);
+  return Math.max(0.45, Math.min(Math.min(dpr, 1.45), pxCap));
+}
+
 function getTargetScale() {
   const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const cssW = Math.max(1, rect.width || window.innerWidth);
+  const cssH = Math.max(1, rect.height || window.innerHeight);
   const mul = state.scaleMultiplier || 1.0;
   switch (state.resMode) {
-    case 'perf':   return Math.max(0.45, 0.65 * mul);
-    case 'native': return Math.max(0.45, Math.min(dpr, 1.0) * mul);
+    case 'perf':   return Math.max(0.45, Math.min(0.65, computeBrAutoCap(cssW, cssH) * 0.85));
+    case 'native': return Math.max(0.45, Math.min(Math.min(dpr, 1.0) * mul, computeBrAutoCap(cssW, cssH)));
     case 'high':   return Math.min(dpr, 2.0);
-    default:       return Math.max(0.45, Math.min(Math.min(dpr, 1.45), state.autoScale) * mul);
+    default: {
+      const cap = computeBrAutoCap(cssW, cssH);
+      return Math.max(0.45, Math.min(cap, state.autoScale * mul));
+    }
   }
 }
 
@@ -9233,17 +9247,21 @@ function renderFrame(now) {
   lastNow = now;
   lastRenderTime = now;
 
-  // EMA auto-resolution scaler
+  // EMA auto-resolution scaler (strictly capped for 4K/5K displays to prevent 13-FBO VRAM thrash)
   state.emaMs = state.emaMs * 0.92 + (dtRaw * 1000.0) * 0.08;
   scaleCooldown -= dtRaw;
   if (state.resMode === 'auto' && scaleCooldown <= 0) {
+    const rect = canvas.getBoundingClientRect();
+    const cap = computeBrAutoCap(Math.max(1, rect.width || window.innerWidth), Math.max(1, rect.height || window.innerHeight));
     let changed = false;
-    if (state.emaMs > 28.0 && state.autoScale > 0.65) {
-      state.autoScale = Math.max(0.60, state.autoScale - 0.05); changed = true;
-    } else if (state.emaMs < 15.0 && state.autoScale < Math.min(window.devicePixelRatio || 1, 1.45)) {
-      state.autoScale = Math.min(Math.min(window.devicePixelRatio || 1, 1.45), state.autoScale + 0.04); changed = true;
+    if (state.autoScale > cap + 0.02) {
+      state.autoScale = cap; changed = true;
+    } else if (state.emaMs > 32.0 && state.autoScale > 0.56) {
+      state.autoScale = Math.max(0.50, state.autoScale - 0.08); changed = true;
+    } else if (state.emaMs < 14.0 && state.autoScale < cap - 0.04) {
+      state.autoScale = Math.min(cap, state.autoScale + 0.05); changed = true;
     }
-    if (changed) { scaleCooldown = 0.75; ensureCanvasSize(); }
+    if (changed) { scaleCooldown = 1.25; ensureCanvasSize(); }
   }
 
   state.fpsFrames++; state.fpsAccum += dtRaw;

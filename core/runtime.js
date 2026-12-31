@@ -52,6 +52,7 @@ _hdInternal.bootFn = function bootHDEngine() {
   };
 
   const scalerOpts = Object.assign({ maxAutoPixels: 2_600_000 }, manifest.scaler || {});
+  if (_embedParams.embed) scalerOpts.maxAutoPixels = Math.min(scalerOpts.maxAutoPixels || 2_600_000, 1_300_000);
   if (_embedParams.scale != null) scalerOpts.scaleMultiplier = _embedParams.scale;
   const scaler = hdCreateScaler(scalerOpts);
   const audioRig = hdCreateAudioRig();
