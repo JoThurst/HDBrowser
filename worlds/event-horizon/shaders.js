@@ -1,4 +1,89 @@
+const EH_BAKE_MHD_FS = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 fragColor;
+uniform float uSliceZ;
+
+float hashCell(ivec3 c, int mask, uint seed) {
+  uint ux = uint(c.x & mask);
+  uint uy = uint(c.y & mask);
+  uint uz = uint(c.z & mask);
+  uint idx = ux + uy * uint(mask + 1) + uz * uint((mask + 1) * (mask + 1));
+  uint h = idx * 0x9e3779b9u + seed;
+  h = (h ^ (h >> 15u)) * 0x85ebca6bu;
+  h = (h ^ (h >> 13u)) * 0xc2b2ae35u;
+  h = h ^ (h >> 16u);
+  return float(h) * (1.0 / 4294967296.0);
+}
+
+float pNoise(vec3 p, int period, uint seed) {
+  int mask = period - 1;
+  vec3 gp = p * float(period);
+  vec3 fl = floor(gp);
+  ivec3 i = ivec3(fl);
+  vec3 f = gp - fl;
+  vec3 w = f * f * (3.0 - 2.0 * f);
+
+  float n000 = hashCell(i + ivec3(0,0,0), mask, seed);
+  float n100 = hashCell(i + ivec3(1,0,0), mask, seed);
+  float n010 = hashCell(i + ivec3(0,1,0), mask, seed);
+  float n110 = hashCell(i + ivec3(1,1,0), mask, seed);
+  float n001 = hashCell(i + ivec3(0,0,1), mask, seed);
+  float n101 = hashCell(i + ivec3(1,0,1), mask, seed);
+  float n011 = hashCell(i + ivec3(0,1,1), mask, seed);
+  float n111 = hashCell(i + ivec3(1,1,1), mask, seed);
+
+  float nx00 = mix(n000, n100, w.x);
+  float nx10 = mix(n010, n110, w.x);
+  float nx01 = mix(n001, n101, w.x);
+  float nx11 = mix(n011, n111, w.x);
+  float nxy0 = mix(nx00, nx10, w.y);
+  float nxy1 = mix(nx01, nx11, w.y);
+  return mix(nxy0, nxy1, w.z);
+}
+
+void main() {
+  vec3 uvw = vec3(vUv, uSliceZ);
+
+  // R: Smooth multi-octave periodic macro turbulence
+  float m8  = pNoise(uvw, 8,  1013u);
+  float m16 = pNoise(uvw, 16, 2029u);
+  float m32 = pNoise(uvw, 32, 4093u);
+  float rVal = 0.50 * m8 + 0.32 * m16 + 0.18 * m32;
+
+  // G: Domain-warped ridged magnetic curl filaments
+  vec3 warped = vec3(
+    fract(uvw.x + (rVal - 0.5) * (14.0 / 64.0)),
+    uvw.y,
+    fract(uvw.z + (m16 - 0.5) * (14.0 / 64.0))
+  );
+  float r16 = 1.0 - abs(2.0 * pNoise(warped, 16, 7919u) - 1.0);
+  float r32 = 1.0 - abs(2.0 * pNoise(warped, 32, 12347u) - 1.0);
+  float gVal = clamp(pow(max(0.0, 0.62 * r16 + 0.38 * r32), 1.35), 0.0, 1.0);
+
+  // B: High-frequency crisp micro MHD plasma wisps
+  float c16 = 1.0 - abs(2.0 * pNoise(uvw, 16, 19391u) - 1.0);
+  float c32 = 1.0 - abs(2.0 * pNoise(uvw, 32, 31337u) - 1.0);
+  ivec3 vi = ivec3(floor(uvw * 64.0));
+  uint hFine = uint(vi.x * 374761393 + vi.y * 668265263 + vi.z * 2147483647) * 1274126177u;
+  hFine = hFine ^ uint(vi.x * 131 + vi.z * 257);
+  float fFine = float(hFine) * (1.0 / 4294967296.0);
+  float bVal = clamp(0.42 * c16 * c16 + 0.44 * c32 * c32 + 0.14 * fFine, 0.0, 1.0);
+
+  // A: Independent clumpy dust absorption & stellar speckle grain
+  float d8  = pNoise(uvw, 8,  43997u);
+  float d16 = pNoise(uvw, 16, 55109u);
+  float d32 = pNoise(uvw, 32, 65521u);
+  float aVal = 0.40 * d8 + 0.36 * d16 + 0.24 * d32;
+
+  fragColor = vec4(rVal, gVal, bVal, aVal);
+}`;
+
 HDEngine.registerShaders({
+  bakePasses: [
+    { key: 'bakeMhd', name: 'EH_BAKE_MHD_FS', src: EH_BAKE_MHD_FS }
+  ],
   scene: `#version 300 es
 precision highp float;
 in vec2 vUv;

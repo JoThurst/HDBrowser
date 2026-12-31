@@ -156,41 +156,66 @@ function hdCreateGL(canvas, opts = {}) {
       const vs = gl.createShader(gl.VERTEX_SHADER);
       gl.shaderSource(vs, HD_QUAD_VS);
       gl.compileShader(vs);
-      if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
-        throw new Error(formatShaderLog('HD_QUAD_VS', HD_QUAD_VS, gl.getShaderInfoLog(vs)));
-      }
 
-      const items = defs.map((d) => {
-        const t0 = performance.now();
-        const fs = gl.createShader(gl.FRAGMENT_SHADER);
-        gl.shaderSource(fs, d.src);
-        gl.compileShader(fs);
-        const p = gl.createProgram();
-        gl.attachShader(p, vs);
-        gl.attachShader(p, fs);
-        gl.linkProgram(p);
-        return { name: d.name, key: d.key, src: d.src, fs, program: p, done: false, t0 };
-      });
+      // Sort heaviest shaders first so parallel GPU worker threads start on them earliest
+      const queue = defs.map((d, idx) => ({
+        name: d.name, key: d.key, src: d.src, heavy: d.src.length > 12000, idx
+      })).sort((a, b) => b.src.length - a.src.length);
 
+      const pending = [];
       const out = {};
+      let submitted = 0;
       let completed = 0;
-      const total = items.length;
-      if (onProgress) onProgress(0, total, 'Compiling GPU pipeline…');
+      let vsChecked = false;
+      const total = queue.length;
+      if (onProgress) onProgress(0, total, 'Preparing GPU shaders…');
+
+      function submitSlice() {
+        if (submitted >= total) return;
+        const maxBatch = extParallel ? 3 : 1;
+        let count = 0;
+        while (submitted < total && count < maxBatch) {
+          const d = queue[submitted++];
+          const t0 = performance.now();
+          const fs = gl.createShader(gl.FRAGMENT_SHADER);
+          gl.shaderSource(fs, d.src);
+          gl.compileShader(fs);
+          const p = gl.createProgram();
+          gl.attachShader(p, vs);
+          gl.attachShader(p, fs);
+          gl.linkProgram(p);
+          pending.push({ name: d.name, key: d.key, src: d.src, fs, program: p, done: false, t0 });
+          count++;
+          // When parallel compile exists, give heavy shaders their own submission tick to avoid main-thread stalls
+          if (d.heavy) break;
+        }
+      }
 
       function poll() {
         try {
-          let allDone = true;
-          let checkedSync = false;
-          for (const it of items) {
+          submitSlice();
+          const sliceStart = performance.now();
+          let allDone = submitted >= total;
+          for (const it of pending) {
             if (it.done) continue;
+            // Enforce ~7ms per-frame finalization budget so progress bar stays fluid
+            if (completed > 0 && performance.now() - sliceStart > 7.0) {
+              allDone = false;
+              continue;
+            }
             let ready = false;
             if (extParallel) {
               ready = gl.getProgramParameter(it.program, extParallel.COMPLETION_STATUS_KHR);
-            } else if (!checkedSync) {
+            } else {
               ready = true;
-              checkedSync = true;
             }
             if (ready) {
+              if (!vsChecked) {
+                vsChecked = true;
+                if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+                  throw new Error(formatShaderLog('HD_QUAD_VS', HD_QUAD_VS, gl.getShaderInfoLog(vs)));
+                }
+              }
               if (!gl.getShaderParameter(it.fs, gl.COMPILE_STATUS)) {
                 throw new Error(formatShaderLog(it.name, it.src, gl.getShaderInfoLog(it.fs)));
               }
@@ -204,7 +229,7 @@ function hdCreateGL(canvas, opts = {}) {
               allDone = false;
             }
           }
-          if (allDone) {
+          if (allDone && completed === total) {
             gl.deleteShader(vs);
             if (perfObj) perfObj.tCompileMs = Math.round(performance.now() - tCompileStart);
             onDone(out);
@@ -237,6 +262,14 @@ function hdCreateGL(canvas, opts = {}) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  function disposeContext() {
+    try {
+      gl.deleteVertexArray(vao);
+      const loseExt = gl.getExtension('WEBGL_lose_context');
+      if (loseExt) loseExt.loseContext();
+    } catch (_) {}
+  }
+
   return {
     gl, vao, maxAniso,
     extColorFloat, extColorHalf, extFloatLinear, extParallel,
@@ -244,6 +277,6 @@ function hdCreateGL(canvas, opts = {}) {
     set useHDR(v) { useHDR = Boolean(v); },
     createRT, createMRT, destroyRT,
     createTiledTexFromCanvas,
-    buildProgramsAsync, drawPass
+    buildProgramsAsync, drawPass, disposeContext
   };
 }

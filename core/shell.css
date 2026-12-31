@@ -137,8 +137,59 @@ button.pill:active { transform: scale(0.97); }
   text-decoration: none;
 }
 .hub-back svg { width: 14px; height: 14px; color: var(--accent); }
-body.is-embed #btnHub { display: none; }
+body.is-embed #btnHub,
+body.is-embed #worldSwitchWrap { display: none; }
 body.is-embed #bootOverlay { display: none; }
+
+.world-switch-wrap { position: relative; }
+.world-switch-btn {
+  height: 36px;
+  padding: 0 11px 0 10px;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.world-switch-btn svg { width: 13px; height: 13px; color: var(--text-dim); flex-shrink: 0; }
+.world-switch-btn svg.chev { width: 12px; height: 12px; transition: transform 0.2s ease; }
+.world-switch-wrap.open .world-switch-btn svg.chev { transform: rotate(180deg); }
+.world-switch-menu {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  width: 238px;
+  padding: 6px;
+  background: rgba(6, 9, 14, 0.94);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--border-strong);
+  border-radius: 15px;
+  box-shadow: 0 18px 54px rgba(0, 0, 0, 0.78);
+  opacity: 0;
+  transform: translateY(-6px) scale(0.98);
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 35;
+}
+.world-switch-wrap.open .world-switch-menu { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+.ws-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+.ws-item:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.ws-item.current { background: var(--accent-soft); color: var(--accent); cursor: default; }
+.ws-item small { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; color: var(--text-faint); }
+.ws-sep { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 5px 6px; }
 .brand-mark {
   display: inline-flex;
   align-items: center;
@@ -632,7 +683,8 @@ kbd {
 .boot-note { font-size: 10.5px; line-height: 1.45; color: var(--text-faint); text-align: center; }
 
 @media (max-width: 820px) {
-  .state-pill, .telemetry, .brand-ver { display: none; }
+  .state-pill, .telemetry, .brand-ver, .world-switch-btn span { display: none; }
+  .world-switch-btn { padding: 0 9px; }
   .hud-bottom { grid-template-columns: 1fr; justify-items: center; gap: 8px; }
   .preset-wrap { justify-self: center; }
   .preset-menu { left: 50%; transform: translateX(-50%) translateY(8px); }

@@ -21,14 +21,16 @@ let _signalApiHooks = {
   setPreset: null,
   setHudHidden: null,
   setAudio: null,
-  getState: null
+  getState: null,
+  dispose: null
 };
 
 function _hdParseEmbedParams() {
-  const out = { embed: false, hud: null, palette: null, preset: null, scale: null, audio: null };
+  const out = { embed: false, preview: false, hud: null, palette: null, preset: null, scale: null, audio: null };
   try {
     const q = new URLSearchParams(window.location.search || '');
     if (q.get('embed') === '1' || q.get('embed') === 'true') out.embed = true;
+    if (q.get('preview') === '1' || q.get('preview') === 'true') out.preview = true;
     const hud = q.get('hud');
     if (hud === '0' || hud === 'false') out.hud = false;
     else if (hud === '1' || hud === 'true') out.hud = true;
@@ -110,6 +112,10 @@ const HDEngine = {
   },
   getState() {
     return _signalApiHooks.getState ? _signalApiHooks.getState() : null;
+  },
+  dispose() {
+    if (_signalApiHooks.dispose) return _signalApiHooks.dispose();
+    return false;
   },
   on(topic, fn) {
     if (!_hdListeners.has(topic)) _hdListeners.set(topic, new Set());
@@ -197,6 +203,10 @@ window.addEventListener('message', (e) => {
       case 'getState':
         data = HDEngine.getState();
         ok = Boolean(data);
+        break;
+      case 'dispose':
+        ok = Boolean(HDEngine.dispose());
+        data = { disposed: ok };
         break;
       default:
         ok = false;

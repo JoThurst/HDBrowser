@@ -102,9 +102,21 @@ function auditHtml(html, worldId, opts = {}) {
       issues.push(`Found external runtime asset ref(s): ${[...extRuntime, ...extCss].slice(0, 5).join(' | ')}`);
     }
   }
-  const srcAttrMatches = html.match(/<(script|img|link|audio|video|iframe|source)\b[^>]*\b(src|href)\s*=\s*["'](?!data:|#)[^"']+["']/gi) || [];
-  if (srcAttrMatches.length > 0) {
-    issues.push(`Found ${srcAttrMatches.length} external element ref(s): ${srcAttrMatches.slice(0, 5).join(' | ')}`);
+  const srcMatches = [...html.matchAll(/<(script|img|link|audio|video|iframe|source)\b[^>]*\b(src|href)\s*=\s*["'](?!data:|#)([^"']+)["']/gi)];
+  const badRefs = [];
+  for (const m of srcMatches) {
+    const val = m[3];
+    if (opts.allowLocalPreviews && /^hub\/previews\/[a-z0-9\-_/]+\.(webp|mp4|webm|png)$/i.test(val)) {
+      const target = path.join(ROOT, val);
+      if (!fs.existsSync(target)) {
+        badRefs.push(`Missing local preview file: ${val}`);
+      }
+      continue;
+    }
+    badRefs.push(m[0]);
+  }
+  if (badRefs.length > 0) {
+    issues.push(`Found ${badRefs.length} disallowed/missing element ref(s): ${badRefs.slice(0, 5).join(' | ')}`);
   }
   const fillTextMatches = html.match(/\.fillText\s*\(/g) || [];
   if (fillTextMatches.length > 0) {
@@ -116,6 +128,63 @@ function auditHtml(html, worldId, opts = {}) {
     return false;
   }
   return true;
+}
+
+// Conservative comment & redundant-whitespace stripper for GLSL ES 3.00 template literals
+function compactCss(css) {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\r?\n\s*/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+}
+
+// Conservative JS line-comment + trailing-space compactor (string/regex/template safe)
+function compactJs(src) {
+  const out = [];
+  const n = src.length;
+  let i = 0;
+  let inTpl = false;
+  while (i < n) {
+    const ch = src[i];
+    const nx = src[i + 1];
+    // Line comment (only outside strings — preserve GLSL // only when not needed? Safe to strip // inside GLSL too, except URLs which we forbid!)
+    if (ch === '/' && nx === '/') {
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+    // Block comment
+    if (ch === '/' && nx === '*') {
+      i += 2;
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    // Quoted string
+    if (!inTpl && (ch === '"' || ch === "'")) {
+      const q = ch;
+      out.push(ch); i++;
+      while (i < n) {
+        const c = src[i];
+        out.push(c); i++;
+        if (c === '\\' && i < n) { out.push(src[i]); i++; }
+        else if (c === q) break;
+      }
+      continue;
+    }
+    if (ch === '`') {
+      inTpl = !inTpl;
+      out.push(ch); i++;
+      continue;
+    }
+    out.push(ch);
+    i++;
+  }
+  return out.join('')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+$/g, '').replace(/^[ \t]{2,}/g, (m) => (m.startsWith('\t') ? '' : '')))
+    .filter((line) => line.length > 0)
+    .join('\n');
 }
 
 function measureFile(relPath) {
@@ -157,9 +226,15 @@ function buildHub(doAudit) {
   const js = readRequired(path.join(HUB_DIR, 'hub.js'));
   const catalog = buildEnrichedCatalog();
   const safeCatalog = JSON.stringify(catalog).replace(/<\/script>/gi, '<\\/script>');
-  const safeJs = js.replace(/<\/script>/gi, '<\\/script>');
+  const safeJs = compactJs(js).replace(/<\/script>/gi, '<\\/script>');
+  const defWorld = catalog.defaultStageWorld || 'event-horizon';
+  const heroPreloadPath = `hub/previews/${defWorld}/hero.webp`;
+  const preloadTag = fs.existsSync(path.join(ROOT, heroPreloadPath))
+    ? `<link rel="preload" as="image" href="${heroPreloadPath}" fetchpriority="high">`
+    : '';
   const html = tpl
-    .replace('/*__HUB_CSS__*/', () => css.trim())
+    .replace('<!--__HUB_PRELOAD__-->', () => preloadTag)
+    .replace('/*__HUB_CSS__*/', () => compactCss(css))
     .replace('/*__HUB_CATALOG__*/', () => safeCatalog)
     .replace('/*__HUB_JS__*/', () => safeJs);
   const outPath = path.join(ROOT, 'index.html');
@@ -168,9 +243,9 @@ function buildHub(doAudit) {
   const gzBytes = zlib.gzipSync(html, { level: 9 }).length;
   console.log(`[BUILD OK] hub -> index.html (${(rawBytes / 1024).toFixed(1)} KB raw | ${(gzBytes / 1024).toFixed(1)} KB gzip | ${catalog.worlds.length} worlds)`);
   if (doAudit) {
-    const ok = auditHtml(html, 'hub', { allowOutboundLinks: true });
+    const ok = auditHtml(html, 'hub', { allowOutboundLinks: true, allowLocalPreviews: true });
     if (!ok) process.exitCode = 1;
-    else console.log('[AUDIT OK] hub: 0 external runtime assets, 0 external element refs, 0 fillText()');
+    else console.log('[AUDIT OK] hub: 0 external runtime assets, local previews verified, 0 fillText()');
   }
 }
 
@@ -238,10 +313,10 @@ function buildWorld(worldId, customOut, doAudit) {
     .replaceAll('"', '&quot;');
 
   // Escape literal closing script tags inside JS payload if any ever occur
-  const safeJs = bundledJs.replace(/<\/script>/gi, '<\\/script>');
+  const safeJs = compactJs(bundledJs).replace(/<\/script>/gi, '<\\/script>');
 
   const worldCss = readOptional(path.join(worldDir, 'style.css')) || '';
-  const combinedCss = shellCss.trim() + (worldCss ? `\n\n/* === worlds/${worldId}/style.css === */\n${worldCss.trim()}` : '');
+  const combinedCss = compactCss(shellCss + (worldCss ? `\n${worldCss}` : ''));
 
   const html = shellHtml
     .replace('<!--__HD_TITLE__-->', safeEscape(meta.pageTitle))

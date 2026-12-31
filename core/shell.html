@@ -27,6 +27,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
         <span>Hub</span>
       </a>
+      <div class="world-switch-wrap interactive" id="worldSwitchWrap">
+        <button id="btnWorldSwitch" class="pill world-switch-btn" title="Switch world" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13.5 13.5 0 0 1 0 18a13.5 13.5 0 0 1 0-18"/></svg>
+          <span>Worlds</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="world-switch-menu" id="worldSwitchMenu" role="menu"></div>
+      </div>
       <div class="brand-mark interactive">
         <span id="brandSvg"></span>
         <span class="brand-word" id="brandWord">HDENGINE</span>

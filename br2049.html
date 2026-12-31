@@ -118,8 +118,62 @@
     text-decoration: none;
   }
   .hub-back svg { width: 14px; height: 14px; color: var(--accent); }
-  body.is-embed #btnHub { display: none; }
+  body.is-embed #btnHub,
+  body.is-embed #worldSwitchWrap { display: none; }
   body.is-embed #bootOverlay { display: none; }
+  .world-switch-wrap { position: relative; }
+  .world-switch-btn {
+    height: 36px;
+    padding: 0 11px 0 10px;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .world-switch-btn svg { width: 13px; height: 13px; color: var(--text-dim); flex-shrink: 0; }
+  .world-switch-btn svg.chev { width: 12px; height: 12px; transition: transform 0.2s ease; }
+  .world-switch-wrap.open .world-switch-btn svg.chev { transform: rotate(180deg); }
+  .world-switch-menu {
+    position: absolute;
+    top: 44px;
+    left: 0;
+    width: 238px;
+    padding: 6px;
+    background: rgba(6, 9, 14, 0.94);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border-strong);
+    border-radius: 15px;
+    box-shadow: 0 18px 54px rgba(0, 0, 0, 0.78);
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 35;
+  }
+  .world-switch-wrap.open .world-switch-menu { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  .ws-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    font-size: 12px;
+    color: var(--text-dim);
+    text-decoration: none;
+    transition: background 0.15s, color 0.15s;
+  }
+  .ws-item:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .ws-item.current { background: var(--accent-soft); color: var(--accent); cursor: default; }
+  .ws-item small { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.08em; color: var(--text-faint); }
+  .ws-sep { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 5px 6px; }
+  @media (max-width: 820px) {
+    .world-switch-btn span { display: none; }
+    .world-switch-btn { padding: 0 9px; }
+  }
   .brand-mark {
     display: inline-flex;
     align-items: center;
@@ -762,6 +816,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
         <span>Hub</span>
       </a>
+      <div class="world-switch-wrap interactive" id="worldSwitchWrap">
+        <button id="btnWorldSwitch" class="pill world-switch-btn" title="Switch world" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a13.5 13.5 0 0 1 0 18a13.5 13.5 0 0 1 0-18"/></svg>
+          <span>Worlds</span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="world-switch-menu" id="worldSwitchMenu" role="menu"></div>
+      </div>
       <div class="brand-mark interactive">
         <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
           <polygon points="14,3 25,23 3,23" stroke="rgba(242,236,226,0.34)" stroke-width="1.2"/>
@@ -1216,9 +1278,12 @@ const state = {
   motionBlur: 0.14,
   rollOffset: 0,
   resMode: 'auto',
-  autoScale: Math.min(window.devicePixelRatio || 1, 1.05),
+  autoScale: Math.max(0.45, Math.min(Math.min(window.devicePixelRatio || 1, 0.68), Math.sqrt(1_050_000 / Math.max(1, window.innerWidth * window.innerHeight)))),
   renderScale: 1.0,
   fpsCap: 0,
+  suspended: false,
+  dirtyFrames: 2,
+  emaWarmupLeft: 2.2,
 
   simTime: 0,
   worldZ: 960.0, // Starts cleanly looking down at hero blocks, skybridges, pyramid & hologram
@@ -1253,10 +1318,11 @@ const state = {
 };
 
 const _brEmbedParams = (() => {
-  const out = { embed: false, hud: null, palette: null, preset: null, scale: null, audio: null };
+  const out = { embed: false, preview: false, hud: null, palette: null, preset: null, scale: null, audio: null };
   try {
     const q = new URLSearchParams(window.location.search || '');
     if (q.get('embed') === '1' || q.get('embed') === 'true') out.embed = true;
+    if (q.get('preview') === '1' || q.get('preview') === 'true') out.preview = true;
     const hud = q.get('hud');
     if (hud === '0' || hud === 'false') out.hud = false;
     else if (hud === '1' || hud === 'true') out.hud = true;
@@ -6777,36 +6843,61 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
     const vs = gl.createShader(gl.VERTEX_SHADER);
     gl.shaderSource(vs, QUAD_VS);
     gl.compileShader(vs);
-    const items = defs.map(d => {
-      const tS = performance.now();
-      const fs = gl.createShader(gl.FRAGMENT_SHADER);
-      gl.shaderSource(fs, d.src);
-      gl.compileShader(fs);
-      const p = gl.createProgram();
-      gl.attachShader(p, vs);
-      gl.attachShader(p, fs);
-      gl.linkProgram(p);
-      return { name: d.name, key: d.key, fs, program: p, done: false, t0: tS };
-    });
+
+    // Sort heaviest shaders first so parallel GPU workers start on them immediately
+    const queue = defs.map((d) => ({
+      name: d.name, key: d.key, src: d.src, heavy: d.src.length > 12000
+    })).sort((a, b) => b.src.length - a.src.length);
+
+    const pending = [];
     const out = {};
+    let submitted = 0;
     let completed = 0;
-    const total = items.length;
-    onProgress && onProgress(0, total, 'Compiling GPU pipeline…');
+    let vsChecked = false;
+    const total = queue.length;
+    onProgress && onProgress(0, total, 'Preparing GPU shaders…');
+
+    function submitSlice() {
+      if (submitted >= total) return;
+      const maxBatch = extParallel ? 3 : 1;
+      let count = 0;
+      while (submitted < total && count < maxBatch) {
+        const d = queue[submitted++];
+        const tS = performance.now();
+        const fs = gl.createShader(gl.FRAGMENT_SHADER);
+        gl.shaderSource(fs, d.src);
+        gl.compileShader(fs);
+        const p = gl.createProgram();
+        gl.attachShader(p, vs);
+        gl.attachShader(p, fs);
+        gl.linkProgram(p);
+        pending.push({ name: d.name, key: d.key, fs, program: p, done: false, t0: tS });
+        count++;
+        if (d.heavy) break;
+      }
+    }
 
     function poll() {
       try {
-        let allDone = true;
-        let checkedSync = false;
-        for (const it of items) {
+        submitSlice();
+        const sliceStart = performance.now();
+        let allDone = submitted >= total;
+        for (const it of pending) {
           if (it.done) continue;
-          let ready = false;
-          if (extParallel) {
-            ready = gl.getProgramParameter(it.program, extParallel.COMPLETION_STATUS_KHR);
-          } else if (!checkedSync) {
-            ready = true;
-            checkedSync = true;
+          if (completed > 0 && performance.now() - sliceStart > 7.0) {
+            allDone = false;
+            continue;
           }
+          const ready = extParallel
+            ? gl.getProgramParameter(it.program, extParallel.COMPLETION_STATUS_KHR)
+            : true;
           if (ready) {
+            if (!vsChecked) {
+              vsChecked = true;
+              if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+                throw new Error(`Vertex shader failed: ${gl.getShaderInfoLog(vs)}`);
+              }
+            }
             if (!gl.getShaderParameter(it.fs, gl.COMPILE_STATUS)) {
               const log = gl.getShaderInfoLog(it.fs);
               throw new Error(`Shader [${it.name}] failed: ${log}`);
@@ -6821,7 +6912,7 @@ function buildProgramsAsync(defs, onProgress, onDone, onError) {
             allDone = false;
           }
         }
-        if (allDone) {
+        if (allDone && completed === total) {
           gl.deleteShader(vs);
           window._brPerf.tCompileMs = Math.round(performance.now() - tCompileStart);
           onDone(out);
@@ -7365,7 +7456,61 @@ void main() {
   fragColor = vec4(c.r, c.g, n.x * 0.5 + 0.5, n.y * 0.5 + 0.5);
 }`;
 
-function bakeJoiAtlases() {
+const BAKE_JOI_PACK_COL_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uLum;
+uniform sampler2D uMat;
+uniform sampler2D uSpc;
+uniform sampler2D uAlp;
+void main() {
+  fragColor = vec4(
+    texture(uLum, vUv).r,
+    texture(uMat, vUv).r,
+    texture(uSpc, vUv).r,
+    texture(uAlp, vUv).a
+  );
+}`;
+
+const BAKE_JOI_BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uSrc;
+uniform vec2 uDir;
+void main() {
+  // Wide Gaussian blur matching blur(22px) on 1024px canvas in 2 separable GPU taps!
+  float w[7] = float[7](0.13298, 0.12579, 0.10648, 0.08066, 0.05467, 0.03316, 0.01799);
+  vec3 acc = texture(uSrc, vUv).rgb * w[0];
+  float wSum = w[0];
+  for (int i = 1; i < 7; i++) {
+    vec2 off = uDir * (float(i) * 5.2);
+    acc += texture(uSrc, clamp(vUv + off, vec2(0.0), vec2(1.0))).rgb * w[i];
+    acc += texture(uSrc, clamp(vUv - off, vec2(0.0), vec2(1.0))).rgb * w[i];
+    wSum += 2.0 * w[i];
+  }
+  fragColor = vec4(acc / wSum, 1.0);
+}`;
+
+const BAKE_JOI_PACK_GEO_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uZC;
+uniform sampler2D uZT;
+uniform sampler2D uHgt;
+uniform sampler2D uAlp;
+void main() {
+  fragColor = vec4(
+    texture(uZC, vUv).r,
+    texture(uZT, vUv).r,
+    texture(uHgt, vUv).r,
+    texture(uAlp, vUv).a
+  );
+}`;
+
+function bakeJoiAtlases(precompiled) {
   const t0 = performance.now();
   const S = 1024;
   const mk = () => { const c = document.createElement('canvas'); c.width = S; c.height = S; return c; };
@@ -7884,83 +8029,105 @@ function bakeJoiAtlases() {
   xAlp.fillRect(0, S * 0.62, S, S * 0.38);
   xAlp.restore();
 
-  // Smoothly blur zCenter so parallax lookups across silhouette boundaries never produce dark contour artifacts!
-  const cZCSmooth = mk();
-  const xZCS = cZCSmooth.getContext('2d');
-  xZCS.filter = 'blur(22px)';
-  xZCS.drawImage(cZC, 0, 0);
-  xZCS.filter = 'none';
-
-  // Pack texJoiColor (R=lum, G=matId, B=spec, A=alpha) & cGeomSrc (R=zCenter, G=zThick, B=height, A=alpha)
-  const dLum = xLum.getImageData(0, 0, S, S).data;
-  const dMat = xMat.getImageData(0, 0, S, S).data;
-  const dSpc = xSpc.getImageData(0, 0, S, S).data;
-  const dAlp = xAlp.getImageData(0, 0, S, S).data;
-  const dZC  = xZCS.getImageData(0, 0, S, S).data;
-  const dZT  = xZT.getImageData(0, 0, S, S).data;
-  const dHgt = xHgt.getImageData(0, 0, S, S).data;
-
-  const colBuf = new Uint8Array(S * S * 4);
-  const geoBuf = new Uint8Array(S * S * 4);
-  for (let i = 0; i < S * S * 4; i += 4) {
-    colBuf[i    ] = dLum[i];
-    colBuf[i + 1] = dMat[i];
-    colBuf[i + 2] = dSpc[i];
-    colBuf[i + 3] = dAlp[i + 3];
-
-    geoBuf[i    ] = dZC[i];
-    geoBuf[i + 1] = dZT[i];
-    geoBuf[i + 2] = dHgt[i];
-    geoBuf[i + 3] = dAlp[i + 3];
-  }
-
-  const mkTex = (data) => {
+  // 100% GPU-side blur + pack + Sobel/Gaussian normal bake (0 getImageData readbacks, 0 CPU blur(22px), 0 mid-boot compile!)
+  const upCanvasTex = (cv, linearMip) => {
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, linearMip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    if (extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
+    if (linearMip) gl.generateMipmap(gl.TEXTURE_2D);
+    return t;
+  };
+  const mkEmptyTex = (sz, withMip) => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, sz, sz, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, withMip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    if (withMip && extAniso) gl.texParameterf(gl.TEXTURE_2D, extAniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
     return t;
   };
 
-  texJoiColor = mkTex(colBuf);
-  gl.generateMipmap(gl.TEXTURE_2D);
+  const tLum = upCanvasTex(cLum, false);
+  const tMat = upCanvasTex(cMat, false);
+  const tSpc = upCanvasTex(cSpc, false);
+  const tAlp = upCanvasTex(cAlp, false);
+  const tZC  = upCanvasTex(cZC, false);
+  const tZT  = upCanvasTex(cZT, false);
+  const tHgt = upCanvasTex(cHgt, false);
 
-  const texGeomSrc = mkTex(geoBuf);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  texJoiGeom = mkTex(null);
+  const halfS = S >> 1;
+  const tZCB1 = mkEmptyTex(halfS, false);
+  const tZCB2 = mkEmptyTex(halfS, false);
+  const texGeomSrc = mkEmptyTex(S, false);
+  texJoiColor = mkEmptyTex(S, true);
+  texJoiGeom  = mkEmptyTex(S, true);
 
-  // GPU Sobel/Gaussian normal bake pass -> texJoiGeom
-  const vs = gl.createShader(gl.VERTEX_SHADER);
-  gl.shaderSource(vs, QUAD_VS); gl.compileShader(vs);
-  const fs = gl.createShader(gl.FRAGMENT_SHADER);
-  gl.shaderSource(fs, BAKE_JOI_NORM_FS); gl.compileShader(fs);
-  const pr = gl.createProgram();
-  gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
-    throw new Error('BAKE_JOI_NORM_FS failed: ' + (gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(pr)));
-  }
+  const pCol  = precompiled.bakeJoiCol;
+  const pBlur = precompiled.bakeJoiBlur;
+  const pGeo  = precompiled.bakeJoiGeo;
+  const pNorm = precompiled.bakeJoiNorm;
+
   const fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
+
+  // 1) Pack texJoiColor on GPU
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texJoiColor, 0);
+  gl.viewport(0, 0, S, S);
+  gl.useProgram(pCol.program);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tLum); gl.uniform1i(pCol.uniforms.uLum, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tMat); gl.uniform1i(pCol.uniforms.uMat, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tSpc); gl.uniform1i(pCol.uniforms.uSpc, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tAlp); gl.uniform1i(pCol.uniforms.uAlp, 3);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindTexture(gl.TEXTURE_2D, texJoiColor);
+  gl.generateMipmap(gl.TEXTURE_2D);
+
+  // 2) Separable Gaussian blur of zCenter at half-res (512^2) on GPU
+  gl.viewport(0, 0, halfS, halfS);
+  gl.useProgram(pBlur.program);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tZCB1, 0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tZC); gl.uniform1i(pBlur.uniforms.uSrc, 0);
+  gl.uniform2f(pBlur.uniforms.uDir, 1.0 / S, 0.0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tZCB2, 0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tZCB1); gl.uniform1i(pBlur.uniforms.uSrc, 0);
+  gl.uniform2f(pBlur.uniforms.uDir, 0.0, 1.0 / S);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // 3) Pack texGeomSrc on GPU
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texGeomSrc, 0);
+  gl.viewport(0, 0, S, S);
+  gl.useProgram(pGeo.program);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tZCB2); gl.uniform1i(pGeo.uniforms.uZC, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tZT);   gl.uniform1i(pGeo.uniforms.uZT, 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tHgt);  gl.uniform1i(pGeo.uniforms.uHgt, 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tAlp);  gl.uniform1i(pGeo.uniforms.uAlp, 3);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // 4) GPU Sobel/Gaussian normal bake pass -> texJoiGeom
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texJoiGeom, 0);
   gl.viewport(0, 0, S, S);
-  gl.useProgram(pr);
+  gl.useProgram(pNorm.program);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texGeomSrc);
-  gl.uniform1i(gl.getUniformLocation(pr, 'uGeomSrc'), 0);
-  gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / S);
+  gl.uniform1i(pNorm.uniforms.uGeomSrc, 0);
+  gl.uniform1f(pNorm.uniforms.uTexel, 1.0 / S);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.bindTexture(gl.TEXTURE_2D, texJoiGeom);
   gl.generateMipmap(gl.TEXTURE_2D);
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.deleteFramebuffer(fb);
-  gl.deleteTexture(texGeomSrc);
-  gl.deleteProgram(pr); gl.deleteShader(fs); gl.deleteShader(vs);
+  [tLum, tMat, tSpc, tAlp, tZC, tZT, tHgt, tZCB1, tZCB2, texGeomSrc].forEach((t) => gl.deleteTexture(t));
+  [pCol, pBlur, pGeo, pNorm].forEach((p) => { if (p && p.program) gl.deleteProgram(p.program); });
   window._joiBakeMs = Math.round(performance.now() - t0);
 }
 
@@ -8146,14 +8313,18 @@ function bakeProceduralTextures(precompiled) {
     pCld  = compileBake(BAKE_CLOUD_FS);
   }
 
-  texConcD = createTiledTex(1024, 1024);
-  texConcN = createTiledTex(1024, 1024);
-  texDarkD = createTiledTex(1024, 1024);
-  texDarkN = createTiledTex(1024, 1024);
-  texMetD  = createTiledTex(512, 512);
-  texMetN  = createTiledTex(512, 512);
-  texRGD   = createTiledTex(512, 512);
-  texRGN   = createTiledTex(512, 512);
+  const lowMem = (navigator.deviceMemory && navigator.deviceMemory <= 4) || window.innerWidth <= 760 || _brEmbedParams.preview;
+  const pbrLg = lowMem ? 512 : 1024;
+  const pbrMd = lowMem ? 256 : 512;
+
+  texConcD = createTiledTex(pbrLg, pbrLg);
+  texConcN = createTiledTex(pbrLg, pbrLg);
+  texDarkD = createTiledTex(pbrLg, pbrLg);
+  texDarkN = createTiledTex(pbrLg, pbrLg);
+  texMetD  = createTiledTex(pbrMd, pbrMd);
+  texMetN  = createTiledTex(pbrMd, pbrMd);
+  texRGD   = createTiledTex(pbrMd, pbrMd);
+  texRGN   = createTiledTex(pbrMd, pbrMd);
   texCloudNoise = createTiledTex(256, 256);
 
   const fb = gl.createFramebuffer();
@@ -8170,37 +8341,37 @@ function bakeProceduralTextures(precompiled) {
     gl.generateMipmap(gl.TEXTURE_2D);
   };
 
-  bakeTo(pConc, texConcD, 1024);
-  bakeTo(pDark, texDarkD, 1024);
-  bakeTo(pMet,  texMetD,  512);
-  bakeTo(pRG,   texRGD,   512);
+  bakeTo(pConc, texConcD, pbrLg);
+  bakeTo(pDark, texDarkD, pbrLg);
+  bakeTo(pMet,  texMetD,  pbrMd);
+  bakeTo(pRG,   texRGD,   pbrMd);
   bakeTo(pCld,  texCloudNoise, 256);
 
-  bakeTo(pNorm, texConcN, 1024, (pr) => {
+  bakeTo(pNorm, texConcN, pbrLg, (pr) => {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texConcD);
     gl.uniform1i(gl.getUniformLocation(pr, 'uSrc'), 0);
-    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / 1024.0);
+    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / pbrLg);
     gl.uniform1f(gl.getUniformLocation(pr, 'uStrength'), 3.4);
     gl.uniform1i(gl.getUniformLocation(pr, 'uMode'), 0);
   });
-  bakeTo(pNorm, texDarkN, 1024, (pr) => {
+  bakeTo(pNorm, texDarkN, pbrLg, (pr) => {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texDarkD);
     gl.uniform1i(gl.getUniformLocation(pr, 'uSrc'), 0);
-    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / 1024.0);
+    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / pbrLg);
     gl.uniform1f(gl.getUniformLocation(pr, 'uStrength'), 3.8);
     gl.uniform1i(gl.getUniformLocation(pr, 'uMode'), 0);
   });
-  bakeTo(pNorm, texMetN, 512, (pr) => {
+  bakeTo(pNorm, texMetN, pbrMd, (pr) => {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texMetD);
     gl.uniform1i(gl.getUniformLocation(pr, 'uSrc'), 0);
-    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / 512.0);
+    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / pbrMd);
     gl.uniform1f(gl.getUniformLocation(pr, 'uStrength'), 3.6);
     gl.uniform1i(gl.getUniformLocation(pr, 'uMode'), 0);
   });
-  bakeTo(pNorm, texRGN, 512, (pr) => {
+  bakeTo(pNorm, texRGN, pbrMd, (pr) => {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texRGD);
     gl.uniform1i(gl.getUniformLocation(pr, 'uSrc'), 0);
-    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / 512.0);
+    gl.uniform1f(gl.getUniformLocation(pr, 'uTexel'), 1.0 / pbrMd);
     gl.uniform1f(gl.getUniformLocation(pr, 'uStrength'), 4.0);
     gl.uniform1i(gl.getUniformLocation(pr, 'uMode'), 1);
   });
@@ -8379,7 +8550,7 @@ function rebuildRTs(w, h) {
   updatePerfReadout();
 }
 
-const BR_MAX_AUTO_PIXELS = _brEmbedParams.embed ? 1_250_000 : 2_400_000;
+const BR_MAX_AUTO_PIXELS = _brEmbedParams.embed ? (_brEmbedParams.preview ? 880_000 : 1_250_000) : 2_400_000;
 function computeBrAutoCap(cssW, cssH) {
   const dpr = window.devicePixelRatio || 1;
   const area = Math.max(1, cssW * cssH);
@@ -8810,6 +8981,21 @@ function toast(msg, ms = 1700) {
   toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
+function updateBrHubLinks(pal) {
+  const hash = pal && pal.id
+    ? `#world=br2049&palette=${encodeURIComponent(pal.id)}`
+    : '#world=br2049';
+  const href = `index.html${hash}`;
+  const btnHub = $('btnHub');
+  const wsHub = $('wsHubLink');
+  if (btnHub) btnHub.href = href;
+  if (wsHub) wsHub.href = href;
+}
+
+function markBrDirty(n = 2) {
+  if (state.dirtyFrames < n) state.dirtyFrames = n;
+}
+
 function applyPalette(idx) {
   const n = PALETTES.length;
   state.paletteIndex = ((idx % n) + n) % n;
@@ -8819,6 +9005,8 @@ function applyPalette(idx) {
   $('stateReadout').textContent = pal.label;
   $('stateBtn').classList.toggle('vegas', pal.id === 'vegas');
   document.querySelectorAll('.swatch-btn').forEach((b, i) => b.classList.toggle('active', i === state.paletteIndex));
+  updateBrHubLinks(pal);
+  markBrDirty(3);
   if (typeof _brEmit === 'function') _brEmit('palette', { index: state.paletteIndex, id: pal.id, palette: pal });
 }
 
@@ -8833,6 +9021,7 @@ function selectPreset(idx, silent = false) {
   }
   resetCameraOffsets();
   state.resetHistory = true;
+  markBrDirty(4);
   if (!silent) toast(`${p.idx} · ${p.name}`);
   if (typeof _brEmit === 'function') _brEmit('preset', { index: state.presetIndex, key: p.key, preset: p });
 }
@@ -8869,6 +9058,8 @@ function toggleCompareVegas() {
 
 function togglePause() {
   state.paused = !state.paused;
+  if (!state.paused) lastNow = performance.now();
+  markBrDirty(2);
   $('icoPlay').innerHTML = state.paused
     ? '<polygon points="7 4 19 12 7 20 7 4"/>'
     : '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
@@ -8954,7 +9145,72 @@ function closeAllDrawers() {
   $('presetWrap').classList.remove('open');
   $('btnSettings').classList.remove('active');
   $('btnHelp').classList.remove('active');
+  const ws = $('worldSwitchWrap');
+  if (ws) { ws.classList.remove('open'); $('btnWorldSwitch')?.setAttribute('aria-expanded', 'false'); }
 }
+
+// Quick World Switcher dropdown & intent-based prefetch
+(() => {
+  const prefetched = new Set();
+  const prefetchOnce = (href) => {
+    if (!href) return;
+    const clean = href.split('#')[0].split('?')[0];
+    if (!clean || prefetched.has(clean)) return;
+    prefetched.add(clean);
+    try {
+      const lk = document.createElement('link');
+      lk.rel = 'prefetch';
+      lk.href = clean;
+      document.head.appendChild(lk);
+    } catch (_) {}
+  };
+  const hubBtn = $('btnHub');
+  if (hubBtn) {
+    hubBtn.addEventListener('pointerenter', () => prefetchOnce(hubBtn.href));
+    hubBtn.addEventListener('focus', () => prefetchOnce(hubBtn.href));
+  }
+  const wsWrap = $('worldSwitchWrap'), wsBtn = $('btnWorldSwitch'), wsMenu = $('worldSwitchMenu');
+  if (!wsWrap || !wsBtn || !wsMenu) return;
+  [
+    { id: 'event-horizon', title: 'Event Horizon', era: 'EPOCH III', href: 'dist/event-horizon.html' },
+    { id: 'br2049',        title: 'Blade Runner 2049', era: 'EPOCH I', href: 'br2049.html' },
+    { id: 'ochre-citadel', title: 'Ochre Citadel', era: 'EPOCH II', href: 'dist/ochre-citadel.html' }
+  ].forEach((item) => {
+    const isCur = item.id === 'br2049';
+    const a = document.createElement('a');
+    a.className = 'ws-item' + (isCur ? ' current' : '');
+    a.href = isCur ? '#' : item.href;
+    a.setAttribute('role', 'menuitem');
+    const s1 = document.createElement('span'); s1.textContent = item.title;
+    const s2 = document.createElement('small'); s2.textContent = isCur ? 'ACTIVE' : item.era;
+    a.appendChild(s1); a.appendChild(s2);
+    if (isCur) a.addEventListener('click', (e) => { e.preventDefault(); closeAllDrawers(); });
+    else {
+      a.addEventListener('pointerenter', () => prefetchOnce(item.href));
+      a.addEventListener('focus', () => prefetchOnce(item.href));
+    }
+    wsMenu.appendChild(a);
+  });
+  const sep = document.createElement('div'); sep.className = 'ws-sep'; wsMenu.appendChild(sep);
+  const backHub = document.createElement('a');
+  backHub.id = 'wsHubLink';
+  backHub.className = 'ws-item';
+  backHub.href = hubBtn ? hubBtn.href : 'index.html';
+  backHub.setAttribute('role', 'menuitem');
+  const bh1 = document.createElement('span'); bh1.textContent = '← Back to Hub';
+  const bh2 = document.createElement('small'); bh2.textContent = 'GALLERY';
+  backHub.appendChild(bh1); backHub.appendChild(bh2);
+  backHub.addEventListener('pointerenter', () => prefetchOnce(backHub.href));
+  backHub.addEventListener('focus', () => prefetchOnce(backHub.href));
+  wsMenu.appendChild(backHub);
+  wsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = !wsWrap.classList.contains('open');
+    closeAllDrawers();
+    wsWrap.classList.toggle('open', open);
+    wsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+})();
 
 function updatePerfReadout() {
   const b = getQualityBudgets();
@@ -8988,7 +9244,7 @@ PRESETS.forEach((p, i) => {
 /* Event Listeners */
 $('stateBtn').addEventListener('click', toggleCompareVegas);
 $('btnAudio').addEventListener('click', toggleAudio);
-$('btnShot').addEventListener('click', () => { state.capturePending = true; });
+$('btnShot').addEventListener('click', () => { state.capturePending = true; markBrDirty(2); });
 $('btnFull').addEventListener('click', toggleFullscreen);
 $('btnHide').addEventListener('click', () => toggleHUD(true));
 $('btnPlay').addEventListener('click', togglePause);
@@ -8996,37 +9252,43 @@ $('btnTour').addEventListener('click', toggleTour);
 $('btnEvent').addEventListener('click', triggerFlyby);
 $('btnFlybyDrawer').addEventListener('click', triggerFlyby);
 $('btnWalk').addEventListener('click', toggleWalk);
-$('btnReset').addEventListener('click', () => { resetCameraOffsets(); toast('Camera reset', 1200); });
-$('btnToggleExtras').addEventListener('click', toggleExtras);
+$('btnReset').addEventListener('click', () => { resetCameraOffsets(); markBrDirty(3); toast('Camera reset', 1200); });
+$('btnToggleExtras').addEventListener('click', () => { toggleExtras(); markBrDirty(2); });
 $('btnToggleGrain').addEventListener('click', () => {
   state.filmGrain = !state.filmGrain;
+  markBrDirty(2);
   $('btnToggleGrain').textContent = `Cinema 35mm film grain: ${state.filmGrain ? 'ON' : 'OFF'}`;
   toast(state.filmGrain ? 'Cinema film grain ON' : 'Cinema film grain OFF', 1200);
 });
 $('btnToggleOptics').addEventListener('click', () => {
   state.opticsOn = !state.opticsOn;
   state.resetHistory = true;
+  markBrDirty(2);
   $('btnToggleOptics').textContent = `Cinema optics & TAA: ${state.opticsOn ? 'ON' : 'OFF'}`;
   toast(state.opticsOn ? 'Cinema optics & TAA ON' : 'Cinema optics & TAA OFF', 1200);
 });
 $('btnToggleWater').addEventListener('click', () => {
   state.waterPhysics = !state.waterPhysics;
+  markBrDirty(2);
   $('btnToggleWater').textContent = `Water & rain physics: ${state.waterPhysics ? 'ON' : 'OFF'}`;
   toast(state.waterPhysics ? 'Water & rain physics ON' : 'Water & rain physics OFF', 1200);
 });
 $('btnToggleLensDrops').addEventListener('click', () => {
   state.lensDrops = !state.lensDrops;
+  markBrDirty(2);
   $('btnToggleLensDrops').textContent = `Lens rain droplets: ${state.lensDrops ? 'ON' : 'OFF'}`;
   toast(state.lensDrops ? 'Lens rain droplets ON' : 'Lens rain droplets OFF', 1200);
 });
 $('btnToggleBlimp').addEventListener('click', () => {
   state.blimpOn = !state.blimpOn;
+  markBrDirty(2);
   $('btnToggleBlimp').textContent = `Off-World blimp: ${state.blimpOn ? 'ON' : 'OFF'}`;
   toast(state.blimpOn ? 'Off-World blimp ON' : 'Off-World blimp OFF', 1200);
 });
 $('btnToggleLightning').addEventListener('click', () => {
   state.lightningOn = !state.lightningOn;
   if (!state.lightningOn) { state.lightning = 0; state.lightningAge = 99; state.thunderPending = -1; }
+  markBrDirty(2);
   $('btnToggleLightning').textContent = `Storm lightning: ${state.lightningOn ? 'ON' : 'OFF'}`;
   toast(state.lightningOn ? 'Storm lightning ON' : 'Storm lightning OFF', 1200);
 });
@@ -9067,6 +9329,7 @@ const bindRange = (id, valId, fmt, fn) => {
     const v = Number(el.value);
     $(valId).textContent = fmt(v);
     fn(v);
+    markBrDirty(2);
   });
 };
 bindRange('rngSmog',      'valSmog',      v => `${Math.round(v * 100)}%`, v => state.smog = v);
@@ -9086,6 +9349,7 @@ document.querySelectorAll('#resSeg .seg-btn').forEach(btn => {
     state.resMode = btn.dataset.res;
     document.querySelectorAll('#resSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
     ensureCanvasSize();
+    markBrDirty(2);
     toast(`Resolution · ${btn.textContent}`, 1200);
   });
 });
@@ -9114,6 +9378,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('dblclick', () => { if (state.hudHidden) toggleHUD(false); });
 canvas.addEventListener('pointerdown', e => {
   $('presetWrap').classList.remove('open');
+  markBrDirty(3);
   canvas.setPointerCapture(e.pointerId);
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (activePointers.size === 1) {
@@ -9129,6 +9394,7 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   if (!activePointers.has(e.pointerId)) return;
+  markBrDirty(3);
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrMode === 'pinch' && activePointers.size >= 2) {
     const pts = [...activePointers.values()];
@@ -9165,6 +9431,7 @@ canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('wheel', e => {
   e.preventDefault(); cancelTourOnInteract();
+  markBrDirty(3);
   state.targetUserZoom = Math.min(2.8, Math.max(0.58, state.targetUserZoom * Math.exp(-e.deltaY * 0.0012)));
 }, { passive: false });
 
@@ -9192,14 +9459,18 @@ window.addEventListener('keydown', e => {
   else if (k === 'h') toggleHUD();
   else if (k === '?') $('btnHelp').click();
   else if (k === 'escape') closeAllDrawers();
-  else if (k === 'arrowleft')  { cancelTourOnInteract(); state.targetUserYaw   += 0.05; }
-  else if (k === 'arrowright') { cancelTourOnInteract(); state.targetUserYaw   -= 0.05; }
-  else if (k === 'arrowup')    { cancelTourOnInteract(); state.targetUserPitch += 0.04; }
-  else if (k === 'arrowdown')  { cancelTourOnInteract(); state.targetUserPitch -= 0.04; }
+  else if (k === 'arrowleft')  { cancelTourOnInteract(); state.targetUserYaw   += 0.05; markBrDirty(3); }
+  else if (k === 'arrowright') { cancelTourOnInteract(); state.targetUserYaw   -= 0.05; markBrDirty(3); }
+  else if (k === 'arrowup')    { cancelTourOnInteract(); state.targetUserPitch += 0.04; markBrDirty(3); }
+  else if (k === 'arrowdown')  { cancelTourOnInteract(); state.targetUserPitch -= 0.04; markBrDirty(3); }
 });
-window.addEventListener('resize', () => { if (progGBuffer) ensureCanvasSize(); });
+window.addEventListener('resize', () => { if (progGBuffer) { ensureCanvasSize(); markBrDirty(2); } });
 document.addEventListener('click', e => {
   if (!e.target.closest('#presetWrap')) $('presetWrap').classList.remove('open');
+  if (!e.target.closest('#worldSwitchWrap')) {
+    $('worldSwitchWrap')?.classList.remove('open');
+    $('btnWorldSwitch')?.setAttribute('aria-expanded', 'false');
+  }
 });
 
 /* =========================================================================
@@ -9239,38 +9510,113 @@ let prevWorldZ = 960.0;
 const HALTON_2 = [0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.0625];
 const HALTON_3 = [0.33333, 0.66667, 0.11111, 0.44444, 0.77778, 0.22222, 0.55556, 0.88889];
 
+let _brRafId = 0;
+let _brDisposed = false;
+function _brStartLoop() {
+  if (_brDisposed || _brRafId) return;
+  lastNow = performance.now();
+  _brRafId = requestAnimationFrame(renderFrame);
+}
+function _brStopLoop() {
+  if (_brRafId) { cancelAnimationFrame(_brRafId); _brRafId = 0; }
+}
+function _brDispose() {
+  if (_brDisposed) return true;
+  _brDisposed = true;
+  _brStopLoop();
+  if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend().catch(() => {});
+  destroyRTs();
+  [texConcD, texConcN, texDarkD, texDarkN, texMetD, texMetN, texRGD, texRGN, texCloudNoise, texSigns, texHoloAds, texJoiColor, texJoiGeom, texBlimpAtlas]
+    .forEach((t) => { if (t) try { gl.deleteTexture(t); } catch (_) {} });
+  [progGBuffer, progSSAO, progSSAOBlur, progShade, progShadeRoad, progVehicles, progJoi, progBlimp, progVol, progAtmo, progTemporal, progDof, progBloomDown, progBloomUp, progComposite]
+    .forEach((p) => { if (p && p.program) try { gl.deleteProgram(p.program); } catch (_) {} });
+  try {
+    if (vao) gl.deleteVertexArray(vao);
+    const loseExt = gl.getExtension('WEBGL_lose_context');
+    if (loseExt) loseExt.loseContext();
+  } catch (_) {}
+  return true;
+}
+window.addEventListener('pagehide', (e) => {
+  _brStopLoop();
+  if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend().catch(() => {});
+  if (!e.persisted) _brDispose();
+});
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && !_brDisposed && progGBuffer) {
+    state.resetHistory = true;
+    markBrDirty(3);
+    if (audio.enabled && !state.suspended && !document.hidden && audio.ctx) audio.ctx.resume().catch(() => {});
+    _brStartLoop();
+  }
+});
+
+function _brCamSettled() {
+  if (state.dragging) return false;
+  const p = PRESETS[state.presetIndex];
+  if (!p) return true;
+  return (
+    Math.abs(p.alt - state.camAlt) < 2e-3 &&
+    Math.abs(p.lat - state.camLat) < 2e-3 &&
+    Math.abs(p.pitch - state.camPitch) < 5e-4 &&
+    Math.abs(p.yaw - state.camYaw) < 5e-4 &&
+    Math.abs(p.roll - state.camRoll) < 0.02 &&
+    Math.abs(p.zoom - state.camZoom) < 5e-4 &&
+    Math.abs(state.targetUserYaw - state.userYaw) < 5e-4 &&
+    Math.abs(state.targetUserPitch - state.userPitch) < 5e-4 &&
+    Math.abs(state.targetUserRoll - state.userRoll) < 0.02 &&
+    Math.abs(state.targetUserLat - state.userLat) < 5e-4 &&
+    Math.abs(state.targetUserAlt - state.userAlt) < 5e-4 &&
+    Math.abs(state.targetUserZoom - state.userZoom) < 5e-4
+  );
+}
+
 function renderFrame(now) {
-  requestAnimationFrame(renderFrame);
-  if (document.hidden) return;
+  if (_brDisposed) { _brRafId = 0; return; }
+  _brRafId = requestAnimationFrame(renderFrame);
+  if (document.hidden || state.suspended) return;
+
+  // True GPU pause: 0 draw calls once paused & camera easing settled
+  if (state.paused && state.frameCount > 0 && !state.capturePending && state.dirtyFrames <= 0 && _brCamSettled()) {
+    lastNow = now;
+    return;
+  }
+
   if (state.fpsCap > 0 && now - lastRenderTime < (1000.0 / state.fpsCap - 1.5)) return;
   const dtRaw = Math.min(0.1, (now - lastNow) * 0.001);
   lastNow = now;
   lastRenderTime = now;
+  if (state.paused && state.dirtyFrames > 0) state.dirtyFrames--;
 
-  // EMA auto-resolution scaler (strictly capped for 4K/5K displays to prevent 13-FBO VRAM thrash)
-  state.emaMs = state.emaMs * 0.92 + (dtRaw * 1000.0) * 0.08;
+  // Fast-start progressive EMA auto-resolution scaler (ramping swiftly in first 2.2s, capped for 4K)
+  const isWarmup = state.emaWarmupLeft > 0;
+  if (isWarmup) state.emaWarmupLeft = Math.max(0, state.emaWarmupLeft - dtRaw);
+  const emaAlpha = isWarmup ? 0.22 : 0.08;
+  state.emaMs = state.emaMs * (1.0 - emaAlpha) + (dtRaw * 1000.0) * emaAlpha;
   scaleCooldown -= dtRaw;
-  if (state.resMode === 'auto' && scaleCooldown <= 0) {
+  if (!state.paused && state.resMode === 'auto' && scaleCooldown <= 0) {
     const rect = canvas.getBoundingClientRect();
     const cap = computeBrAutoCap(Math.max(1, rect.width || window.innerWidth), Math.max(1, rect.height || window.innerHeight));
     let changed = false;
     if (state.autoScale > cap + 0.02) {
       state.autoScale = cap; changed = true;
-    } else if (state.emaMs > 32.0 && state.autoScale > 0.56) {
-      state.autoScale = Math.max(0.50, state.autoScale - 0.08); changed = true;
-    } else if (state.emaMs < 14.0 && state.autoScale < cap - 0.04) {
-      state.autoScale = Math.min(cap, state.autoScale + 0.05); changed = true;
+    } else if (state.emaMs > (isWarmup ? 28.0 : 32.0) && state.autoScale > 0.50) {
+      state.autoScale = Math.max(0.45, state.autoScale - (isWarmup ? 0.10 : 0.08)); changed = true;
+    } else if (state.emaMs < (isWarmup ? 15.5 : 14.0) && state.autoScale < cap - 0.04) {
+      state.autoScale = Math.min(cap, state.autoScale + (isWarmup ? 0.10 : 0.05)); changed = true;
     }
-    if (changed) { scaleCooldown = 1.25; ensureCanvasSize(); }
+    if (changed) { scaleCooldown = isWarmup ? 0.35 : 1.25; ensureCanvasSize(); }
   }
 
-  state.fpsFrames++; state.fpsAccum += dtRaw;
-  if (state.fpsAccum >= 0.45) {
-    const fps = Math.round(state.fpsFrames / state.fpsAccum);
-    state.fpsDisplay = fps;
-    state.fpsFrames = 0; state.fpsAccum = 0;
-    $('fpsVal').textContent = `${fps} FPS`;
-    $('fpsDot').className = 'fps-dot' + (fps >= 45 ? '' : fps >= 26 ? ' warn' : ' low');
+  if (!state.paused) {
+    state.fpsFrames++; state.fpsAccum += dtRaw;
+    if (state.fpsAccum >= 0.45) {
+      const fps = Math.round(state.fpsFrames / state.fpsAccum);
+      state.fpsDisplay = fps;
+      state.fpsFrames = 0; state.fpsAccum = 0;
+      $('fpsVal').textContent = `${fps} FPS`;
+      $('fpsDot').className = 'fps-dot' + (fps >= 45 ? '' : fps >= 26 ? ' warn' : ' low');
+    }
   }
 
   const dtSim = state.paused ? 0.0 : dtRaw * state.timeScale;
@@ -10044,6 +10390,16 @@ const BR_HDEngine = {
     const alias = key === 'moveSpeed' ? 'walkSpeed' : key === 'motionOn' ? 'walking' : key;
     if (!(alias in state)) return false;
     state[alias] = value;
+    if (alias === 'paused' && !value) lastNow = performance.now();
+    if (alias === 'suspended') {
+      if (audio.ctx) {
+        if (value && audio.ctx.state === 'running') audio.ctx.suspend().catch(() => {});
+        else if (!value && audio.enabled && !document.hidden) audio.ctx.resume().catch(() => {});
+      }
+      if (!value) { lastNow = performance.now(); state.resetHistory = true; markBrDirty(2); }
+    } else {
+      markBrDirty(2);
+    }
     _brSyncControl(alias, value);
     _brEmit('param', { key, value });
     return true;
@@ -10098,6 +10454,7 @@ const BR_HDEngine = {
     return {
       worldId: 'br2049',
       paused: state.paused,
+      suspended: state.suspended,
       presetIndex: state.presetIndex,
       presetKey: PRESETS[state.presetIndex] ? PRESETS[state.presetIndex].key : null,
       presetName: PRESETS[state.presetIndex] ? PRESETS[state.presetIndex].name : null,
@@ -10123,6 +10480,7 @@ const BR_HDEngine = {
       fps: state.fpsDisplay
     };
   },
+  dispose() { return _brDispose(); },
   on(topic, fn) {
     if (!_brListeners.has(topic)) _brListeners.set(topic, new Set());
     _brListeners.get(topic).add(fn);
@@ -10174,6 +10532,10 @@ window.addEventListener('message', (e) => {
       case 'getState':
         data = BR_HDEngine.getState();
         ok = Boolean(data);
+        break;
+      case 'dispose':
+        ok = Boolean(BR_HDEngine.dispose());
+        data = { disposed: ok };
         break;
       default:
         ok = false;
@@ -10237,7 +10599,11 @@ function boot() {
     { key: 'bakeMet',   name: 'BAKE_MET_FS',   src: BAKE_METAL_FS },
     { key: 'bakeRG',    name: 'BAKE_RG_FS',    src: BAKE_ROAD_GLASS_FS },
     { key: 'bakeNorm',  name: 'BAKE_NORM_FS',  src: BAKE_NORM_FS },
-    { key: 'bakeCld',   name: 'BAKE_CLOUD_FS', src: BAKE_CLOUD_FS }
+    { key: 'bakeCld',   name: 'BAKE_CLOUD_FS', src: BAKE_CLOUD_FS },
+    { key: 'bakeJoiCol',  name: 'BAKE_JOI_PACK_COL_FS', src: BAKE_JOI_PACK_COL_FS },
+    { key: 'bakeJoiBlur', name: 'BAKE_JOI_BLUR_FS',     src: BAKE_JOI_BLUR_FS },
+    { key: 'bakeJoiGeo',  name: 'BAKE_JOI_PACK_GEO_FS', src: BAKE_JOI_PACK_GEO_FS },
+    { key: 'bakeJoiNorm', name: 'BAKE_JOI_NORM_FS',     src: BAKE_JOI_NORM_FS }
   ];
   reportBoot(5, `Compiling ${defs.length} GPU shaders in parallel…`);
   buildProgramsAsync(
@@ -10267,7 +10633,7 @@ function boot() {
           [72, 'Baking 1024² PBR concrete & asphalt…', () => bakeProceduralTextures(progs)],
           [79, 'Drawing neon street signage atlas…', () => bakeSignAtlas()],
           [85, 'Synthesizing holo-billboard atlas…', () => bakeHoloAdAtlas()],
-          [90, 'Sculpting holographic figure atlas…', () => bakeJoiAtlases()],
+          [90, 'Sculpting holographic figure atlas…', () => bakeJoiAtlases(progs)],
           [94, 'Painting armored blimp flank atlas…', () => bakeBlimpAtlas()]
         ];
         const runStep = (idx) => {
@@ -10305,7 +10671,8 @@ function boot() {
               }
               applyPalette(initPal);
               ensureCanvasSize();
-              requestAnimationFrame(renderFrame);
+              markBrDirty(3);
+              _brStartLoop();
             } catch (err) { failBoot(err); }
             return;
           }

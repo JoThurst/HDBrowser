@@ -1947,7 +1947,224 @@ void main() {
   fragColor = vec4(max(vec3(0.0), col), 1.0);
 }`;
 
+  const OC_BAKE_COMMON = `
+const float TAU = 6.28318530718;
+float hash2i(ivec2 c, int mask, uint seed) {
+  uint ux = uint(c.x & mask);
+  uint uy = uint(c.y & mask);
+  uint h = (ux + uy * uint(mask + 1)) * 0x9e3779b9u + seed;
+  h = (h ^ (h >> 15u)) * 0x85ebca6bu;
+  h = (h ^ (h >> 13u)) * 0xc2b2ae35u;
+  h = h ^ (h >> 16u);
+  return float(h) * (1.0 / 4294967296.0);
+}
+float tileN(vec2 uv, int period, uint seed) {
+  int mask = period - 1;
+  vec2 gp = fract(uv) * float(period);
+  vec2 fl = floor(gp);
+  ivec2 i = ivec2(fl);
+  vec2 f = gp - fl;
+  vec2 s = f * f * (3.0 - 2.0 * f);
+  float a = hash2i(i + ivec2(0,0), mask, seed);
+  float b = hash2i(i + ivec2(1,0), mask, seed);
+  float c = hash2i(i + ivec2(0,1), mask, seed);
+  float d = hash2i(i + ivec2(1,1), mask, seed);
+  return mix(mix(a, b, s.x), mix(c, d, s.x), s.y);
+}
+float fbmTile(vec2 uv, int pA, uint sA, int pB, uint sB) {
+  float val = 0.0;
+  val += 0.50 * tileN(uv, pA, sA);
+  val += 0.25 * tileN(uv * 2.0, pA, sA);
+  val += 0.14 * tileN(uv * 4.0, pB, sB);
+  val += 0.07 * tileN(uv * 8.0, pB, sB);
+  val += 0.04 * tileN(uv * 16.0, pB, sB);
+  return val;
+}`;
+
+  const OC_BAKE_STONE_FS = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+layout(location = 0) out vec4 outDiff;
+layout(location = 1) out vec4 outHeight;
+` + OC_BAKE_COMMON + `
+void main() {
+  vec2 uv = vUv;
+  float w1 = fbmTile(uv, 8, 1117u, 32, 2903u) - 0.5;
+  float w2 = fbmTile(vec2(uv.x * 2.0 + 0.37, uv.y + 0.19), 16, 1337u, 64, 4242u) - 0.5;
+  float sv = fract(uv.y + w1 * 0.095 + w2 * 0.032);
+
+  float bed =
+    sin(sv * TAU * 3.0 + 0.42) * 0.35 +
+    sin(sv * TAU * 5.0 + 1.91) * 0.241 +
+    sin(sv * TAU * 8.0 + 4.12) * 0.184 +
+    sin(sv * TAU * 11.0 + 0.85) * 0.149 +
+    sin(sv * TAU * 14.0 + 3.17) * 0.125 +
+    sin(sv * TAU * 15.0 + 5.21) * 0.108;
+  float strata = 0.5 + bed * 0.48 + 0.14 * sin(sv * TAU * 19.0 + 0.9) + 0.08 * cos(sv * TAU * 37.0);
+  float ironBand = clamp(0.5 + 0.42 * sin(sv * TAU * 5.0 + 1.2) + 0.25 * cos(sv * TAU * 13.0 - 0.6), 0.0, 1.0);
+
+  float lamina = 0.5 + 0.5 * sin((sv * 28.0 + uv.x * 2.0 + w2 * 1.6) * TAU);
+  float macroPatch = fbmTile(uv, 8, 1117u, 64, 4242u);
+  float medRock = fbmTile(uv * 2.0, 16, 1337u, 64, 4242u);
+  float microGrain = tileN(uv * 5.0, 128, 9001u);
+  float fineDust = tileN(uv * 11.0 + vec2(0.23, 0.61), 128, 9001u);
+
+  float softLayer = max(0.0, 0.56 - strata) * 1.8;
+  float pitNoise = tileN(vec2(uv.x * 4.0 + w1 * 0.2, uv.y * 8.0), 64, 4242u);
+  float pit = max(0.0, (0.31 + softLayer * 0.12) - pitNoise) * 1.9;
+  float fWave = abs(sin((uv.x * 3.0 + w1 * 1.45 + uv.y * 0.5) * TAU));
+  float fissure = fWave < 0.022 ? (1.0 - fWave / 0.022) * 0.28 : 0.0;
+
+  float vStreak = tileN(vec2(uv.x * 6.0 + w2 * 0.15, uv.y), 32, 2903u);
+  float vStreakFine = tileN(vec2(uv.x * 14.0, uv.y), 64, 4242u);
+  float varnish = max(0.0, 0.62 - (vStreak * 0.65 + vStreakFine * 0.35)) * 0.36;
+
+  float bedCourse = fract(uv.y * 3.0);
+  float hairH = min(bedCourse, 1.0 - bedCourse);
+  float subtleJoint = hairH < 0.006 ? (0.93 + 0.07 * (hairH / 0.006)) : 1.0;
+
+  float hVal = clamp(
+    0.56 + (strata - 0.5) * 0.28 + (lamina - 0.5) * 0.08 + (macroPatch - 0.5) * 0.18 +
+    (medRock - 0.5) * 0.11 + (microGrain - 0.5) * 0.11 + (fineDust - 0.5) * 0.06 -
+    pit * 0.30 - fissure * 0.45,
+    0.0, 1.0
+  ) * subtleJoint;
+
+  float tone = (0.86 + (strata - 0.5) * 0.20 + (macroPatch - 0.5) * 0.18 + (medRock - 0.5) * 0.09 -
+    pit * 0.16 - fissure * 0.22 - varnish * 0.30) * (0.95 + 0.05 * subtleJoint);
+  float ironWarm = ironBand * 0.28 + (1.0 - strata) * 0.14;
+  vec3 baseC = vec3(
+    224.0 + ironWarm * 14.0 - varnish * 38.0,
+    186.0 - ironWarm * 22.0 - varnish * 34.0,
+    138.0 - ironWarm * 34.0 - varnish * 26.0
+  );
+  float grainJ = (microGrain - 0.5) * 18.0 + (fineDust - 0.5) * 11.0;
+  vec3 rgb = clamp((tone * baseC + vec3(grainJ, grainJ * 0.82, grainJ * 0.65)) / 255.0, 0.0, 1.0);
+  float rough = clamp(0.88 - varnish * 0.10 + pit * 0.08 + (microGrain - 0.5) * 0.08, 0.0, 1.0);
+  outDiff = vec4(rgb, rough);
+  outHeight = vec4(hVal, hVal, hVal, 1.0);
+}`;
+
+  const OC_BAKE_BASALT_FS = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+layout(location = 0) out vec4 outDiff;
+layout(location = 1) out vec4 outHeight;
+` + OC_BAKE_COMMON + `
+void main() {
+  vec2 uv = vUv;
+  float w1 = fbmTile(uv, 8, 1901u, 64, 6101u) - 0.5;
+  float macro = fbmTile(uv + w1 * 0.08, 16, 2203u, 64, 6101u);
+  float micro = tileN(uv * 6.0, 128, 7919u);
+  float pores = max(0.0, 0.34 - tileN(uv * 9.0, 128, 7919u)) * 2.1;
+
+  float colWave = sin((uv.x * 5.0 + w1 * 0.85) * TAU);
+  float cleave = abs(colWave) < 0.04 ? (1.0 - abs(colWave) / 0.04) * 0.24 : 0.0;
+  float vein = max(0.0, 0.045 - abs(sin((uv.y * 4.0 + uv.x * 2.0 + w1 * 1.9) * TAU))) * 8.0;
+  float dustTint = max(0.0, fbmTile(uv * 2.0 + vec2(0.5, 0.0), 16, 2203u, 64, 6101u) - 0.52) * 1.6;
+  float streak = tileN(vec2(uv.x * 10.0 + w1 * 0.2, uv.y * 0.5), 64, 6101u);
+
+  float hVal = clamp(0.56 + (macro - 0.5) * 0.24 + (micro - 0.5) * 0.14 - pores * 0.30 - cleave * 0.45 + vein * 0.05, 0.0, 1.0);
+  float tone = 0.82 + (macro - 0.5) * 0.24 - (1.0 - streak) * 0.12 - pores * 0.14 - cleave * 0.22;
+  vec3 rgb = clamp((tone * vec3(74.0 + dustTint * 36.0, 75.0 + dustTint * 28.0, 81.0 + dustTint * 16.0) +
+    vec3(vein * 18.0 + (micro - 0.5) * 15.0, vein * 14.0 + (micro - 0.5) * 15.0, vein * 12.0 + (micro - 0.5) * 16.0)) / 255.0, 0.0, 1.0);
+  float rough = clamp(0.76 + dustTint * 0.18 + pores * 0.12 - vein * 0.12 + (micro - 0.5) * 0.10, 0.0, 1.0);
+  outDiff = vec4(rgb, rough);
+  outHeight = vec4(hVal, hVal, hVal, 1.0);
+}`;
+
+  const OC_BAKE_TERRA_FS = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+layout(location = 0) out vec4 outDiff;
+layout(location = 1) out vec4 outHeight;
+` + OC_BAKE_COMMON + `
+void main() {
+  vec2 uv = vUv;
+  float bandFrac = fract(uv.y * 2.0);
+  float isFrieze = (bandFrac < 0.10 || bandFrac > 0.96) ? 1.0 : 0.0;
+  float friezeEdge = min(abs(bandFrac - 0.10), abs(bandFrac - 0.96));
+  float friezeMask = clamp((0.03 - friezeEdge) / 0.03, 0.0, 1.0);
+
+  float w = (fbmTile(uv, 16, 4871u, 64, 6529u) - 0.5) * 0.025;
+  float macro = fbmTile(uv, 16, 4871u, 64, 6529u);
+  float micro = tileN(uv * 6.0, 128, 9343u);
+  float weather = tileN(vec2(uv.x * 6.0, uv.y * 0.75), 64, 6529u);
+  float chip = max(0.0, 0.28 - tileN(uv * 7.0, 64, 6529u)) * 1.4;
+
+  float fWave = sin((uv.x + w * 0.12) * TAU * 12.0);
+  float flute = clamp(fWave * 1.15, -1.0, 1.0);
+  float sharpFlute = flute < 0.0 ? -pow(-flute, 0.78) : pow(flute, 0.58);
+
+  float chevU = abs(fract(uv.x * 12.0) - 0.5) * 2.0;
+  float chev = isFrieze * (sin((chevU * 2.0 + bandFrac * 10.0) * 3.14159265) * 0.5 + 0.5);
+  float relief = mix(0.52 + sharpFlute * 0.32, 0.44 + chev * 0.36, isFrieze);
+
+  float hVal = clamp(relief + (macro - 0.5) * 0.14 + (micro - 0.5) * 0.10 - friezeMask * 0.16 - chip * 0.24, 0.0, 1.0);
+  float grooveOcc = mix(0.72 + 0.28 * (sharpFlute * 0.5 + 0.5), 0.80 + chev * 0.20, isFrieze);
+  float dustFill = max(0.0, (0.5 - sharpFlute) * 0.22) * (1.0 - 0.6 * isFrieze);
+  float tone = (0.84 + (macro - 0.5) * 0.20 - (1.0 - weather) * 0.12 - chip * 0.18) * grooveOcc * (1.0 - friezeMask * 0.14);
+
+  vec3 rgb = clamp((tone * vec3(192.0 + dustFill * 28.0, 104.0 + dustFill * 52.0, 68.0 + dustFill * 50.0) +
+    vec3((micro - 0.5) * 16.0, (micro - 0.5) * 12.0, (micro - 0.5) * 10.0)) / 255.0, 0.0, 1.0);
+  float rough = clamp(0.89 + chip * 0.06 + (micro - 0.5) * 0.08, 0.0, 1.0);
+  outDiff = vec4(rgb, rough);
+  outHeight = vec4(hVal, hVal, hVal, 1.0);
+}`;
+
+  const OC_BAKE_SAND_FS = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+layout(location = 0) out vec4 outDiff;
+layout(location = 1) out vec4 outHeight;
+` + OC_BAKE_COMMON + `
+void main() {
+  vec2 uv = vUv;
+  float drift = (tileN(uv, 32, 5151u) - 0.5) * 0.55 + (tileN(uv * 2.0, 32, 5151u) - 0.5) * 0.24;
+  float phase = (uv.y * 18.0 + uv.x * 2.0 + drift) * TAU;
+  float asym = sin(phase + 0.42 * sin(phase));
+  float subPhase = (uv.y * 36.0 - uv.x * 4.0 + drift * 1.4) * TAU;
+  float subRip = sin(subPhase) * 0.16;
+  float grain = tileN(uv * 8.0, 128, 8282u);
+  float sparkle = grain > 0.91 ? (grain - 0.91) * 10.5 : 0.0;
+
+  float hVal = clamp(0.50 + asym * 0.34 + subRip * 0.10 + (grain - 0.5) * 0.08, 0.0, 1.0);
+  float crest = 0.84 + asym * 0.11 + (grain - 0.5) * 0.06;
+  vec3 rgb = clamp((crest * vec3(224.0, 178.0, 124.0)) / 255.0, 0.0, 1.0);
+  float alpha = clamp(0.25 + sparkle * 0.75, 0.0, 1.0);
+  outDiff = vec4(rgb, alpha);
+  outHeight = vec4(hVal, hVal, hVal, 1.0);
+}`;
+
+  const OC_BAKE_NORM_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uHeightTex;
+uniform float uTexel;
+uniform float uStrength;
+void main() {
+  float hL = texture(uHeightTex, fract(vUv - vec2(uTexel, 0.0))).r;
+  float hR = texture(uHeightTex, fract(vUv + vec2(uTexel, 0.0))).r;
+  float hD = texture(uHeightTex, fract(vUv - vec2(0.0, uTexel))).r;
+  float hU = texture(uHeightTex, fract(vUv + vec2(0.0, uTexel))).r;
+  float hC = texture(uHeightTex, vUv).r;
+  vec3 n = normalize(vec3((hL - hR) * uStrength, (hD - hU) * uStrength, 1.0));
+  fragColor = vec4(n * 0.5 + 0.5, hC);
+}`;
+
   HDEngine.registerShaders({
+    bakePasses: [
+      { key: 'bakeStone',  name: 'OC_BAKE_STONE_FS',  src: OC_BAKE_STONE_FS },
+      { key: 'bakeBasalt', name: 'OC_BAKE_BASALT_FS', src: OC_BAKE_BASALT_FS },
+      { key: 'bakeTerra',  name: 'OC_BAKE_TERRA_FS',  src: OC_BAKE_TERRA_FS },
+      { key: 'bakeSand',   name: 'OC_BAKE_SAND_FS',   src: OC_BAKE_SAND_FS },
+      { key: 'bakeNorm',   name: 'OC_BAKE_NORM_FS',   src: OC_BAKE_NORM_FS }
+    ],
     passes: [
       { key: 'gbuffer', name: 'OC_GBUFFER_FS', src: OC_GBUFFER_FS },
       { key: 'shade',   name: 'OC_SHADE_FS',   src: OC_SHADE_FS },

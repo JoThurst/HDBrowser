@@ -281,5 +281,28 @@ function hdCreateCameraRig(manifest) {
     }, { passive: false });
   }
 
-  return { cam, mode, resetOffsets, snapToPreset, step, commitHistory, bindInput };
+  function isSettled(preset) {
+    if (cam.dragging) return false;
+    if (cam.camVel > 1.2e-4) return false;
+    if (Math.abs(cam.targetUserYaw - cam.userYaw) > 5e-4 ||
+        Math.abs(cam.targetUserPitch - cam.userPitch) > 5e-4 ||
+        Math.abs(cam.targetUserRoll - cam.userRoll) > 0.02 ||
+        Math.abs(cam.targetUserLat - cam.userLat) > 5e-4 ||
+        Math.abs(cam.targetUserAlt - cam.userAlt) > 5e-4 ||
+        Math.abs(cam.targetUserZoom - cam.userZoom) > 5e-4) return false;
+    if (!preset) return true;
+    return (
+      Math.abs((preset.alt ?? 2.0) - cam.alt) < 2e-3 &&
+      Math.abs((preset.lat ?? 0.0) - cam.lat) < 2e-3 &&
+      Math.abs((preset.pitch ?? 0.1) - cam.pitch) < 5e-4 &&
+      Math.abs((preset.yaw ?? 0.0) - cam.yaw) < 5e-4 &&
+      Math.abs((preset.roll ?? 0.0) - cam.roll) < 0.02 &&
+      Math.abs((preset.zoom ?? 1.0) - cam.zoom) < 5e-4 &&
+      Math.abs((preset.dist ?? 12.0) - cam.dist) < 2e-3 &&
+      Math.abs((preset.azim ?? 0.4) - cam.azim) < 5e-4 &&
+      Math.abs((preset.elev ?? 0.2) - cam.elev) < 5e-4
+    );
+  }
+
+  return { cam, mode, resetOffsets, snapToPreset, step, commitHistory, bindInput, isSettled };
 }

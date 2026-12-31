@@ -51,8 +51,11 @@ _hdInternal.bootFn = function bootHDEngine() {
     perShaderMs: {}
   };
 
-  const scalerOpts = Object.assign({ maxAutoPixels: 2_600_000 }, manifest.scaler || {});
-  if (_embedParams.embed) scalerOpts.maxAutoPixels = Math.min(scalerOpts.maxAutoPixels || 2_600_000, 1_300_000);
+  const scalerOpts = Object.assign({ maxAutoPixels: 2_600_000, bootMaxPixels: 1_050_000 }, manifest.scaler || {});
+  if (_embedParams.embed) {
+    scalerOpts.maxAutoPixels = Math.min(scalerOpts.maxAutoPixels || 2_600_000, _embedParams.preview ? 900_000 : 1_300_000);
+    scalerOpts.bootMaxPixels = Math.min(scalerOpts.maxAutoPixels, 680_000);
+  }
   if (_embedParams.scale != null) scalerOpts.scaleMultiplier = _embedParams.scale;
   const scaler = hdCreateScaler(scalerOpts);
   const audioRig = hdCreateAudioRig();
@@ -85,6 +88,8 @@ _hdInternal.bootFn = function bootHDEngine() {
 
   const state = Object.assign({
     paused: false,
+    suspended: false,
+    dirtyFrames: 2,
     motionOn: true,
     tour: false,
     tourTimer: 0,
@@ -127,6 +132,53 @@ _hdInternal.bootFn = function bootHDEngine() {
   let lastNow = performance.now();
   let lastRenderTime = 0;
   let worldAssets = null;
+  let rafId = 0;
+  let disposed = false;
+
+  function markDirty(n = 2) {
+    if (state.dirtyFrames < n) state.dirtyFrames = n;
+  }
+
+  function updateHubLinks(pal) {
+    const hash = pal && pal.id
+      ? `#world=${encodeURIComponent(__HD_WORLD_ID__)}&palette=${encodeURIComponent(pal.id)}`
+      : `#world=${encodeURIComponent(__HD_WORLD_ID__)}`;
+    const targetHref = `../index.html${hash}`;
+    const btnHub = document.getElementById('btnHub');
+    const wsHub = document.getElementById('wsHubLink');
+    if (btnHub) btnHub.href = targetHref;
+    if (wsHub) wsHub.href = targetHref;
+  }
+
+  function startLoop() {
+    if (disposed || rafId) return;
+    lastNow = performance.now();
+    rafId = requestAnimationFrame(renderFrame);
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+
+  function disposeEngine() {
+    if (disposed) return true;
+    disposed = true;
+    stopLoop();
+    audioRig.handleVisibility(true);
+    destroyRTs();
+    if (sceneHooks.onDispose) {
+      try { sceneHooks.onDispose(glRig, worldAssets); } catch (_) {}
+    }
+    if (progs) {
+      Object.values(progs).forEach((p) => { try { if (p && p.program) gl.deleteProgram(p.program); } catch (_) {} });
+      progs = null;
+    }
+    glRig.disposeContext();
+    return true;
+  }
 
   function destroyRTs() {
     [fboSceneMRT, fboAccumA, fboAccumB, fboDof, fboAO, fboAOBlur, ...bloomDown, ...bloomUp]
@@ -200,7 +252,9 @@ _hdInternal.bootFn = function bootHDEngine() {
     state.paletteIndex = ((idx % n) + n) % n;
     hud.syncPaletteUI();
     state.resetHistory = true;
+    markDirty(3);
     const pal = manifest.palettes[state.paletteIndex];
+    updateHubLinks(pal);
     if (!silent && !_embedParams.embed) {
       hud.toast(pal.label || pal.name, 1200);
     }
@@ -212,6 +266,7 @@ _hdInternal.bootFn = function bootHDEngine() {
     state.presetIndex = ((idx % n) + n) % n;
     camRig.resetOffsets();
     hud.syncPresetUI();
+    markDirty(4);
     if (!silent) hud.toast(`${manifest.presets[state.presetIndex].idx || (state.presetIndex + 1)} · ${manifest.presets[state.presetIndex].name}`, 1200);
     _hdEmit('preset', { index: state.presetIndex, key: manifest.presets[state.presetIndex].key, preset: manifest.presets[state.presetIndex] });
   }
@@ -247,6 +302,7 @@ _hdInternal.bootFn = function bootHDEngine() {
       _hdSuppressCaption = prevSuppress;
       hud.toast = origToast;
     }
+    markDirty(3);
     audioRig.triggerEvent(resolvedId, { state, palette: manifest.palettes[state.paletteIndex] });
     _hdEmit('event', { id: resolvedId });
   }
@@ -286,29 +342,33 @@ _hdInternal.bootFn = function bootHDEngine() {
     selectPreset,
     toggleCompare,
     triggerEvent,
-    resetCamera: () => camRig.resetOffsets(),
-    resizeNow: ensureCanvasSize,
+    resetCamera: () => { camRig.resetOffsets(); markDirty(3); },
+    resizeNow: () => { ensureCanvasSize(); markDirty(2); },
     togglePause: () => {
       state.paused = !state.paused;
+      if (!state.paused) lastNow = performance.now();
+      markDirty(2);
       hud.syncTransportUI();
       hud.toast(state.paused ? 'Paused' : 'Resumed', 900);
     },
     toggleTour: () => {
       state.tour = !state.tour;
       state.tourTimer = 0;
+      markDirty(2);
       hud.syncTransportUI();
       hud.toast(state.tour ? 'Cinematic tour ON' : 'Cinematic tour OFF', 1200);
     },
     toggleMotion: () => {
       state.motionOn = !state.motionOn;
+      markDirty(2);
       hud.syncTransportUI();
       hud.toast(state.motionOn ? 'Motion ON' : 'Motion paused', 1100);
     },
     toggleAudio: () => setAudioEnabled(!audioRig.enabled, false),
-    requestSnapshot: () => { state.capturePending = true; },
+    requestSnapshot: () => { state.capturePending = true; markDirty(2); },
     toggleFullscreen,
     toggleHUD,
-    onParamChange: (k, v) => _hdEmit('param', { key: k, value: v })
+    onParamChange: (k, v) => { markDirty(2); _hdEmit('param', { key: k, value: v }); }
   };
 
   // Expose thin public control API
@@ -316,6 +376,13 @@ _hdInternal.bootFn = function bootHDEngine() {
     setParam: (k, v) => {
       if (!(k in state)) return false;
       state[k] = v;
+      if (k === 'paused' && !v) lastNow = performance.now();
+      if (k === 'suspended') {
+        audioRig.handleVisibility(Boolean(v) || scaler.hidden);
+        if (!v) { lastNow = performance.now(); state.resetHistory = true; markDirty(2); }
+      } else {
+        markDirty(2);
+      }
       if (k === 'paused' || k === 'motionOn' || k === 'tour') hud.syncTransportUI();
       hud.syncSliders();
       hud.syncToggleButtons();
@@ -341,9 +408,11 @@ _hdInternal.bootFn = function bootHDEngine() {
     },
     setHudHidden: (hidden) => toggleHUD(Boolean(hidden), true),
     setAudio: (enabled) => setAudioEnabled(Boolean(enabled), true),
+    dispose: disposeEngine,
     getState: () => ({
       worldId: __HD_WORLD_ID__,
       paused: state.paused,
+      suspended: state.suspended,
       presetIndex: state.presetIndex,
       presetKey: manifest.presets[state.presetIndex] ? manifest.presets[state.presetIndex].key : null,
       presetName: manifest.presets[state.presetIndex] ? manifest.presets[state.presetIndex].name : null,
@@ -382,18 +451,35 @@ _hdInternal.bootFn = function bootHDEngine() {
 
   // Pause rendering & suspend Web Audio cleanly when tab is hidden
   scaler.bindVisibility((hidden) => {
-    audioRig.handleVisibility(hidden);
-    if (!hidden) {
+    audioRig.handleVisibility(hidden || state.suspended);
+    if (!hidden && !state.suspended) {
       lastNow = performance.now();
       state.resetHistory = true;
+      markDirty(2);
     }
     _hdEmit('visibility', { hidden });
+  });
+
+  // Navigation lifecycle & bfcache hygiene
+  window.addEventListener('pagehide', (e) => {
+    stopLoop();
+    audioRig.handleVisibility(true);
+    if (!e.persisted) disposeEngine();
+  });
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && !disposed && progs) {
+      state.resetHistory = true;
+      markDirty(3);
+      if (audioRig.enabled && !state.suspended && !scaler.hidden) audioRig.handleVisibility(false);
+      startLoop();
+    }
   });
 
   // Pointer & keyboard controls
   camRig.bindInput(canvas, {
     onDoubleClick: () => { if (state.hudHidden) toggleHUD(false); },
     onInteract: (closeMenu) => {
+      markDirty(3);
       if (closeMenu) document.getElementById('presetWrap').classList.remove('open');
       if (state.tour) { state.tour = false; hud.syncTransportUI(); }
     }
@@ -431,16 +517,16 @@ _hdInternal.bootFn = function bootHDEngine() {
     else if (k === 'f') toggleFullscreen();
     else if (k === 'h') toggleHUD();
     else if (k === '?') document.getElementById('btnHelp').click();
-    else if (k === 'arrowleft')  cam.targetUserYaw   += 0.06;
-    else if (k === 'arrowright') cam.targetUserYaw   -= 0.06;
-    else if (k === 'arrowup')    cam.targetUserPitch += 0.05;
-    else if (k === 'arrowdown')  cam.targetUserPitch -= 0.05;
+    else if (k === 'arrowleft')  { cam.targetUserYaw   += 0.06; markDirty(3); }
+    else if (k === 'arrowright') { cam.targetUserYaw   -= 0.06; markDirty(3); }
+    else if (k === 'arrowup')    { cam.targetUserPitch += 0.05; markDirty(3); }
+    else if (k === 'arrowdown')  { cam.targetUserPitch -= 0.05; markDirty(3); }
     else {
       const ev = (manifest.events || []).find((item) => item.hotkey && item.hotkey.toLowerCase() === k);
       if (ev) triggerEvent(ev.id);
     }
   });
-  window.addEventListener('resize', () => { if (progs) ensureCanvasSize(); });
+  window.addEventListener('resize', () => { if (progs) { ensureCanvasSize(); markDirty(2); } });
 
   function runAO(gBuf0Tex, gBuf1Tex) {
     const aoW = fboAO.w, aoH = fboAO.h;
@@ -471,28 +557,43 @@ _hdInternal.bootFn = function bootHDEngine() {
   }
 
   function renderFrame(now) {
-    requestAnimationFrame(renderFrame);
-    if (scaler.hidden) return;
+    if (disposed) { rafId = 0; return; }
+    rafId = requestAnimationFrame(renderFrame);
+    if (scaler.hidden || state.suspended) return;
+
+    const preset = manifest.presets[state.presetIndex];
+    const pal = manifest.palettes[state.paletteIndex];
+
+    // True GPU pause: when paused and camera easing settled with no dirty flags, emit 0 draw calls!
+    if (state.paused && state.frameCount > 0 && !state.capturePending && state.dirtyFrames <= 0 && camRig.isSettled(preset)) {
+      lastNow = now;
+      return;
+    }
+
     if (scaler.fpsCap > 0 && now - lastRenderTime < (1000.0 / scaler.fpsCap - 1.5)) return;
 
     const dtRaw = Math.min(0.1, Math.max(0.0, (now - lastNow) * 0.001));
     lastNow = now;
     lastRenderTime = now;
 
+    if (state.paused && state.dirtyFrames > 0) state.dirtyFrames--;
+
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(1, rect.width || window.innerWidth);
     const cssH = Math.max(1, rect.height || window.innerHeight);
-    if (scaler.updateEma(dtRaw, cssW, cssH)) ensureCanvasSize();
+    if (!state.paused && scaler.updateEma(dtRaw, cssW, cssH)) ensureCanvasSize();
 
-    state.fpsFrames++;
-    state.fpsAccum += dtRaw;
-    if (state.fpsAccum >= 0.45) {
-      const fps = Math.round(state.fpsFrames / state.fpsAccum);
-      state.fpsDisplay = fps;
-      state.fpsFrames = 0; state.fpsAccum = 0;
-      document.getElementById('fpsVal').textContent = `${fps} FPS`;
-      document.getElementById('fpsDot').className = 'fps-dot' + (fps >= 45 ? '' : fps >= 26 ? ' warn' : ' low');
-      hud.updatePerfReadout(glRig);
+    if (!state.paused) {
+      state.fpsFrames++;
+      state.fpsAccum += dtRaw;
+      if (state.fpsAccum >= 0.45) {
+        const fps = Math.round(state.fpsFrames / state.fpsAccum);
+        state.fpsDisplay = fps;
+        state.fpsFrames = 0; state.fpsAccum = 0;
+        document.getElementById('fpsVal').textContent = `${fps} FPS`;
+        document.getElementById('fpsDot').className = 'fps-dot' + (fps >= 45 ? '' : fps >= 26 ? ' warn' : ' low');
+        hud.updatePerfReadout(glRig);
+      }
     }
 
     const dtSim = state.paused ? 0.0 : dtRaw * state.timeScale;
@@ -506,8 +607,6 @@ _hdInternal.bootFn = function bootHDEngine() {
       }
     }
 
-    const preset = manifest.presets[state.presetIndex];
-    const pal = manifest.palettes[state.paletteIndex];
     camRig.step(dtRaw, dtSim, state, preset);
     hud.updateTelemetry(cam);
 
@@ -538,7 +637,7 @@ _hdInternal.bootFn = function bootHDEngine() {
       gl.uniform1f(uS.uFarDepth, opticsCfg.farDepth);
       gl.uniform1f(uS.uIsLDR, glRig.useHDR ? 0.0 : 1.0);
       if (sceneHooks.bindUniforms) {
-        sceneHooks.bindUniforms({ gl, uniforms: uS, state, pal, cam, rtW, rtH, assets: worldAssets });
+        sceneHooks.bindUniforms({ gl, uniforms: uS, state, pal, cam, rtW, rtH, assets: worldAssets, resMode: scaler.resMode });
       }
       glRig.drawPass(progs.scene, fboSceneMRT.fb, rtW, rtH, 2);
       colorTex = fboSceneMRT.texes[0];
@@ -688,6 +787,9 @@ _hdInternal.bootFn = function bootHDEngine() {
   } else if (Array.isArray(shaders.passes)) {
     for (const p of shaders.passes) defs.push(p);
   }
+  if (Array.isArray(shaders.bakePasses)) {
+    for (const bp of shaders.bakePasses) defs.push(bp);
+  }
   if (features.gtao) {
     defs.push({ key: 'ssao', name: 'HD_SSAO_FS', src: HD_SSAO_FS });
     defs.push({ key: 'ssaoBlur', name: 'HD_SSAO_BLUR_FS', src: HD_SSAO_BLUR_FS });
@@ -712,12 +814,20 @@ _hdInternal.bootFn = function bootHDEngine() {
         try {
           progs = built;
           if (sceneHooks.onBake) {
-            reportBoot(80, 'Synthesizing procedural PBR textures & volumes…');
+            reportBoot(80, 'Baking procedural PBR textures on GPU…');
             requestAnimationFrame(() => {
               try {
                 const tBake = performance.now();
-                worldAssets = sceneHooks.onBake(glRig, hud) || null;
+                worldAssets = sceneHooks.onBake(glRig, hud, built) || null;
                 perf.tBakeMs = Math.round(performance.now() - tBake);
+                if (Array.isArray(shaders.bakePasses)) {
+                  for (const bp of shaders.bakePasses) {
+                    if (built[bp.key] && built[bp.key].program) {
+                      gl.deleteProgram(built[bp.key].program);
+                      delete built[bp.key];
+                    }
+                  }
+                }
                 finishBoot();
               } catch (err) { failBoot(err); }
             });
@@ -754,6 +864,7 @@ _hdInternal.bootFn = function bootHDEngine() {
     }
     applyPalette(initPalIdx, true);
     ensureCanvasSize();
-    requestAnimationFrame(renderFrame);
+    markDirty(3);
+    startLoop();
   }
 };

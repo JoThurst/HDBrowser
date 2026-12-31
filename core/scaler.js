@@ -1,20 +1,23 @@
-/* Adaptive EMA resolution scaler with 4K pixel-budget cap & visibility pause.
- * Auto caps internal pixel count (~2.6M px by default, ~1440p equivalent on 4K)
- * so 4K monitors stay smooth, while High / Capture allow native/DPR scaling.
+/* Adaptive EMA resolution scaler with fast-start progressive boot,
+ * 4K pixel-budget cap & visibility pause.
  */
 function hdCreateScaler(opts = {}) {
   const maxAutoPixels = opts.maxAutoPixels || 2_600_000;
+  const bootMaxPixels = Math.min(maxAutoPixels, opts.bootMaxPixels || 1_050_000);
   const minScale = opts.minScale || 0.45;
   const maxAutoDpr = opts.maxAutoDpr || 1.45;
   const maxHighDpr = opts.maxHighDpr || 2.0;
 
   let resMode = opts.initialMode || 'auto';
   let scaleMultiplier = opts.scaleMultiplier != null ? Math.max(0.4, Math.min(1.5, Number(opts.scaleMultiplier) || 1.0)) : 1.0;
-  let autoScale = Math.min(window.devicePixelRatio || 1, 1.05);
+  const initArea = Math.max(1, window.innerWidth * window.innerHeight);
+  const bootCapScale = Math.sqrt(bootMaxPixels / initArea);
+  let autoScale = Math.max(minScale, Math.min(Math.min(window.devicePixelRatio || 1, 0.68), bootCapScale));
   let renderScale = autoScale;
   let fpsCap = opts.initialFpsCap || 0;
   let emaMs = 16.7;
-  let cooldown = 0;
+  let warmupLeft = 2.2;
+  let cooldown = 0.25;
   let hidden = Boolean(document.hidden);
 
   function computeAutoCap(cssW, cssH) {
@@ -38,7 +41,10 @@ function hdCreateScaler(opts = {}) {
   }
 
   function updateEma(dtRaw, cssW, cssH) {
-    emaMs = emaMs * 0.92 + (dtRaw * 1000.0) * 0.08;
+    const isWarmup = warmupLeft > 0;
+    if (isWarmup) warmupLeft = Math.max(0, warmupLeft - dtRaw);
+    const alpha = isWarmup ? 0.22 : 0.08;
+    emaMs = emaMs * (1.0 - alpha) + (dtRaw * 1000.0) * alpha;
     cooldown -= dtRaw;
     if (resMode !== 'auto' || cooldown > 0) return false;
     const cap = computeAutoCap(cssW, cssH);
@@ -46,14 +52,14 @@ function hdCreateScaler(opts = {}) {
     if (autoScale > cap + 0.015) {
       autoScale = cap;
       changed = true;
-    } else if (emaMs > 31.0 && autoScale > minScale + 0.06) {
-      autoScale = Math.max(minScale, autoScale - 0.07);
+    } else if (emaMs > (isWarmup ? 28.0 : 31.0) && autoScale > minScale + 0.05) {
+      autoScale = Math.max(minScale, autoScale - (isWarmup ? 0.10 : 0.07));
       changed = true;
-    } else if (emaMs < 14.0 && autoScale < cap - 0.03) {
-      autoScale = Math.min(cap, autoScale + 0.05);
+    } else if (emaMs < (isWarmup ? 15.5 : 14.0) && autoScale < cap - 0.03) {
+      autoScale = Math.min(cap, autoScale + (isWarmup ? 0.10 : 0.05));
       changed = true;
     }
-    if (changed) cooldown = 1.2;
+    if (changed) cooldown = isWarmup ? 0.35 : 1.2;
     return changed;
   }
 

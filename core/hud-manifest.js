@@ -131,6 +131,12 @@ function hdCreateHUD(manifest, ctx) {
     $('btnSettings').classList.remove('active');
     $('btnHelp').classList.remove('active');
     $('presetWrap').classList.remove('open');
+    const ws = $('worldSwitchWrap');
+    if (ws) {
+      ws.classList.remove('open');
+      const wsb = $('btnWorldSwitch');
+      if (wsb) wsb.setAttribute('aria-expanded', 'false');
+    }
   }
 
   const toggleLookup = new Map();
@@ -347,6 +353,72 @@ function hdCreateHUD(manifest, ctx) {
       'Built on the reusable HDEngine single-file WebGL 2 + Web Audio core.';
     craftGrp.appendChild(box);
 
+    // Quick World Switcher dropdown (relative paths keep standalone worlds 100% zero-URL)
+    const prefetched = new Set();
+    const prefetchOnce = (href) => {
+      if (!href || prefetched.has(href)) return;
+      const clean = href.split('#')[0].split('?')[0];
+      if (!clean || prefetched.has(clean)) return;
+      prefetched.add(clean);
+      try {
+        const lk = document.createElement('link');
+        lk.rel = 'prefetch';
+        lk.href = clean;
+        document.head.appendChild(lk);
+      } catch (_) {}
+    };
+    const wsWrap = $('worldSwitchWrap');
+    const wsBtn = $('btnWorldSwitch');
+    const wsMenu = $('worldSwitchMenu');
+    const hubBtn = $('btnHub');
+    if (hubBtn) {
+      hubBtn.addEventListener('pointerenter', () => prefetchOnce(hubBtn.href));
+      hubBtn.addEventListener('focus', () => prefetchOnce(hubBtn.href));
+    }
+    if (wsMenu && wsBtn && wsWrap) {
+      wsMenu.innerHTML = '';
+      const navWorlds = [
+        { id: 'event-horizon', title: 'Event Horizon', era: 'EPOCH III', href: 'event-horizon.html' },
+        { id: 'br2049',        title: 'Blade Runner 2049', era: 'EPOCH I', href: '../br2049.html' },
+        { id: 'ochre-citadel', title: 'Ochre Citadel', era: 'EPOCH II', href: 'ochre-citadel.html' }
+      ];
+      navWorlds.forEach((item) => {
+        const isCur = (typeof __HD_WORLD_ID__ !== 'undefined' && __HD_WORLD_ID__ === item.id);
+        const a = makeEl('a', 'ws-item' + (isCur ? ' current' : ''));
+        a.href = isCur ? '#' : item.href;
+        a.setAttribute('role', 'menuitem');
+        const lbl = makeEl('span', '', item.title);
+        const era = makeEl('small', '', isCur ? 'ACTIVE' : item.era);
+        a.appendChild(lbl);
+        a.appendChild(era);
+        if (isCur) {
+          a.addEventListener('click', (e) => { e.preventDefault(); closeAllDrawers(); });
+        } else {
+          a.addEventListener('pointerenter', () => prefetchOnce(item.href));
+          a.addEventListener('focus', () => prefetchOnce(item.href));
+        }
+        wsMenu.appendChild(a);
+      });
+      wsMenu.appendChild(makeEl('div', 'ws-sep'));
+      const backHub = makeEl('a', 'ws-item');
+      backHub.id = 'wsHubLink';
+      backHub.href = hubBtn ? hubBtn.href : '../index.html';
+      backHub.setAttribute('role', 'menuitem');
+      backHub.appendChild(makeEl('span', '', '← Back to Hub'));
+      backHub.appendChild(makeEl('small', '', 'GALLERY'));
+      backHub.addEventListener('pointerenter', () => prefetchOnce(backHub.href));
+      backHub.addEventListener('focus', () => prefetchOnce(backHub.href));
+      wsMenu.appendChild(backHub);
+
+      wsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = !wsWrap.classList.contains('open');
+        closeAllDrawers();
+        wsWrap.classList.toggle('open', open);
+        wsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
+
     // Wire fixed buttons
     $('stateBtn').addEventListener('click', actions.toggleCompare);
     $('btnAudio').addEventListener('click', actions.toggleAudio);
@@ -375,6 +447,10 @@ function hdCreateHUD(manifest, ctx) {
     $('closeHelp').addEventListener('click', closeAllDrawers);
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#presetWrap')) $('presetWrap').classList.remove('open');
+      if (wsWrap && !e.target.closest('#worldSwitchWrap')) {
+        wsWrap.classList.remove('open');
+        if (wsBtn) wsBtn.setAttribute('aria-expanded', 'false');
+      }
     });
 
     syncPaletteUI();

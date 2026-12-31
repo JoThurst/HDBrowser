@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HDBrowser • Zero-Dependency Procedural WebGL 2 Worlds</title>
 <meta name="description" content="Museum-grade real-time procedural WebGL 2 &amp; Web Audio worlds compiled into single self-contained HTML files. Zero textures, zero libraries, zero CDNs.">
+<!--__HUB_PRELOAD__-->
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR4nGNgYeP8TwlmGNwGfF3mDcYDYwBUcxQU09kAmGb/ay9OgDA+Q6hvALpmQoZgMyAKjwFReA3AZTs+VzCgaybCABRD0A0gGtMnLxCDAdRqiqqTfH/XAAAAAElFTkSuQmCC">
 <style>
 /*__HUB_CSS__*/
@@ -31,9 +32,9 @@
   </nav>
 
   <div class="nav-meta">
-    <div class="live-chip" id="liveChip" title="Live stage status">
-      <span class="live-dot" id="liveDot"></span>
-      <span id="liveText">BOOTING</span>
+    <div class="live-chip" id="liveChip" title="Stage preview mode">
+      <span class="live-dot ok" id="liveDot"></span>
+      <span id="liveText">INSTANT</span>
     </div>
     <a class="nav-gh" id="navRepoLink" href="#worlds" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.06.78 2.13v3.16c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
@@ -42,13 +43,17 @@
   </div>
 </header>
 
-<section class="hero-stage" id="stage" aria-label="Live WebGL 2 Stage">
-  <div class="stage-frame-wrap">
+<section class="hero-stage" id="stage" aria-label="Featured WebGL 2 World Stage">
+  <div class="stage-frame-wrap" id="stageWrap">
+    <div class="stage-bg-fallback" id="stageBgFallback"></div>
+    <img id="stageVisualA" class="stage-visual active" alt="" decoding="async" fetchpriority="high" />
+    <img id="stageVisualB" class="stage-visual" alt="" decoding="async" />
+    <video id="stageVideo" class="stage-video" muted loop playsinline preload="none" aria-hidden="true"></video>
     <iframe
       id="stageFrame"
-      title="Live procedural WebGL 2 stage"
+      title="Interactive WebGL 2 live stage"
       allow="fullscreen; autoplay"
-      loading="eager"
+      loading="lazy"
     ></iframe>
     <div class="stage-fallback" id="stageFallback">
       <div class="stage-fallback-inner">
@@ -68,7 +73,7 @@
       <span class="sl-metrics"><span id="slPct">0%</span> &middot; <span id="slElapsed">0.0s</span></span>
     </div>
     <div class="sl-track"><div class="sl-fill" id="slFill"></div></div>
-    <div class="sl-note">0 textures downloaded &middot; Compiling shaders &amp; procedural PBR atlases live on your GPU</div>
+    <div class="sl-note">0 textures downloaded &middot; Compiling shaders live on your GPU</div>
   </div>
 
   <div class="hero-content" id="heroContent">
@@ -78,9 +83,13 @@
     <p class="hero-spec" id="heroSpec"></p>
     <div class="hero-actions">
       <a class="btn-primary" id="heroLaunchBtn" href="dist/event-horizon.html">
-        <span>Launch Fullscreen</span>
+        <span id="heroLaunchLbl">Launch Event Horizon</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </a>
+      <button class="btn-ghost" id="heroLiveBtn" type="button" title="Compile and run interactive 3D WebGL 2 directly inside the hero stage">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span id="heroLiveLbl">Live 3D Preview</span>
+      </button>
       <a class="btn-ghost" id="heroStoryBtn" href="story.html" style="display:none">
         <span>Play Chronicle</span>
       </a>
@@ -91,32 +100,36 @@
   </div>
 
   <div class="director-wrap">
-    <div class="director-bar" role="region" aria-label="Live HDEngine Director Bar">
-      <div class="dir-group dir-worlds" id="dirWorlds" aria-label="Switch live stage world"></div>
+    <div class="director-bar" role="region" aria-label="World Preview &amp; Director Bar">
+      <div class="dir-group dir-worlds" id="dirWorlds" aria-label="Switch showcased world"></div>
       <div class="dir-sep"></div>
       <div class="dir-group dir-palettes" id="dirPalettes" aria-label="Switch active world palette"></div>
       <div class="dir-sep"></div>
       <div class="dir-group dir-preset">
-        <button class="dir-icon" id="dirPrevPreset" title="Previous camera preset" aria-label="Previous preset">
+        <button class="dir-icon" id="dirPrevPreset" title="Previous camera view" aria-label="Previous camera view">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <span class="dir-preset-label" id="dirPresetLbl">01 · Boulevard Walk</span>
-        <button class="dir-icon" id="dirNextPreset" title="Next camera preset" aria-label="Next preset">
+        <span class="dir-preset-label" id="dirPresetLbl">01 · Equatorial Drift</span>
+        <button class="dir-icon" id="dirNextPreset" title="Next camera view" aria-label="Next camera view">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
       <div class="dir-sep"></div>
       <div class="dir-group dir-actions">
-        <button class="dir-btn dir-event" id="dirEventBtn" title="Trigger signature world event via postMessage">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span id="dirEventLbl">Spinner Flyby</span>
+        <button class="dir-btn dir-live-toggle" id="dirLiveBtn" title="Opt into interactive in-page WebGL 2 preview">
+          <span class="mini-dot"></span>
+          <span id="dirLiveLbl">Live 3D</span>
         </button>
-        <button class="dir-btn" id="dirCaptionBtn" title="Push live caption overlay via HDEngine.setCaption">Caption</button>
-        <button class="dir-btn" id="dirOrbitBtn" title="Toggle mouse drag &amp; wheel zoom on the live 3D stage (Esc to unlock scroll)">Orbit</button>
-        <button class="dir-btn dir-gaze" id="dirGazeBtn" title="Hide hero text to view canvas unobstructed">Gaze</button>
+        <button class="dir-btn dir-event live-only" id="dirEventBtn" title="Trigger signature world event via postMessage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="dirEventLbl">Flare</span>
+        </button>
+        <button class="dir-btn live-only" id="dirCaptionBtn" title="Push live caption overlay via HDEngine.setCaption">Caption</button>
+        <button class="dir-btn live-only" id="dirOrbitBtn" title="Toggle mouse drag &amp; wheel zoom on the live 3D stage (Esc to unlock scroll)">Orbit</button>
+        <button class="dir-btn dir-gaze" id="dirGazeBtn" title="Hide hero text to view stage unobstructed">Gaze</button>
       </div>
     </div>
-    <div class="dir-hint" id="dirHint">Scroll freely &middot; click <strong>Orbit</strong> to drag/zoom 3D view &middot; 1 active WebGL 2 context</div>
+    <div class="dir-hint" id="dirHint">Instant preview · zero WebGL until you launch or enable <strong>Live 3D</strong></div>
   </div>
 </section>
 
@@ -126,7 +139,7 @@
       <div>
         <div class="eyebrow">FLAGSHIP COLLECTION</div>
         <h2 id="worldsHeading">Three Self-Contained Real-Time Worlds</h2>
-        <p class="section-lead">Every showcase compiles shaders, procedural PBR bakers, vector signage atlases, and Web Audio synthesis into a single portable HTML file. Double-click offline or embed anywhere.</p>
+        <p class="section-lead">Every showcase compiles shaders, procedural PBR bakers, vector signage atlases, and Web Audio synthesis into a single portable HTML file. Launch fullscreen in one click, or download to run offline forever.</p>
       </div>
       <div class="footprint-strip" id="footprintStrip"></div>
     </div>
@@ -176,7 +189,7 @@ node tools/build.mjs --all --hub --audit</code></pre>
   action: 'setPalette', payload: { value: 'squall' }
 }, '*');
 // Actions: setPreset · setPalette · setParam
-// trigger · setCaption · clearCaption · setHudHidden</code></pre>
+// trigger · setCaption · clearCaption · setHudHidden · dispose</code></pre>
       </div>
     </div>
   </section>
@@ -188,11 +201,9 @@ node tools/build.mjs --all --hub --audit</code></pre>
     <span class="footer-sep">·</span>
     <span>0 External Fonts</span>
     <span class="footer-sep">·</span>
-    <span>0 Textures</span>
-    <span class="footer-sep">·</span>
-    <span>0 Audio Files</span>
-    <span class="footer-sep">·</span>
     <span>0 Runtime CDNs</span>
+    <span class="footer-sep">·</span>
+    <span>100% Standalone World Files</span>
   </div>
   <div class="footer-right">
     <span id="footerStamp"></span>

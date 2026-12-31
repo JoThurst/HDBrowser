@@ -5,195 +5,235 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HDBrowser • Zero-Dependency Procedural WebGL 2 Worlds</title>
 <meta name="description" content="Museum-grade real-time procedural WebGL 2 &amp; Web Audio worlds compiled into single self-contained HTML files. Zero textures, zero libraries, zero CDNs.">
+<link rel="preload" as="image" href="hub/previews/event-horizon/hero.webp" fetchpriority="high">
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR4nGNgYeP8TwlmGNwGfF3mDcYDYwBUcxQU09kAmGb/ay9OgDA+Q6hvALpmQoZgMyAKjwFReA3AZTs+VzCgaybCABRD0A0gGtMnLxCDAdRqiqqTfH/XAAAAAElFTkSuQmCC">
 <style>
 :root {
-  --bg: #050608;
-  --surface: #0b0d11;
-  --surface-elev: #11151b;
-  --glass: rgba(8, 10, 14, 0.72);
-  --border: rgba(232, 236, 242, 0.11);
-  --border-strong: rgba(232, 236, 242, 0.22);
-  --text: #f0ede7;
-  --text-dim: rgba(226, 224, 218, 0.68);
-  --text-faint: rgba(190, 194, 200, 0.46);
-  --stage-accent: #f5a64b;
-  --stage-accent-soft: rgba(245, 166, 75, 0.16);
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --radius: 16px;
-  --pill: 999px;
+--bg: #050608;
+--surface: #0b0d11;
+--surface-elev: #11151b;
+--glass: rgba(8, 10, 14, 0.72);
+--border: rgba(232, 236, 242, 0.11);
+--border-strong: rgba(232, 236, 242, 0.22);
+--text: #f0ede7;
+--text-dim: rgba(226, 224, 218, 0.68);
+--text-faint: rgba(190, 194, 200, 0.46);
+--stage-accent: #f5a64b;
+--stage-accent-soft: rgba(245, 166, 75, 0.16);
+--sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+--mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+--radius: 16px;
+--pill: 999px;
 }
-
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-
 html {
-  scroll-behavior: smooth;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 14px;
-  line-height: 1.5;
-  color-scheme: dark;
+scroll-behavior: smooth;
+background: var(--bg);
+color: var(--text);
+font-family: var(--sans);
+font-size: 14px;
+line-height: 1.5;
+color-scheme: dark;
 }
-
 body {
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-  overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
+background: var(--bg);
+color: var(--text);
+min-height: 100vh;
+overflow-x: hidden;
+-webkit-font-smoothing: antialiased;
 }
-
 a { color: inherit; text-decoration: none; }
 button { font-family: inherit; color: inherit; cursor: pointer; background: none; border: none; }
 code, pre { font-family: var(--mono); }
-
-/* ================= TOP NAV ================= */
 .site-nav {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: max(14px, env(safe-area-inset-top)) clamp(18px, 4vw, 44px) 14px;
-  background: linear-gradient(180deg, rgba(5, 6, 8, 0.82) 0%, rgba(5, 6, 8, 0.0) 100%);
-  transition: background 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
-  border-bottom: 1px solid transparent;
+position: fixed;
+top: 0; left: 0; right: 0;
+z-index: 40;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 16px;
+padding: max(14px, env(safe-area-inset-top)) clamp(18px, 4vw, 44px) 14px;
+background: linear-gradient(180deg, rgba(5, 6, 8, 0.82) 0%, rgba(5, 6, 8, 0.0) 100%);
+transition: background 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
+border-bottom: 1px solid transparent;
 }
 .site-nav.scrolled {
-  background: rgba(6, 7, 10, 0.84);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
-  border-bottom-color: var(--border);
+background: rgba(6, 7, 10, 0.86);
+backdrop-filter: blur(18px) saturate(135%);
+-webkit-backdrop-filter: blur(18px) saturate(135%);
+border-bottom-color: var(--border);
 }
-
 .nav-brand { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .nav-logo { width: 22px; height: 22px; }
 .nav-word { font-size: 12px; font-weight: 600; letter-spacing: 0.24em; }
 .nav-tag {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: var(--stage-accent);
-  padding: 2px 7px;
-  border-radius: var(--pill);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+font-family: var(--mono);
+font-size: 10px;
+letter-spacing: 0.14em;
+color: var(--stage-accent);
+padding: 2px 7px;
+border-radius: var(--pill);
+border: 1px solid rgba(255, 255, 255, 0.12);
 }
-
 .nav-links { display: inline-flex; align-items: center; gap: 22px; font-size: 12.5px; letter-spacing: 0.06em; color: var(--text-dim); }
 .nav-links a { transition: color 0.2s ease; }
 .nav-links a:hover { color: var(--text); }
-
 .nav-meta { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .live-chip {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 5px 11px;
-  border-radius: var(--pill);
-  background: rgba(8, 10, 14, 0.65);
-  border: 1px solid var(--border);
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: var(--text-dim);
-  white-space: nowrap;
+display: inline-flex; align-items: center; gap: 7px;
+padding: 5px 11px;
+border-radius: var(--pill);
+background: rgba(8, 10, 14, 0.65);
+border: 1px solid var(--border);
+font-family: var(--mono);
+font-size: 10px;
+letter-spacing: 0.12em;
+color: var(--text-dim);
+white-space: nowrap;
 }
 .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--stage-accent); box-shadow: 0 0 8px var(--stage-accent); transition: background 0.3s; }
 .live-dot.ok { background: #52f2b0; box-shadow: 0 0 8px #52f2b0; }
+.live-dot.motion { background: #5ec8ff; box-shadow: 0 0 8px #5ec8ff; }
 .live-dot.off { background: #f06060; box-shadow: none; }
-
 .nav-gh {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--pill);
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border);
-  font-size: 11.5px;
-  letter-spacing: 0.04em;
-  transition: background 0.2s, border-color 0.2s;
+display: inline-flex; align-items: center; gap: 6px;
+padding: 6px 12px;
+border-radius: var(--pill);
+background: rgba(255, 255, 255, 0.06);
+border: 1px solid var(--border);
+font-size: 11.5px;
+letter-spacing: 0.04em;
+transition: background 0.2s, border-color 0.2s;
 }
 .nav-gh svg { width: 14px; height: 14px; }
 .nav-gh:hover { background: rgba(255, 255, 255, 0.12); border-color: var(--border-strong); }
-
-/* ================= HERO STAGE ================= */
 .hero-stage {
-  position: relative;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  overflow: hidden;
-  background: #040507;
+position: relative;
+min-height: 100svh;
+display: flex;
+flex-direction: column;
+justify-content: flex-end;
+overflow: hidden;
+background: #040507;
+--px: 0px;
+--py: 0px;
 }
-
 .stage-frame-wrap {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 65% 42%, rgba(28, 34, 46, 0.5), #040507 72%);
+position: absolute;
+inset: 0;
+overflow: hidden;
+background: #040507;
 }
+.stage-bg-fallback {
+position: absolute;
+inset: -4%;
+opacity: 0.42;
+filter: blur(40px);
+background: radial-gradient(ellipse at 65% 42%, rgba(28, 34, 46, 0.55), #040507 72%);
+transition: background 0.45s ease;
+}
+@keyframes kenBurnsDrift {
+0%   { transform: translate3d(var(--px), var(--py), 0) scale(1.03); }
+100% { transform: translate3d(calc(var(--px) - 10px), calc(var(--py) - 6px), 0) scale(1.085); }
+}
+.stage-visual {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+object-fit: cover;
+object-position: center;
+opacity: 0;
+transition: opacity 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+will-change: opacity, transform;
+transform: translate3d(var(--px), var(--py), 0) scale(1.03);
+pointer-events: none;
+user-select: none;
+background: transparent;
+}
+.stage-visual.active {
+opacity: 1;
+animation: kenBurnsDrift 24s ease-in-out infinite alternate;
+}
+.stage-visual.has-error { opacity: 0 !important; }
+.stage-video {
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+object-fit: cover;
+object-position: center;
+opacity: 0;
+transition: opacity 0.55s ease;
+pointer-events: none;
+transform: translate3d(var(--px), var(--py), 0) scale(1.02);
+will-change: opacity, transform;
+}
+.stage-video.ready { opacity: 1; }
 #stageFrame {
-  width: 100%; height: 100%;
-  border: 0;
-  display: block;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1);
-  background: #040507;
+position: absolute;
+inset: 0;
+width: 100%;
+height: 100%;
+border: 0;
+display: none;
+opacity: 0;
+pointer-events: none;
+transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+background: #040507;
 }
-#stageFrame.ready { opacity: 1; }
-.hero-stage.orbiting #stageFrame { pointer-events: auto; }
-
+.hero-stage.is-live #stageFrame { display: block; }
+.hero-stage.is-live #stageFrame.ready { opacity: 1; }
+.hero-stage.is-live.orbiting #stageFrame { pointer-events: auto; }
+.hero-stage.is-live #stageFrame.ready ~ .stage-scrim-top { opacity: 0.72; }
 .stage-scrim-top {
-  position: absolute; inset: 0 0 auto 0; height: 160px; pointer-events: none;
-  background: linear-gradient(180deg, rgba(5, 6, 8, 0.72) 0%, transparent 100%);
+position: absolute; inset: 0 0 auto 0; height: 150px; pointer-events: none;
+background: linear-gradient(180deg, rgba(5, 6, 8, 0.72) 0%, transparent 100%);
 }
 .stage-scrim-left {
-  position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle at 16% 62%, rgba(5, 6, 8, 0.76) 0%, rgba(5, 6, 8, 0.34) 44%, transparent 72%);
-  transition: opacity 0.45s ease;
+position: absolute; inset: 0; pointer-events: none;
+background: radial-gradient(circle at 16% 62%, rgba(5, 6, 8, 0.78) 0%, rgba(5, 6, 8, 0.34) 44%, transparent 72%);
+transition: opacity 0.4s ease;
 }
 .stage-scrim-bottom {
-  position: absolute; inset: auto 0 0 0; height: 220px; pointer-events: none;
-  background: linear-gradient(0deg, var(--bg) 0%, rgba(5, 6, 8, 0.62) 55%, transparent 100%);
+position: absolute; inset: auto 0 0 0; height: 220px; pointer-events: none;
+background: linear-gradient(0deg, var(--bg) 0%, rgba(5, 6, 8, 0.62) 55%, transparent 100%);
 }
 .hero-stage.gazing .stage-scrim-left,
 .hero-stage.gazing .hero-content {
-  opacity: 0;
-  pointer-events: none;
+opacity: 0;
+pointer-events: none;
 }
-
 .stage-fallback {
-  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-  padding: 24px; text-align: center;
-  background: radial-gradient(circle at 50% 45%, #131820, #050608);
+position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+padding: 24px; text-align: center;
+background: radial-gradient(circle at 50% 45%, #131820, #050608);
 }
 .stage-fallback.show { display: flex; }
 .stage-fallback-inner { max-width: 440px; }
 .stage-fallback h2 { font-size: 20px; font-weight: 500; margin: 8px 0 10px; }
 .stage-fallback p { color: var(--text-dim); font-size: 13px; }
-
 .stage-loader {
-  position: absolute;
-  top: clamp(78px, 12vh, 118px);
-  right: clamp(18px, 4vw, 48px);
-  z-index: 16;
-  width: min(360px, calc(100vw - 36px));
-  padding: 15px 17px 14px;
-  border-radius: 15px;
-  background: rgba(8, 11, 16, 0.78);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  opacity: 0;
-  transform: translateY(-6px);
-  pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.35s ease;
+position: absolute;
+top: clamp(78px, 12vh, 118px);
+right: clamp(18px, 4vw, 48px);
+z-index: 16;
+width: min(360px, calc(100vw - 36px));
+padding: 15px 17px 14px;
+border-radius: 15px;
+background: rgba(8, 11, 16, 0.80);
+backdrop-filter: blur(18px) saturate(140%);
+-webkit-backdrop-filter: blur(18px) saturate(140%);
+border: 1px solid var(--border-strong);
+box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+display: flex;
+flex-direction: column;
+gap: 9px;
+opacity: 0;
+transform: translateY(-6px);
+pointer-events: none;
+transition: opacity 0.3s ease, transform 0.3s ease;
 }
 .stage-loader.show { opacity: 1; transform: translateY(0); }
 .sl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; }
@@ -202,372 +242,397 @@ code, pre { font-family: var(--mono); }
 .sl-track { width: 100%; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .sl-fill { height: 100%; width: 4%; border-radius: 3px; background: linear-gradient(90deg, var(--stage-accent), #8ec8ff); transition: width 0.2s ease; }
 .sl-note { font-size: 11px; line-height: 1.42; color: var(--text-dim); }
-
 .hero-content {
-  position: relative;
-  z-index: 10;
-  padding: 0 clamp(20px, 5vw, 60px) 28px;
-  max-width: 780px;
-  pointer-events: none;
-  transition: opacity 0.4s ease, transform 0.4s ease;
+position: relative;
+z-index: 10;
+padding: 0 clamp(20px, 5vw, 60px) 28px;
+max-width: 780px;
+pointer-events: none;
+transition: opacity 0.35s ease, transform 0.35s ease;
 }
 .hero-eyebrow, .eyebrow {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--stage-accent);
+font-family: var(--mono);
+font-size: 11px;
+letter-spacing: 0.2em;
+text-transform: uppercase;
+color: var(--stage-accent);
 }
 .hero-title {
-  margin-top: 10px;
-  font-size: clamp(32px, 6.2vw, 68px);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  line-height: 1.02;
-  color: var(--text);
-  text-shadow: 0 6px 36px rgba(0, 0, 0, 0.72);
+margin-top: 10px;
+font-size: clamp(32px, 6.2vw, 68px);
+font-weight: 600;
+letter-spacing: 0.06em;
+line-height: 1.02;
+color: var(--text);
+text-shadow: 0 6px 36px rgba(0, 0, 0, 0.78);
 }
 .hero-sub {
-  margin-top: 10px;
-  font-size: clamp(15px, 2vw, 20px);
-  font-weight: 300;
-  letter-spacing: 0.04em;
-  color: rgba(240, 237, 231, 0.86);
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+margin-top: 10px;
+font-size: clamp(15px, 2vw, 20px);
+font-weight: 300;
+letter-spacing: 0.04em;
+color: rgba(240, 237, 231, 0.88);
+text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
 }
 .hero-spec {
-  margin-top: 10px;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+margin-top: 10px;
+font-family: var(--mono);
+font-size: 11px;
+letter-spacing: 0.08em;
+color: var(--text-dim);
+text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
 }
 .hero-actions {
-  margin-top: 22px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  pointer-events: auto;
+margin-top: 22px;
+display: flex;
+flex-wrap: wrap;
+gap: 10px;
+pointer-events: auto;
 }
-
 .btn-primary, .btn-ghost {
-  display: inline-flex; align-items: center; gap: 8px;
-  height: 40px;
-  padding: 0 18px;
-  border-radius: var(--pill);
-  font-size: 12.5px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+display: inline-flex; align-items: center; gap: 8px;
+height: 42px;
+padding: 0 20px;
+border-radius: var(--pill);
+font-size: 12.8px;
+font-weight: 500;
+letter-spacing: 0.04em;
+transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .btn-primary {
-  background: var(--text);
-  color: #090b0f;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+background: var(--text);
+color: #090b0f;
+box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
-.btn-primary:hover { background: #fff; transform: translateY(-1px); }
+.btn-primary:hover { background: #fff; transform: translateY(-1px); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
 .btn-primary svg { width: 15px; height: 15px; }
 .btn-ghost {
-  background: rgba(12, 15, 20, 0.56);
-  border: 1px solid var(--border-strong);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  color: var(--text);
+background: rgba(12, 15, 20, 0.62);
+border: 1px solid var(--border-strong);
+backdrop-filter: blur(12px);
+-webkit-backdrop-filter: blur(12px);
+color: var(--text);
 }
-.btn-ghost:hover { background: rgba(24, 29, 38, 0.78); border-color: var(--stage-accent); }
-
-/* ================= DIRECTOR BAR ================= */
+.btn-ghost svg { width: 13px; height: 13px; color: var(--stage-accent); }
+.btn-ghost:hover { background: rgba(24, 29, 38, 0.82); border-color: var(--stage-accent); }
+.btn-ghost.active { background: var(--stage-accent-soft); border-color: var(--stage-accent); color: var(--text); }
 .director-wrap {
-  position: relative;
-  z-index: 15;
-  padding: 0 clamp(14px, 4vw, 44px) max(22px, env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
+position: relative;
+z-index: 15;
+padding: 0 clamp(14px, 4vw, 44px) max(22px, env(safe-area-inset-bottom));
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 7px;
 }
 .director-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  max-width: 1240px;
-  padding: 7px 11px;
-  border-radius: 18px;
-  background: var(--glass);
-  backdrop-filter: blur(22px) saturate(145%);
-  -webkit-backdrop-filter: blur(22px) saturate(145%);
-  border: 1px solid var(--border);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: center;
+gap: 8px;
+max-width: 1240px;
+padding: 7px 11px;
+border-radius: 18px;
+background: var(--glass);
+backdrop-filter: blur(22px) saturate(145%);
+-webkit-backdrop-filter: blur(22px) saturate(145%);
+border: 1px solid var(--border);
+box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 .dir-group { display: inline-flex; align-items: center; gap: 5px; }
 .dir-sep { width: 1px; height: 22px; background: var(--border); }
-
 .dir-world-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  height: 29px; padding: 0 10px;
-  border-radius: var(--pill);
-  font-size: 11.2px;
-  letter-spacing: 0.02em;
-  color: var(--text-dim);
-  border: 1px solid transparent;
-  transition: background 0.18s, color 0.18s, border-color 0.18s;
-  white-space: nowrap;
+display: inline-flex; align-items: center; gap: 5px;
+height: 29px; padding: 0 11px;
+border-radius: var(--pill);
+font-size: 11.4px;
+letter-spacing: 0.02em;
+color: var(--text-dim);
+border: 1px solid transparent;
+transition: background 0.16s, color 0.16s, border-color 0.16s;
+white-space: nowrap;
 }
 .dir-world-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
 .dir-world-btn.active {
-  background: var(--stage-accent-soft);
-  color: var(--text);
-  border-color: var(--stage-accent);
+background: var(--stage-accent-soft);
+color: var(--text);
+border-color: var(--stage-accent);
 }
 .dir-num { font-family: var(--mono); font-size: 10px; color: var(--stage-accent); }
-
 .dir-pal-dot {
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+width: 18px; height: 18px;
+border-radius: 50%;
+border: 1.5px solid rgba(255, 255, 255, 0.24);
+transition: transform 0.14s, border-color 0.14s, box-shadow 0.14s;
 }
-.dir-pal-dot:hover { transform: scale(1.14); border-color: rgba(255, 255, 255, 0.65); }
+.dir-pal-dot:hover { transform: scale(1.16); border-color: rgba(255, 255, 255, 0.72); }
 .dir-pal-dot.active { border-color: #fff; box-shadow: 0 0 0 2px var(--stage-accent); transform: scale(1.08); }
-
 .dir-icon {
-  width: 26px; height: 26px; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  color: var(--text-dim);
-  transition: background 0.16s, color 0.16s;
+width: 26px; height: 26px; border-radius: 50%;
+display: inline-flex; align-items: center; justify-content: center;
+color: var(--text-dim);
+transition: background 0.14s, color 0.14s;
 }
 .dir-icon:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
 .dir-icon svg { width: 14px; height: 14px; }
 .dir-preset-label {
-  font-family: var(--mono);
-  font-size: 10.2px;
-  color: var(--text);
-  min-width: 116px;
-  text-align: center;
-  white-space: nowrap;
+font-family: var(--mono);
+font-size: 10.2px;
+color: var(--text);
+min-width: 126px;
+text-align: center;
+white-space: nowrap;
 }
-
 .dir-btn {
-  display: inline-flex; align-items: center; gap: 5px;
-  height: 28px; padding: 0 11px;
-  border-radius: var(--pill);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
-  white-space: nowrap;
-  transition: background 0.18s, border-color 0.18s;
+display: inline-flex; align-items: center; gap: 6px;
+height: 28px; padding: 0 11px;
+border-radius: var(--pill);
+font-size: 11px;
+letter-spacing: 0.04em;
+border: 1px solid var(--border);
+background: rgba(255, 255, 255, 0.04);
+color: var(--text);
+white-space: nowrap;
+transition: background 0.16s, border-color 0.16s;
 }
 .dir-btn svg { width: 12px; height: 12px; color: var(--stage-accent); }
 .dir-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--stage-accent); }
 .dir-btn.active { background: var(--stage-accent-soft); border-color: var(--stage-accent); color: var(--stage-accent); }
-
+.dir-live-toggle .mini-dot {
+width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); transition: background 0.2s, box-shadow 0.2s;
+}
+.dir-live-toggle.active .mini-dot { background: #52f2b0; box-shadow: 0 0 8px #52f2b0; }
+.live-only { display: none; }
+.hero-stage.is-live .live-only { display: inline-flex; }
 .dir-hint {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--text-faint);
-  text-align: center;
+font-family: var(--mono);
+font-size: 10px;
+letter-spacing: 0.08em;
+color: var(--text-faint);
+text-align: center;
 }
-.dir-hint code { color: var(--text-dim); }
-
-/* ================= MAIN CONTENT ================= */
+.dir-hint strong { color: var(--text-dim); font-weight: 500; }
 .page-main {
-  position: relative;
-  z-index: 20;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 56px clamp(18px, 4vw, 44px) 72px;
-  display: flex;
-  flex-direction: column;
-  gap: 80px;
+position: relative;
+z-index: 20;
+max-width: 1240px;
+margin: 0 auto;
+padding: 56px clamp(18px, 4vw, 44px) 72px;
+display: flex;
+flex-direction: column;
+gap: 80px;
 }
-
 .section { scroll-margin-top: 76px; }
 .section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 28px;
+display: flex;
+flex-wrap: wrap;
+align-items: flex-end;
+justify-content: space-between;
+gap: 24px;
+margin-bottom: 28px;
 }
 .section-head.compact { margin-bottom: 20px; }
 .section-head h2 {
-  margin-top: 6px;
-  font-size: clamp(22px, 3vw, 32px);
-  font-weight: 500;
-  letter-spacing: 0.02em;
+margin-top: 6px;
+font-size: clamp(22px, 3vw, 32px);
+font-weight: 500;
+letter-spacing: 0.02em;
 }
 .section-lead {
-  margin-top: 8px;
-  max-width: 600px;
-  color: var(--text-dim);
-  font-size: 13.5px;
+margin-top: 8px;
+max-width: 620px;
+color: var(--text-dim);
+font-size: 13.5px;
 }
-
 .footprint-strip {
-  display: flex;
-  gap: 18px;
-  padding: 12px 18px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+display: flex;
+gap: 18px;
+padding: 12px 18px;
+border-radius: 14px;
+background: var(--surface);
+border: 1px solid var(--border);
 }
 .fp-item { display: flex; flex-direction: column; gap: 2px; }
 .fp-val { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); }
 .fp-lbl { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint); }
-
-/* ================= WORLD CARDS ================= */
 .world-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+display: grid;
+grid-template-columns: repeat(3, minmax(0, 1fr));
+gap: 20px;
 }
-
 .world-card {
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+display: flex;
+flex-direction: column;
+background: var(--surface);
+border: 1px solid var(--border);
+border-radius: var(--radius);
+overflow: hidden;
+transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
 }
 .world-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--border-strong);
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48);
+transform: translateY(-3px);
+border-color: var(--border-strong);
+box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48);
 }
 .world-card.is-stage { border-color: rgba(245, 166, 75, 0.55); }
-
+.card-media {
+position: relative;
+display: block;
+aspect-ratio: 16 / 9;
+width: 100%;
+overflow: hidden;
+background: #07090d;
+border-bottom: 1px solid var(--border);
+}
+.card-media img {
+width: 100%;
+height: 100%;
+object-fit: cover;
+display: block;
+transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+.world-card:hover .card-media img { transform: scale(1.045); }
+.card-media-overlay {
+position: absolute;
+inset: 0;
+background: linear-gradient(180deg, transparent 52%, rgba(5, 6, 8, 0.72) 100%);
+display: flex;
+align-items: flex-end;
+justify-content: flex-end;
+padding: 10px 12px;
+pointer-events: none;
+}
+.card-launch-pill {
+font-family: var(--mono);
+font-size: 9.5px;
+letter-spacing: 0.14em;
+text-transform: uppercase;
+padding: 4px 9px;
+border-radius: var(--pill);
+background: rgba(8, 10, 14, 0.76);
+border: 1px solid rgba(255, 255, 255, 0.18);
+color: var(--text);
+opacity: 0.88;
+transition: opacity 0.2s, border-color 0.2s;
+}
+.world-card:hover .card-launch-pill { opacity: 1; border-color: var(--stage-accent); }
 .card-banner {
-  height: 5px;
-  width: 100%;
-  opacity: 0.92;
+height: 3px;
+width: 100%;
+opacity: 0.92;
 }
 .card-body {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-  flex: 1;
+padding: 18px 20px 20px;
+display: flex;
+flex-direction: column;
+gap: 12px;
+flex: 1;
 }
 .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .card-mark-wrap { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .card-mark {
-  width: 38px; height: 38px;
-  border-radius: 10px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border);
-  flex-shrink: 0;
+width: 36px; height: 36px;
+border-radius: 10px;
+display: inline-flex; align-items: center; justify-content: center;
+background: rgba(255, 255, 255, 0.04);
+border: 1px solid var(--border);
+flex-shrink: 0;
 }
 .card-mark svg { width: 22px; height: 22px; }
 .card-era { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em; color: var(--text-faint); text-transform: uppercase; }
 .card-title { font-size: 14.2px; font-weight: 600; letter-spacing: 0.06em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-sub { font-size: 12px; color: var(--text-dim); margin-top: 1px; }
-
 .size-pill {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  color: var(--text);
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border);
-  white-space: nowrap;
-  text-align: right;
-  line-height: 1.3;
+font-family: var(--mono);
+font-size: 10px;
+letter-spacing: 0.06em;
+color: var(--text);
+padding: 4px 8px;
+border-radius: 8px;
+background: rgba(255, 255, 255, 0.05);
+border: 1px solid var(--border);
+white-space: nowrap;
+text-align: right;
+line-height: 1.3;
 }
 .size-pill small { display: block; font-size: 9px; color: var(--text-faint); }
-
 .pipeline-badge {
-  align-self: flex-start;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--stage-accent);
-  padding: 3px 9px;
-  border-radius: var(--pill);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
+align-self: flex-start;
+font-family: var(--mono);
+font-size: 10px;
+letter-spacing: 0.08em;
+color: var(--stage-accent);
+padding: 3px 9px;
+border-radius: var(--pill);
+border: 1px solid rgba(255, 255, 255, 0.1);
+background: rgba(255, 255, 255, 0.03);
 }
-
 .card-desc { font-size: 12.8px; color: var(--text-dim); line-height: 1.55; }
 .card-highlights { list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 11.8px; color: var(--text-faint); }
 .card-highlights li::before { content: "— "; color: var(--border-strong); }
-
-.card-palettes { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.card-palettes { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
 .pal-chip {
-  width: 22px; height: 22px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.18);
-  transition: transform 0.15s, border-color 0.15s;
+width: 22px; height: 22px;
+border-radius: 50%;
+border: 1.5px solid rgba(255, 255, 255, 0.18);
+transition: transform 0.15s, border-color 0.15s;
 }
 .pal-chip:hover { transform: scale(1.14); border-color: #fff; }
 .pal-chip.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(245, 166, 75, 0.7); }
-
 .card-actions {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+margin-top: auto;
+padding-top: 14px;
+border-top: 1px solid var(--border);
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 8px;
 }
 .c-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 9px;
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.03em;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--text);
-  transition: background 0.18s, border-color 0.18s, color 0.18s;
+display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+height: 34px;
+padding: 0 10px;
+border-radius: 9px;
+font-size: 11.5px;
+font-weight: 500;
+letter-spacing: 0.03em;
+border: 1px solid var(--border);
+background: rgba(255, 255, 255, 0.04);
+color: var(--text);
+transition: background 0.18s, border-color 0.18s, color 0.18s;
 }
 .c-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-strong); }
 .c-btn.primary { background: var(--text); color: #090b0f; border-color: var(--text); }
 .c-btn.primary:hover { background: #fff; }
 .c-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
-
-/* ================= STORY BANNER ================= */
 .story-card {
-  position: relative;
-  border-radius: 20px;
-  padding: clamp(26px, 4vw, 44px);
-  border: 1px solid var(--border);
-  background:
-    radial-gradient(ellipse at 92% 20%, rgba(233, 162, 76, 0.14), transparent 52%),
-    radial-gradient(ellipse at 8% 85%, rgba(79, 214, 232, 0.08), transparent 48%),
-    var(--surface);
-  display: grid;
-  grid-template-columns: 1.35fr 1fr;
-  gap: 32px;
-  align-items: center;
-  overflow: hidden;
+position: relative;
+border-radius: 20px;
+padding: clamp(26px, 4vw, 44px);
+border: 1px solid var(--border);
+background:
+radial-gradient(ellipse at 92% 20%, rgba(233, 162, 76, 0.14), transparent 52%),
+radial-gradient(ellipse at 8% 85%, rgba(79, 214, 232, 0.08), transparent 48%),
+var(--surface);
+display: grid;
+grid-template-columns: 1.35fr 1fr;
+gap: 32px;
+align-items: center;
+overflow: hidden;
 }
 .story-card.enabled { border-color: rgba(233, 162, 76, 0.45); }
 .story-status {
-  display: inline-flex; align-items: center; gap: 7px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  padding: 4px 10px;
-  border-radius: var(--pill);
-  border: 1px solid rgba(233, 162, 76, 0.36);
-  color: var(--stage-accent);
-  background: rgba(233, 162, 76, 0.08);
-  margin-bottom: 14px;
+display: inline-flex; align-items: center; gap: 7px;
+font-family: var(--mono);
+font-size: 10px;
+letter-spacing: 0.16em;
+text-transform: uppercase;
+padding: 4px 10px;
+border-radius: var(--pill);
+border: 1px solid rgba(233, 162, 76, 0.36);
+color: var(--stage-accent);
+background: rgba(233, 162, 76, 0.08);
+margin-bottom: 14px;
 }
 .story-status.live { border-color: rgba(82, 242, 176, 0.45); color: #52f2b0; background: rgba(82, 242, 176, 0.09); }
 .story-card h2 { font-size: clamp(26px, 3.6vw, 40px); font-weight: 600; letter-spacing: 0.06em; line-height: 1.06; }
@@ -575,50 +640,47 @@ code, pre { font-family: var(--mono); }
 .story-desc { margin-top: 14px; max-width: 560px; font-size: 13.5px; color: var(--text-dim); line-height: 1.62; }
 .story-cta-row { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .story-span-note { font-family: var(--mono); font-size: 11px; color: var(--text-faint); letter-spacing: 0.08em; }
-
 .epoch-timeline {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-left: 20px;
-  border-left: 1px solid var(--border);
+display: flex;
+flex-direction: column;
+gap: 12px;
+padding-left: 20px;
+border-left: 1px solid var(--border);
 }
 .epoch-item {
-  position: relative;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid var(--border);
+position: relative;
+padding: 12px 14px;
+border-radius: 12px;
+background: rgba(255, 255, 255, 0.025);
+border: 1px solid var(--border);
 }
 .epoch-item::before {
-  content: "";
-  position: absolute;
-  left: -24.5px; top: 50%;
-  transform: translateY(-50%);
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--stage-accent);
-  box-shadow: 0 0 10px var(--stage-accent);
+content: "";
+position: absolute;
+left: -24.5px; top: 50%;
+transform: translateY(-50%);
+width: 8px; height: 8px;
+border-radius: 50%;
+background: var(--stage-accent);
+box-shadow: 0 0 10px var(--stage-accent);
 }
 .epoch-date { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.16em; color: var(--stage-accent); }
 .epoch-name { font-size: 13.5px; font-weight: 500; margin-top: 2px; }
 .epoch-world { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); margin-top: 2px; }
-
-/* ================= ARCHIVE & API ================= */
 .archive-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+display: grid;
+grid-template-columns: repeat(2, minmax(0, 1fr));
+gap: 18px;
 }
 .archive-card {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 20px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--border);
+display: flex;
+align-items: flex-start;
+justify-content: space-between;
+gap: 18px;
+padding: 20px;
+border-radius: var(--radius);
+background: var(--surface);
+border: 1px solid var(--border);
 }
 .archive-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .archive-head { display: flex; align-items: center; gap: 10px; }
@@ -627,104 +689,104 @@ code, pre { font-family: var(--mono); }
 .archive-desc { font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
 .archive-meta { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); }
 .archive-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 112px; }
-
 .api-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+display: grid;
+grid-template-columns: repeat(2, minmax(0, 1fr));
+gap: 18px;
 }
 .api-card {
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  overflow: hidden;
+border-radius: var(--radius);
+background: var(--surface);
+border: 1px solid var(--border);
+overflow: hidden;
 }
 .api-card-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 11px 16px;
-  border-bottom: 1px solid var(--border);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: var(--text-dim);
+display: flex; align-items: center; justify-content: space-between;
+padding: 11px 16px;
+border-bottom: 1px solid var(--border);
+font-family: var(--mono);
+font-size: 11px;
+letter-spacing: 0.1em;
+color: var(--text-dim);
 }
 .copy-chip {
-  font-family: var(--mono);
-  font-size: 10px;
-  padding: 3px 9px;
-  border-radius: var(--pill);
-  border: 1px solid var(--border);
-  color: var(--text);
-  transition: background 0.16s, border-color 0.16s;
+font-family: var(--mono);
+font-size: 10px;
+padding: 3px 9px;
+border-radius: var(--pill);
+border: 1px solid var(--border);
+color: var(--text);
+transition: background 0.16s, border-color 0.16s;
 }
 .copy-chip:hover { background: rgba(255, 255, 255, 0.08); border-color: var(--stage-accent); }
 .api-card pre {
-  padding: 16px;
-  font-size: 11.5px;
-  line-height: 1.65;
-  color: rgba(232, 236, 240, 0.88);
-  overflow-x: auto;
+padding: 16px;
+font-size: 11.5px;
+line-height: 1.65;
+color: rgba(232, 236, 240, 0.88);
+overflow-x: auto;
 }
-
-/* ================= FOOTER & TOAST ================= */
 .site-footer {
-  border-top: 1px solid var(--border);
-  padding: 24px clamp(18px, 4vw, 44px) max(28px, env(safe-area-inset-bottom));
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  color: var(--text-faint);
+border-top: 1px solid var(--border);
+padding: 24px clamp(18px, 4vw, 44px) max(28px, env(safe-area-inset-bottom));
+display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+font-family: var(--mono);
+font-size: 10.5px;
+letter-spacing: 0.08em;
+color: var(--text-faint);
 }
 .footer-left, .footer-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .footer-brand { color: var(--text); font-weight: 600; letter-spacing: 0.16em; }
 .footer-right a { color: var(--text-dim); border-bottom: 1px solid var(--border); padding-bottom: 1px; }
 .footer-right a:hover { color: var(--text); border-color: var(--stage-accent); }
-
 .toast {
-  position: fixed;
-  left: 50%; bottom: 26px;
-  transform: translateX(-50%) translateY(14px);
-  padding: 9px 16px;
-  border-radius: var(--pill);
-  background: rgba(14, 18, 24, 0.92);
-  border: 1px solid var(--border-strong);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--text);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.25s ease;
-  z-index: 60;
+position: fixed;
+top: max(68px, env(safe-area-inset-top) + 54px);
+left: 50%;
+transform: translateX(-50%) translateY(-10px);
+padding: 9px 16px;
+border-radius: var(--pill);
+background: rgba(10, 14, 20, 0.94);
+border: 1px solid var(--border-strong);
+backdrop-filter: blur(14px);
+-webkit-backdrop-filter: blur(14px);
+font-family: var(--mono);
+font-size: 11px;
+letter-spacing: 0.06em;
+color: var(--text);
+opacity: 0;
+pointer-events: none;
+transition: opacity 0.22s ease, transform 0.22s ease;
+z-index: 60;
+white-space: nowrap;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-/* ================= RESPONSIVE ================= */
-@media (max-width: 1020px) {
-  .world-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .story-card { grid-template-columns: 1fr; }
-  .epoch-timeline { padding-left: 16px; }
-  .epoch-item::before { left: -20.5px; }
+@media (prefers-reduced-motion: reduce) {
+.stage-visual.active { animation: none; transform: none; }
+.stage-video { display: none !important; }
+.stage-visual, .world-card, .btn-primary, .btn-ghost { transition-duration: 0.01ms !important; }
 }
-
+@media (max-width: 1020px) {
+.world-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.story-card { grid-template-columns: 1fr; }
+.epoch-timeline { padding-left: 16px; }
+.epoch-item::before { left: -20.5px; }
+}
 @media (max-width: 760px) {
-  .nav-links, .nav-tag, .nav-gh span { display: none; }
-  .nav-gh { padding: 6px 9px; }
-  .stage-loader { top: 68px; left: 16px; right: 16px; width: auto; }
-  .hero-content { padding: 0 20px 18px; }
-  .hero-title { font-size: clamp(28px, 8.8vw, 44px); }
-  .card-title { white-space: normal; }
-  .director-bar { width: 100%; border-radius: 16px; padding: 10px; gap: 8px; }
-  .dir-sep { display: none; }
-  .dir-preset-label { min-width: 112px; font-size: 10px; }
-  .world-grid, .archive-grid, .api-grid { grid-template-columns: 1fr; }
-  .archive-card { flex-direction: column; }
-  .archive-actions { flex-direction: row; width: 100%; }
-  .archive-actions .c-btn { flex: 1; }
-  .footprint-strip { width: 100%; justify-content: space-between; }
+.nav-links, .nav-tag, .nav-gh span { display: none; }
+.nav-gh { padding: 6px 9px; }
+.stage-loader { top: 68px; left: 16px; right: 16px; width: auto; }
+.hero-content { padding: 0 20px 18px; }
+.hero-title { font-size: clamp(28px, 8.8vw, 44px); }
+.card-title { white-space: normal; }
+.director-bar { width: 100%; border-radius: 16px; padding: 10px; gap: 8px; }
+.dir-sep { display: none; }
+.dir-preset-label { min-width: 112px; font-size: 10px; }
+.world-grid, .archive-grid, .api-grid { grid-template-columns: 1fr; }
+.archive-card { flex-direction: column; }
+.archive-actions { flex-direction: row; width: 100%; }
+.archive-actions .c-btn { flex: 1; }
+.footprint-strip { width: 100%; justify-content: space-between; }
 }
 </style>
 </head>
@@ -749,9 +811,9 @@ code, pre { font-family: var(--mono); }
   </nav>
 
   <div class="nav-meta">
-    <div class="live-chip" id="liveChip" title="Live stage status">
-      <span class="live-dot" id="liveDot"></span>
-      <span id="liveText">BOOTING</span>
+    <div class="live-chip" id="liveChip" title="Stage preview mode">
+      <span class="live-dot ok" id="liveDot"></span>
+      <span id="liveText">INSTANT</span>
     </div>
     <a class="nav-gh" id="navRepoLink" href="#worlds" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.06.78 2.13v3.16c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
@@ -760,13 +822,17 @@ code, pre { font-family: var(--mono); }
   </div>
 </header>
 
-<section class="hero-stage" id="stage" aria-label="Live WebGL 2 Stage">
-  <div class="stage-frame-wrap">
+<section class="hero-stage" id="stage" aria-label="Featured WebGL 2 World Stage">
+  <div class="stage-frame-wrap" id="stageWrap">
+    <div class="stage-bg-fallback" id="stageBgFallback"></div>
+    <img id="stageVisualA" class="stage-visual active" alt="" decoding="async" fetchpriority="high" />
+    <img id="stageVisualB" class="stage-visual" alt="" decoding="async" />
+    <video id="stageVideo" class="stage-video" muted loop playsinline preload="none" aria-hidden="true"></video>
     <iframe
       id="stageFrame"
-      title="Live procedural WebGL 2 stage"
+      title="Interactive WebGL 2 live stage"
       allow="fullscreen; autoplay"
-      loading="eager"
+      loading="lazy"
     ></iframe>
     <div class="stage-fallback" id="stageFallback">
       <div class="stage-fallback-inner">
@@ -786,7 +852,7 @@ code, pre { font-family: var(--mono); }
       <span class="sl-metrics"><span id="slPct">0%</span> &middot; <span id="slElapsed">0.0s</span></span>
     </div>
     <div class="sl-track"><div class="sl-fill" id="slFill"></div></div>
-    <div class="sl-note">0 textures downloaded &middot; Compiling shaders &amp; procedural PBR atlases live on your GPU</div>
+    <div class="sl-note">0 textures downloaded &middot; Compiling shaders live on your GPU</div>
   </div>
 
   <div class="hero-content" id="heroContent">
@@ -796,9 +862,13 @@ code, pre { font-family: var(--mono); }
     <p class="hero-spec" id="heroSpec"></p>
     <div class="hero-actions">
       <a class="btn-primary" id="heroLaunchBtn" href="dist/event-horizon.html">
-        <span>Launch Fullscreen</span>
+        <span id="heroLaunchLbl">Launch Event Horizon</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </a>
+      <button class="btn-ghost" id="heroLiveBtn" type="button" title="Compile and run interactive 3D WebGL 2 directly inside the hero stage">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span id="heroLiveLbl">Live 3D Preview</span>
+      </button>
       <a class="btn-ghost" id="heroStoryBtn" href="story.html" style="display:none">
         <span>Play Chronicle</span>
       </a>
@@ -809,32 +879,36 @@ code, pre { font-family: var(--mono); }
   </div>
 
   <div class="director-wrap">
-    <div class="director-bar" role="region" aria-label="Live HDEngine Director Bar">
-      <div class="dir-group dir-worlds" id="dirWorlds" aria-label="Switch live stage world"></div>
+    <div class="director-bar" role="region" aria-label="World Preview &amp; Director Bar">
+      <div class="dir-group dir-worlds" id="dirWorlds" aria-label="Switch showcased world"></div>
       <div class="dir-sep"></div>
       <div class="dir-group dir-palettes" id="dirPalettes" aria-label="Switch active world palette"></div>
       <div class="dir-sep"></div>
       <div class="dir-group dir-preset">
-        <button class="dir-icon" id="dirPrevPreset" title="Previous camera preset" aria-label="Previous preset">
+        <button class="dir-icon" id="dirPrevPreset" title="Previous camera view" aria-label="Previous camera view">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <span class="dir-preset-label" id="dirPresetLbl">01 · Boulevard Walk</span>
-        <button class="dir-icon" id="dirNextPreset" title="Next camera preset" aria-label="Next preset">
+        <span class="dir-preset-label" id="dirPresetLbl">01 · Equatorial Drift</span>
+        <button class="dir-icon" id="dirNextPreset" title="Next camera view" aria-label="Next camera view">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
       <div class="dir-sep"></div>
       <div class="dir-group dir-actions">
-        <button class="dir-btn dir-event" id="dirEventBtn" title="Trigger signature world event via postMessage">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span id="dirEventLbl">Spinner Flyby</span>
+        <button class="dir-btn dir-live-toggle" id="dirLiveBtn" title="Opt into interactive in-page WebGL 2 preview">
+          <span class="mini-dot"></span>
+          <span id="dirLiveLbl">Live 3D</span>
         </button>
-        <button class="dir-btn" id="dirCaptionBtn" title="Push live caption overlay via HDEngine.setCaption">Caption</button>
-        <button class="dir-btn" id="dirOrbitBtn" title="Toggle mouse drag &amp; wheel zoom on the live 3D stage (Esc to unlock scroll)">Orbit</button>
-        <button class="dir-btn dir-gaze" id="dirGazeBtn" title="Hide hero text to view canvas unobstructed">Gaze</button>
+        <button class="dir-btn dir-event live-only" id="dirEventBtn" title="Trigger signature world event via postMessage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="dirEventLbl">Flare</span>
+        </button>
+        <button class="dir-btn live-only" id="dirCaptionBtn" title="Push live caption overlay via HDEngine.setCaption">Caption</button>
+        <button class="dir-btn live-only" id="dirOrbitBtn" title="Toggle mouse drag &amp; wheel zoom on the live 3D stage (Esc to unlock scroll)">Orbit</button>
+        <button class="dir-btn dir-gaze" id="dirGazeBtn" title="Hide hero text to view stage unobstructed">Gaze</button>
       </div>
     </div>
-    <div class="dir-hint" id="dirHint">Scroll freely &middot; click <strong>Orbit</strong> to drag/zoom 3D view &middot; 1 active WebGL 2 context</div>
+    <div class="dir-hint" id="dirHint">Instant preview · zero WebGL until you launch or enable <strong>Live 3D</strong></div>
   </div>
 </section>
 
@@ -844,7 +918,7 @@ code, pre { font-family: var(--mono); }
       <div>
         <div class="eyebrow">FLAGSHIP COLLECTION</div>
         <h2 id="worldsHeading">Three Self-Contained Real-Time Worlds</h2>
-        <p class="section-lead">Every showcase compiles shaders, procedural PBR bakers, vector signage atlases, and Web Audio synthesis into a single portable HTML file. Double-click offline or embed anywhere.</p>
+        <p class="section-lead">Every showcase compiles shaders, procedural PBR bakers, vector signage atlases, and Web Audio synthesis into a single portable HTML file. Launch fullscreen in one click, or download to run offline forever.</p>
       </div>
       <div class="footprint-strip" id="footprintStrip"></div>
     </div>
@@ -894,7 +968,7 @@ node tools/build.mjs --all --hub --audit</code></pre>
   action: 'setPalette', payload: { value: 'squall' }
 }, '*');
 // Actions: setPreset · setPalette · setParam
-// trigger · setCaption · clearCaption · setHudHidden</code></pre>
+// trigger · setCaption · clearCaption · setHudHidden · dispose</code></pre>
       </div>
     </div>
   </section>
@@ -906,11 +980,9 @@ node tools/build.mjs --all --hub --audit</code></pre>
     <span class="footer-sep">·</span>
     <span>0 External Fonts</span>
     <span class="footer-sep">·</span>
-    <span>0 Textures</span>
-    <span class="footer-sep">·</span>
-    <span>0 Audio Files</span>
-    <span class="footer-sep">·</span>
     <span>0 Runtime CDNs</span>
+    <span class="footer-sep">·</span>
+    <span>100% Standalone World Files</span>
   </div>
   <div class="footer-right">
     <span id="footerStamp"></span>
@@ -921,703 +993,942 @@ node tools/build.mjs --all --hub --audit</code></pre>
 <div class="toast" id="hubToast" role="status" aria-live="polite"></div>
 
 <script>
-window.__HD_CATALOG__ = {"siteTitle":"HDBrowser","siteTagline":"Zero-Dependency Procedural WebGL 2 Worlds","repoUrl":"https://github.com/JoThurst/HDBrowser","pagesUrl":"https://jothurst.github.io/HDBrowser/","defaultStageWorld":"event-horizon","storyMode":{"enabled":false,"title":"The Long Meridian","subtitle":"A Chronicle in Three Epochs","href":"story.html","status":"coming-soon","span":"2049 CE → 412,000 AG","description":"A branching Dune × Foundation × Blade Runner chronicle spanning 400,000 years of human history—actively directing camera presets, palettes, weather surges, and relativistic physics across all three live WebGL 2 worlds.","stats":{"rawBytes":0,"gzipBytes":0,"brotliBytes":0,"exists":false}},"worlds":[{"id":"br2049","order":2,"tier":"flagship","era":"EPOCH I · 2049 CE","title":"BLADE RUNNER 2049","shortTitle":"BR2049","subtitle":"Endless Rain Boulevard","path":"br2049.html","downloadName":"br2049.html","pipeline":"2D DDA Raymarch + Deferred Volumetrics","description":"An endless brutalist rain canyon with parallax interior windows, wet asphalt puddle reflections, holo-signage atlases, armored dirigible flyovers, storm lightning, and synthesized Vangelis-inspired Web Audio.","highlights":["32-block seamless 1024 m loop","1024² procedural PBR & signage atlases","Volumetric blimp cones & delayed thunder"],"accentCSS":"#f5a64b","accentCoolCSS":"#4fd6e8","defaultPalette":"rain","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Boulevard Walk"},{"key":"2","idx":"02","name":"Puddle Mirror"},{"key":"3","idx":"03","name":"Alleyway Market"},{"key":"4","idx":"04","name":"Megatower Spire"},{"key":"5","idx":"05","name":"Skybridge Overlook"},{"key":"6","idx":"06","name":"Hologram Plaza"},{"key":"7","idx":"07","name":"Spinner Lane"},{"key":"8","idx":"08","name":"Anamorphic Tele"},{"key":"9","idx":"09","name":"Rain Watch"},{"key":"0","idx":"00","name":"Endless Patrol"}],"palettes":[{"id":"rain","name":"2049 Rain","swatch":"linear-gradient(90deg,#0f1d28 0%,#2b6274 52%,#f5a64b 100%)","accentCSS":"#f5a64b"},{"id":"vegas","name":"Vegas Dust","swatch":"linear-gradient(90deg,#2a0d04 0%,#b84b14 54%,#ffb24d 100%)","accentCSS":"#ff9436"},{"id":"wallace","name":"Wallace Gold","swatch":"linear-gradient(90deg,#0c0906 0%,#6e4d20 55%,#f0c167 100%)","accentCSS":"#f0c167"},{"id":"chinatown","name":"Chinatown","swatch":"linear-gradient(90deg,#081c18 0%,#129876 50%,#ff2e4c 100%)","accentCSS":"#ff425e"},{"id":"blackout","name":"Blackout 2022","swatch":"linear-gradient(90deg,#06070a 0%,#394452 55%,#c8d6e6 100%)","accentCSS":"#c8d6e6"}],"events":[{"id":"flyby","label":"Spinner Flyby"},{"id":"lightning","label":"Storm Lightning"}],"sampleCaption":{"text":"THE RAIN REMEMBERED WHAT THE ARCHIVE BURNED.","sub":"EPOCH I · 2049 CE · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><polygon points=\"14,3 25,23 3,23\" stroke=\"rgba(242,236,226,0.4)\" stroke-width=\"1.2\"/><polygon points=\"14,8 21,23 7,23\" fill=\"rgba(245,166,75,0.18)\" stroke=\"#f5a64b\" stroke-width=\"1.2\"/><line x1=\"14\" y1=\"8\" x2=\"14\" y2=\"23\" stroke=\"#4fd6e8\" stroke-width=\"1\" opacity=\"0.85\"/><line x1=\"9\" y1=\"18\" x2=\"19\" y2=\"18\" stroke=\"rgba(242,236,226,0.75)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":484920,"gzipBytes":129927,"brotliBytes":103141,"exists":true}},{"id":"ochre-citadel","order":3,"tier":"flagship","era":"EPOCH II · 10,191 AG","title":"OCHRE CITADEL","shortTitle":"Ochre Citadel","subtitle":"Monumental Architectural Desert","path":"dist/ochre-citadel.html","downloadName":"ochre-citadel.html","pipeline":"Deferred HDEngine + Half-Res GTAO","description":"Brutalist sandstone causeways spanning eight monumental desert districts, four overhead spans, wind-rippled quartz dunes, winged skimmers, volumetric dust shafts, and resonant canyon horn synthesis.","highlights":["8 architectural districts · 16 elevations","Deferred GTAO + YCoCg TAA + HDR Bloom","Procedural ochre limestone & basalt PBR"],"accentCSS":"#e8a85a","accentCoolCSS":"#7ba6c7","defaultPalette":"amber","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Grand Causeway"},{"key":"2","idx":"02","name":"Terrace Walk"},{"key":"3","idx":"03","name":"Colonnade Shade"},{"key":"4","idx":"04","name":"Bastion Crest"},{"key":"5","idx":"05","name":"Skimmer Flight"},{"key":"6","idx":"06","name":"Portal Monolith"},{"key":"7","idx":"07","name":"Heat Horizon"},{"key":"8","idx":"08","name":"Telephoto Ridge"},{"key":"9","idx":"09","name":"Still Courtyard"},{"key":"0","idx":"00","name":"Dune Drift"}],"palettes":[{"id":"noon","name":"High Noon","swatch":"linear-gradient(90deg,#233246 0%,#b8864e 55%,#f4d8a6 100%)","accentCSS":"#e8a85a"},{"id":"amber","name":"Low Gold","swatch":"linear-gradient(90deg,#1a1426 0%,#9e441c 55%,#ffb254 100%)","accentCSS":"#f08b3e"},{"id":"squall","name":"Dust Squall","swatch":"linear-gradient(90deg,#2c1206 0%,#8f4416 55%,#de8e3e 100%)","accentCSS":"#e88d3a"},{"id":"twilight","name":"Twin Moons","swatch":"linear-gradient(90deg,#050914 0%,#1a2e4d 55%,#8db4dc 100%)","accentCSS":"#8cb8e8"},{"id":"overcast","name":"Mineral Haze","swatch":"linear-gradient(90deg,#1f242a 0%,#66635c 55%,#bfb9ae 100%)","accentCSS":"#c8c0b2"}],"events":[{"id":"storm","label":"Dust Wall Surge"},{"id":"horn","label":"Citadel Horn"}],"sampleCaption":{"text":"EMPIRES OUTLIVE THEIR FOUNDERS; STONE OUTLIVES BOTH.","sub":"EPOCH II · 10,191 AG · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><polygon points=\"3,24 9,5 19,5 25,24\" stroke=\"rgba(242,236,226,0.45)\" stroke-width=\"1.2\"/><polygon points=\"10,24 12.5,11 15.5,11 18,24\" fill=\"rgba(232,164,84,0.22)\" stroke=\"#e8a454\" stroke-width=\"1.2\"/><line x1=\"2\" y1=\"24\" x2=\"26\" y2=\"24\" stroke=\"rgba(242,236,226,0.75)\" stroke-width=\"1.2\"/><circle cx=\"14\" cy=\"7.5\" r=\"1.4\" fill=\"#ffd494\"/></svg>","stats":{"rawBytes":277444,"gzipBytes":76218,"brotliBytes":63730,"exists":true}},{"id":"event-horizon","order":1,"tier":"flagship","era":"EPOCH III · 412,000 AG","title":"EVENT HORIZON","shortTitle":"Event Horizon","subtitle":"Relativistic Singularity & Accretion Disk","path":"dist/event-horizon.html","downloadName":"event-horizon.html","pipeline":"Single-Pass Kerr Geodesic + 64³ MHD","description":"Curved 3D null geodesic black hole renderer with frame-dragging Kerr spin coupling, asymmetric D-shadow, dual-order photon sub-rings, hardware-filtered 3D MHD plasma ropes, and Einstein-lensed galaxies.","highlights":["Real-time spin (a*) & lensing curvature","64³ procedural 3D MHD turbulence volume","10 spectral palettes · relativistic audio"],"accentCSS":"#f5a64b","accentCoolCSS":"#8ec8ff","defaultPalette":"gold","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Equatorial Drift"},{"key":"2","idx":"02","name":"Edge-On Razor"},{"key":"3","idx":"03","name":"Inner Rim"},{"key":"4","idx":"04","name":"Einstein Arc"},{"key":"5","idx":"05","name":"Polar Abyss"},{"key":"6","idx":"06","name":"Doppler Approach"},{"key":"7","idx":"07","name":"Far Drift"},{"key":"8","idx":"08","name":"Telephoto Lens"},{"key":"9","idx":"09","name":"Still Horizon"},{"key":"0","idx":"00","name":"Lensed Sweep"}],"palettes":[{"id":"gold","name":"Accretion Gold","swatch":"linear-gradient(90deg,#080504 0%,#a84c14 48%,#ffbe68 82%,#fff5e0 100%)","accentCSS":"#f5a64b"},{"id":"blue","name":"Quasar Blue","swatch":"linear-gradient(90deg,#030712 0%,#144c8c 48%,#62beff 82%,#e8f8ff 100%)","accentCSS":"#5cc4ff"},{"id":"crimson","name":"Redshift","swatch":"linear-gradient(90deg,#090204 0%,#78121c 48%,#e84824 82%,#ffd0a2 100%)","accentCSS":"#f05a3c"},{"id":"violet","name":"Deep Nebula","swatch":"linear-gradient(90deg,#06030d 0%,#3e1862 48%,#7d42c8 78%,#a6f4ff 100%)","accentCSS":"#b078ff"},{"id":"emerald","name":"Emerald Pulsar","swatch":"linear-gradient(90deg,#020a09 0%,#0b5a46 48%,#22c48c 80%,#e0fff4 100%)","accentCSS":"#38d8a0"},{"id":"pale","name":"White Dwarf","swatch":"linear-gradient(90deg,#050608 0%,#565c66 50%,#cbd2dc 82%,#ffffff 100%)","accentCSS":"#d6dde8"},{"id":"solar","name":"Solar Corona","swatch":"linear-gradient(90deg,#090501 0%,#542e04 45%,#f5a814 78%,#fffbe6 100%)","accentCSS":"#ffbf2e"},{"id":"rose","name":"Rose Supernova","swatch":"linear-gradient(90deg,#06040e 0%,#68243a 48%,#de7476 80%,#fceddf 100%)","accentCSS":"#ee888a"},{"id":"ultra","name":"Void UV","swatch":"linear-gradient(90deg,#03030c 0%,#1a2072 48%,#5c68f2 80%,#edf0ff 100%)","accentCSS":"#7a88ff"},{"id":"infrared","name":"Infrared Dust","swatch":"linear-gradient(90deg,#080504 0%,#461e12 46%,#b86234 80%,#f6ead4 100%)","accentCSS":"#c97648"}],"events":[{"id":"flare","label":"Relativistic Flare"},{"id":"pulse","label":"Gravity Wave Pulse"}],"sampleCaption":{"text":"AT THE PHOTON RING, TOMORROW IS ALREADY MEMORY.","sub":"EPOCH III · 412,000 AG · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"14\" cy=\"14\" r=\"5.6\" fill=\"#040508\" stroke=\"rgba(255,224,172,0.85)\" stroke-width=\"1.2\"/><ellipse cx=\"14\" cy=\"14\" rx=\"12.2\" ry=\"3.3\" transform=\"rotate(-14 14 14)\" stroke=\"#f5a64b\" stroke-width=\"1.35\"/><path d=\"M7.6 12.2 A6.8 6.8 0 0 1 20.4 11.4\" stroke=\"rgba(255,240,210,0.62)\" stroke-width=\"1.05\" stroke-linecap=\"round\"/><path d=\"M8.6 16.8 A6.4 6.4 0 0 0 19.6 16.4\" stroke=\"rgba(245,166,75,0.48)\" stroke-width=\"0.95\" stroke-linecap=\"round\"/></svg>","stats":{"rawBytes":201680,"gzipBytes":57226,"brotliBytes":48281,"exists":true}},{"id":"sandbox","order":10,"tier":"archive","era":"TEMPLATE · CORE v1","title":"SANDBOX","shortTitle":"Sandbox","subtitle":"HDEngine Core Proof World","path":"dist/sandbox.html","downloadName":"sandbox.html","pipeline":"Single-Pass HDEngine Template","description":"Minimal reference world validating the shared HDEngine core: adaptive 4K-capped scaling, HDR/LDR fallback, YCoCg TAA, auto-focus DOF, bloom pyramid, ACES filmic composite, and declarative manifest HUD.","accentCSS":"#72e8f2","presetCount":4,"palettes":[{"id":"dusk","name":"Dusk","swatch":"linear-gradient(90deg,#09121e 0%,#284c68 55%,#f2a65a 100%)"},{"id":"amber","name":"Amber","swatch":"linear-gradient(90deg,#240e04 0%,#9e4816 55%,#ffbe64 100%)"},{"id":"glacier","name":"Glacier","swatch":"linear-gradient(90deg,#07161e 0%,#28697c 55%,#a8f0ff 100%)"}],"events":[{"id":"pulse","label":"Light Pulse"}],"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><rect x=\"11\" y=\"4\" width=\"6\" height=\"19\" rx=\"1\" stroke=\"rgba(242,236,226,0.65)\" stroke-width=\"1.2\"/><ellipse cx=\"14\" cy=\"14\" rx=\"11\" ry=\"4\" stroke=\"#72e8f2\" stroke-width=\"1.2\"/><line x1=\"3\" y1=\"23\" x2=\"25\" y2=\"23\" stroke=\"rgba(245,166,75,0.7)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":145412,"gzipBytes":39874,"brotliBytes":33695,"exists":true}},{"id":"borealis","order":11,"tier":"archive","era":"ARCHIVE · PROTOTYPE","title":"BOREALIS","shortTitle":"Borealis","subtitle":"Endless Aurora & Obsidian Fjord","path":"legacy/borealis.html","downloadName":"borealis.html","pipeline":"Standalone Legacy Raymarch","description":"The original prototype that sparked HDBrowser: volumetric curtains of aurora borealis shimmering across a glassy obsidian fjord with procedural Arctic ambient audio.","accentCSS":"#52f2b0","presetCount":8,"palettes":[{"id":"emerald","name":"Aurora","swatch":"linear-gradient(90deg,#041016 0%,#0f5c4a 55%,#52f2b0 100%)"}],"events":[],"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><path d=\"M3 16 Q9 6 15 13 T25 8\" stroke=\"#52f2b0\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><path d=\"M3 20 Q10 12 16 17 T25 13\" stroke=\"rgba(114,232,242,0.55)\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"2\" y1=\"23\" x2=\"26\" y2=\"23\" stroke=\"rgba(242,236,226,0.35)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":112273,"gzipBytes":31156,"brotliBytes":26814,"exists":true}}],"builtAt":"2026-12-31","flagshipTotals":{"rawBytes":964044,"gzipBytes":263371,"brotliBytes":215152}};
+window.__HD_CATALOG__ = {"siteTitle":"HDBrowser","siteTagline":"Zero-Dependency Procedural WebGL 2 Worlds","repoUrl":"https://github.com/JoThurst/HDBrowser","pagesUrl":"https://jothurst.github.io/HDBrowser/","defaultStageWorld":"event-horizon","storyMode":{"enabled":false,"title":"The Long Meridian","subtitle":"A Chronicle in Three Epochs","href":"story.html","status":"coming-soon","span":"2049 CE → 412,000 AG","description":"A branching Dune × Foundation × Blade Runner chronicle spanning 400,000 years of human history—actively directing camera presets, palettes, weather surges, and relativistic physics across all three live WebGL 2 worlds.","stats":{"rawBytes":0,"gzipBytes":0,"brotliBytes":0,"exists":false}},"worlds":[{"id":"br2049","order":2,"tier":"flagship","era":"EPOCH I · 2049 CE","title":"BLADE RUNNER 2049","shortTitle":"BR2049","subtitle":"Endless Rain Boulevard","path":"br2049.html","downloadName":"br2049.html","pipeline":"2D DDA Raymarch + Deferred Volumetrics","description":"An endless brutalist rain canyon with parallax interior windows, wet asphalt puddle reflections, holo-signage atlases, armored dirigible flyovers, storm lightning, and synthesized Vangelis-inspired Web Audio.","highlights":["32-block seamless 1024 m loop","1024² procedural PBR & signage atlases","Volumetric blimp cones & delayed thunder"],"accentCSS":"#f5a64b","accentCoolCSS":"#4fd6e8","defaultPalette":"rain","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Boulevard Walk"},{"key":"2","idx":"02","name":"Puddle Mirror"},{"key":"3","idx":"03","name":"Alleyway Market"},{"key":"4","idx":"04","name":"Megatower Spire"},{"key":"5","idx":"05","name":"Skybridge Overlook"},{"key":"6","idx":"06","name":"Hologram Plaza"},{"key":"7","idx":"07","name":"Spinner Lane"},{"key":"8","idx":"08","name":"Anamorphic Tele"},{"key":"9","idx":"09","name":"Rain Watch"},{"key":"0","idx":"00","name":"Endless Patrol"}],"palettes":[{"id":"rain","name":"2049 Rain","swatch":"linear-gradient(90deg,#0f1d28 0%,#2b6274 52%,#f5a64b 100%)","accentCSS":"#f5a64b"},{"id":"vegas","name":"Vegas Dust","swatch":"linear-gradient(90deg,#2a0d04 0%,#b84b14 54%,#ffb24d 100%)","accentCSS":"#ff9436"},{"id":"wallace","name":"Wallace Gold","swatch":"linear-gradient(90deg,#0c0906 0%,#6e4d20 55%,#f0c167 100%)","accentCSS":"#f0c167"},{"id":"chinatown","name":"Chinatown","swatch":"linear-gradient(90deg,#081c18 0%,#129876 50%,#ff2e4c 100%)","accentCSS":"#ff425e"},{"id":"blackout","name":"Blackout 2022","swatch":"linear-gradient(90deg,#06070a 0%,#394452 55%,#c8d6e6 100%)","accentCSS":"#c8d6e6"}],"events":[{"id":"flyby","label":"Spinner Flyby"},{"id":"lightning","label":"Storm Lightning"}],"sampleCaption":{"text":"THE RAIN REMEMBERED WHAT THE ARCHIVE BURNED.","sub":"EPOCH I · 2049 CE · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><polygon points=\"14,3 25,23 3,23\" stroke=\"rgba(242,236,226,0.4)\" stroke-width=\"1.2\"/><polygon points=\"14,8 21,23 7,23\" fill=\"rgba(245,166,75,0.18)\" stroke=\"#f5a64b\" stroke-width=\"1.2\"/><line x1=\"14\" y1=\"8\" x2=\"14\" y2=\"23\" stroke=\"#4fd6e8\" stroke-width=\"1\" opacity=\"0.85\"/><line x1=\"9\" y1=\"18\" x2=\"19\" y2=\"18\" stroke=\"rgba(242,236,226,0.75)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":500917,"gzipBytes":133516,"brotliBytes":106013,"exists":true}},{"id":"ochre-citadel","order":3,"tier":"flagship","era":"EPOCH II · 10,191 AG","title":"OCHRE CITADEL","shortTitle":"Ochre Citadel","subtitle":"Monumental Architectural Desert","path":"dist/ochre-citadel.html","downloadName":"ochre-citadel.html","pipeline":"Deferred HDEngine + Half-Res GTAO","description":"Brutalist sandstone causeways spanning eight monumental desert districts, four overhead spans, wind-rippled quartz dunes, winged skimmers, volumetric dust shafts, and resonant canyon horn synthesis.","highlights":["8 architectural districts · 16 elevations","Deferred GTAO + YCoCg TAA + HDR Bloom","Procedural ochre limestone & basalt PBR"],"accentCSS":"#e8a85a","accentCoolCSS":"#7ba6c7","defaultPalette":"amber","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Grand Causeway"},{"key":"2","idx":"02","name":"Terrace Walk"},{"key":"3","idx":"03","name":"Colonnade Shade"},{"key":"4","idx":"04","name":"Bastion Crest"},{"key":"5","idx":"05","name":"Skimmer Flight"},{"key":"6","idx":"06","name":"Portal Monolith"},{"key":"7","idx":"07","name":"Heat Horizon"},{"key":"8","idx":"08","name":"Telephoto Ridge"},{"key":"9","idx":"09","name":"Still Courtyard"},{"key":"0","idx":"00","name":"Dune Drift"}],"palettes":[{"id":"noon","name":"High Noon","swatch":"linear-gradient(90deg,#233246 0%,#b8864e 55%,#f4d8a6 100%)","accentCSS":"#e8a85a"},{"id":"amber","name":"Low Gold","swatch":"linear-gradient(90deg,#1a1426 0%,#9e441c 55%,#ffb254 100%)","accentCSS":"#f08b3e"},{"id":"squall","name":"Dust Squall","swatch":"linear-gradient(90deg,#2c1206 0%,#8f4416 55%,#de8e3e 100%)","accentCSS":"#e88d3a"},{"id":"twilight","name":"Twin Moons","swatch":"linear-gradient(90deg,#050914 0%,#1a2e4d 55%,#8db4dc 100%)","accentCSS":"#8cb8e8"},{"id":"overcast","name":"Mineral Haze","swatch":"linear-gradient(90deg,#1f242a 0%,#66635c 55%,#bfb9ae 100%)","accentCSS":"#c8c0b2"}],"events":[{"id":"storm","label":"Dust Wall Surge"},{"id":"horn","label":"Citadel Horn"}],"sampleCaption":{"text":"EMPIRES OUTLIVE THEIR FOUNDERS; STONE OUTLIVES BOTH.","sub":"EPOCH II · 10,191 AG · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><polygon points=\"3,24 9,5 19,5 25,24\" stroke=\"rgba(242,236,226,0.45)\" stroke-width=\"1.2\"/><polygon points=\"10,24 12.5,11 15.5,11 18,24\" fill=\"rgba(232,164,84,0.22)\" stroke=\"#e8a454\" stroke-width=\"1.2\"/><line x1=\"2\" y1=\"24\" x2=\"26\" y2=\"24\" stroke=\"rgba(242,236,226,0.75)\" stroke-width=\"1.2\"/><circle cx=\"14\" cy=\"7.5\" r=\"1.4\" fill=\"#ffd494\"/></svg>","stats":{"rawBytes":238280,"gzipBytes":64962,"brotliBytes":54174,"exists":true}},{"id":"event-horizon","order":1,"tier":"flagship","era":"EPOCH III · 412,000 AG","title":"EVENT HORIZON","shortTitle":"Event Horizon","subtitle":"Relativistic Singularity & Accretion Disk","path":"dist/event-horizon.html","downloadName":"event-horizon.html","pipeline":"Single-Pass Kerr Geodesic + 64³ MHD","description":"Curved 3D null geodesic black hole renderer with frame-dragging Kerr spin coupling, asymmetric D-shadow, dual-order photon sub-rings, hardware-filtered 3D MHD plasma ropes, and Einstein-lensed galaxies.","highlights":["Real-time spin (a*) & lensing curvature","64³ procedural 3D MHD turbulence volume","10 spectral palettes · relativistic audio"],"accentCSS":"#f5a64b","accentCoolCSS":"#8ec8ff","defaultPalette":"gold","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Equatorial Drift"},{"key":"2","idx":"02","name":"Edge-On Razor"},{"key":"3","idx":"03","name":"Inner Rim"},{"key":"4","idx":"04","name":"Einstein Arc"},{"key":"5","idx":"05","name":"Polar Abyss"},{"key":"6","idx":"06","name":"Doppler Approach"},{"key":"7","idx":"07","name":"Far Drift"},{"key":"8","idx":"08","name":"Telephoto Lens"},{"key":"9","idx":"09","name":"Still Horizon"},{"key":"0","idx":"00","name":"Lensed Sweep"}],"palettes":[{"id":"gold","name":"Accretion Gold","swatch":"linear-gradient(90deg,#080504 0%,#a84c14 48%,#ffbe68 82%,#fff5e0 100%)","accentCSS":"#f5a64b"},{"id":"blue","name":"Quasar Blue","swatch":"linear-gradient(90deg,#030712 0%,#144c8c 48%,#62beff 82%,#e8f8ff 100%)","accentCSS":"#5cc4ff"},{"id":"crimson","name":"Redshift","swatch":"linear-gradient(90deg,#090204 0%,#78121c 48%,#e84824 82%,#ffd0a2 100%)","accentCSS":"#f05a3c"},{"id":"violet","name":"Deep Nebula","swatch":"linear-gradient(90deg,#06030d 0%,#3e1862 48%,#7d42c8 78%,#a6f4ff 100%)","accentCSS":"#b078ff"},{"id":"emerald","name":"Emerald Pulsar","swatch":"linear-gradient(90deg,#020a09 0%,#0b5a46 48%,#22c48c 80%,#e0fff4 100%)","accentCSS":"#38d8a0"},{"id":"pale","name":"White Dwarf","swatch":"linear-gradient(90deg,#050608 0%,#565c66 50%,#cbd2dc 82%,#ffffff 100%)","accentCSS":"#d6dde8"},{"id":"solar","name":"Solar Corona","swatch":"linear-gradient(90deg,#090501 0%,#542e04 45%,#f5a814 78%,#fffbe6 100%)","accentCSS":"#ffbf2e"},{"id":"rose","name":"Rose Supernova","swatch":"linear-gradient(90deg,#06040e 0%,#68243a 48%,#de7476 80%,#fceddf 100%)","accentCSS":"#ee888a"},{"id":"ultra","name":"Void UV","swatch":"linear-gradient(90deg,#03030c 0%,#1a2072 48%,#5c68f2 80%,#edf0ff 100%)","accentCSS":"#7a88ff"},{"id":"infrared","name":"Infrared Dust","swatch":"linear-gradient(90deg,#080504 0%,#461e12 46%,#b86234 80%,#f6ead4 100%)","accentCSS":"#c97648"}],"events":[{"id":"flare","label":"Relativistic Flare"},{"id":"pulse","label":"Gravity Wave Pulse"}],"sampleCaption":{"text":"AT THE PHOTON RING, TOMORROW IS ALREADY MEMORY.","sub":"EPOCH III · 412,000 AG · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"14\" cy=\"14\" r=\"5.6\" fill=\"#040508\" stroke=\"rgba(255,224,172,0.85)\" stroke-width=\"1.2\"/><ellipse cx=\"14\" cy=\"14\" rx=\"12.2\" ry=\"3.3\" transform=\"rotate(-14 14 14)\" stroke=\"#f5a64b\" stroke-width=\"1.35\"/><path d=\"M7.6 12.2 A6.8 6.8 0 0 1 20.4 11.4\" stroke=\"rgba(255,240,210,0.62)\" stroke-width=\"1.05\" stroke-linecap=\"round\"/><path d=\"M8.6 16.8 A6.4 6.4 0 0 0 19.6 16.4\" stroke=\"rgba(245,166,75,0.48)\" stroke-width=\"0.95\" stroke-linecap=\"round\"/></svg>","stats":{"rawBytes":181663,"gzipBytes":51640,"brotliBytes":43344,"exists":true}},{"id":"sandbox","order":10,"tier":"archive","era":"TEMPLATE · CORE v1","title":"SANDBOX","shortTitle":"Sandbox","subtitle":"HDEngine Core Proof World","path":"dist/sandbox.html","downloadName":"sandbox.html","pipeline":"Single-Pass HDEngine Template","description":"Minimal reference world validating the shared HDEngine core: adaptive 4K-capped scaling, HDR/LDR fallback, YCoCg TAA, auto-focus DOF, bloom pyramid, ACES filmic composite, and declarative manifest HUD.","accentCSS":"#72e8f2","presetCount":4,"palettes":[{"id":"dusk","name":"Dusk","swatch":"linear-gradient(90deg,#09121e 0%,#284c68 55%,#f2a65a 100%)"},{"id":"amber","name":"Amber","swatch":"linear-gradient(90deg,#240e04 0%,#9e4816 55%,#ffbe64 100%)"},{"id":"glacier","name":"Glacier","swatch":"linear-gradient(90deg,#07161e 0%,#28697c 55%,#a8f0ff 100%)"}],"events":[{"id":"pulse","label":"Light Pulse"}],"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><rect x=\"11\" y=\"4\" width=\"6\" height=\"19\" rx=\"1\" stroke=\"rgba(242,236,226,0.65)\" stroke-width=\"1.2\"/><ellipse cx=\"14\" cy=\"14\" rx=\"11\" ry=\"4\" stroke=\"#72e8f2\" stroke-width=\"1.2\"/><line x1=\"3\" y1=\"23\" x2=\"25\" y2=\"23\" stroke=\"rgba(245,166,75,0.7)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":138172,"gzipBytes":38839,"brotliBytes":32786,"exists":true}},{"id":"borealis","order":11,"tier":"archive","era":"ARCHIVE · PROTOTYPE","title":"BOREALIS","shortTitle":"Borealis","subtitle":"Endless Aurora & Obsidian Fjord","path":"legacy/borealis.html","downloadName":"borealis.html","pipeline":"Standalone Legacy Raymarch","description":"The original prototype that sparked HDBrowser: volumetric curtains of aurora borealis shimmering across a glassy obsidian fjord with procedural Arctic ambient audio.","accentCSS":"#52f2b0","presetCount":8,"palettes":[{"id":"emerald","name":"Aurora","swatch":"linear-gradient(90deg,#041016 0%,#0f5c4a 55%,#52f2b0 100%)"}],"events":[],"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><path d=\"M3 16 Q9 6 15 13 T25 8\" stroke=\"#52f2b0\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><path d=\"M3 20 Q10 12 16 17 T25 13\" stroke=\"rgba(114,232,242,0.55)\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"2\" y1=\"23\" x2=\"26\" y2=\"23\" stroke=\"rgba(242,236,226,0.35)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":112273,"gzipBytes":31156,"brotliBytes":26814,"exists":true}}],"builtAt":"2026-12-31","flagshipTotals":{"rawBytes":920860,"gzipBytes":250118,"brotliBytes":203531}};
 </script>
 <script>
 (() => {
-  'use strict';
-
-  const catalog = window.__HD_CATALOG__ || { worlds: [], flagshipTotals: {} };
-  const worlds = catalog.worlds || [];
-  const flagships = worlds.filter((w) => w.tier === 'flagship').sort((a, b) => (a.order || 99) - (b.order || 99));
-  const archives = worlds.filter((w) => w.tier !== 'flagship').sort((a, b) => (a.order || 99) - (b.order || 99));
-
-  const $ = (id) => document.getElementById(id);
-  const stageFrame = $('stageFrame');
-  const stageSection = $('stage');
-  const liveDot = $('liveDot');
-  const liveText = $('liveText');
-  const heroEyebrow = $('heroEyebrow');
-  const heroTitle = $('heroTitle');
-  const heroSub = $('heroSub');
-  const heroSpec = $('heroSpec');
-  const heroLaunchBtn = $('heroLaunchBtn');
-  const heroStoryBtn = $('heroStoryBtn');
-  const dirWorlds = $('dirWorlds');
-  const dirPalettes = $('dirPalettes');
-  const dirPresetLbl = $('dirPresetLbl');
-  const dirEventBtn = $('dirEventBtn');
-  const dirEventLbl = $('dirEventLbl');
-  const dirCaptionBtn = $('dirCaptionBtn');
-  const dirOrbitBtn = $('dirOrbitBtn');
-  const dirHint = $('dirHint');
-  const dirGazeBtn = $('dirGazeBtn');
-
-  let activeWorld = flagships.find((w) => w.id === catalog.defaultStageWorld) || flagships[0];
-  let activePaletteId = activeWorld ? activeWorld.defaultPalette : null;
-  let activePresetIdx = 0;
-  let cmdSeq = 1;
-  let stageReady = false;
-  let stageInView = true;
-  let captionShown = false;
-  let eventCycle = 0;
-  let fpsPollTimer = null;
-  let loadTimeout = null;
-  let loadTickTimer = null;
-  let loadStartAt = 0;
-  let toastTimer = null;
-  const selectedCardPal = new Map();
-
-  const stageLoader = $('stageLoader');
-  const slLabel = $('slLabel');
-  const slPct = $('slPct');
-  const slElapsed = $('slElapsed');
-  const slFill = $('slFill');
-
-  function startStageLoader(worldTitle) {
-    loadStartAt = performance.now();
-    if (slLabel) slLabel.textContent = `Fetching ${worldTitle}…`;
-    if (slPct) slPct.textContent = '2%';
-    if (slElapsed) slElapsed.textContent = '0.0s';
-    if (slFill) slFill.style.width = '2%';
-    if (stageLoader) stageLoader.classList.add('show');
-    if (loadTickTimer) clearInterval(loadTickTimer);
-    loadTickTimer = setInterval(() => {
-      if (stageReady) { clearInterval(loadTickTimer); loadTickTimer = null; return; }
-      const sec = ((performance.now() - loadStartAt) / 1000).toFixed(1);
-      if (slElapsed) slElapsed.textContent = `${sec}s`;
-    }, 100);
-  }
-
-  function updateStageLoader(pct, label) {
-    const c = Math.max(0, Math.min(100, Math.round(pct)));
-    if (slFill) slFill.style.width = `${c}%`;
-    if (slPct) slPct.textContent = `${c}%`;
-    if (label && slLabel) slLabel.textContent = label;
-    if (slElapsed) slElapsed.textContent = `${((performance.now() - loadStartAt) / 1000).toFixed(1)}s`;
-    setLiveStatus('boot', `BOOTING ${c}%`);
-  }
-
-  function stopStageLoader() {
-    if (loadTickTimer) { clearInterval(loadTickTimer); loadTickTimer = null; }
-    if (slFill) slFill.style.width = '100%';
-    if (slPct) slPct.textContent = '100%';
-    if (stageLoader) stageLoader.classList.remove('show');
-  }
-
-  function fmtKB(bytes) {
-    if (!bytes) return '—';
-    return `${(bytes / 1024).toFixed(bytes >= 100 * 1024 ? 0 : 1)} KB`;
-  }
-
-  function showToast(msg, ms = 1800) {
-    const el = $('hubToast');
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.add('show');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), ms);
-  }
-
-  function setStageAccent(hex) {
-    if (!hex) return;
-    document.documentElement.style.setProperty('--stage-accent', hex);
-    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-    if (m) {
-      const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
-      document.documentElement.style.setProperty('--stage-accent-soft', `rgba(${r},${g},${b},0.16)`);
-    }
-  }
-
-  function sendCmd(action, payload = {}) {
-    if (!stageFrame || !stageFrame.contentWindow) return;
-    try {
-      stageFrame.contentWindow.postMessage({
-        ns: 'hdengine',
-        type: 'cmd',
-        id: cmdSeq++,
-        action,
-        payload
-      }, '*');
-    } catch (_) {}
-  }
-
-  function setLiveStatus(mode, text) {
-    liveDot.className = 'live-dot' + (mode === 'ok' ? ' ok' : mode === 'off' ? ' off' : '');
-    liveText.textContent = text;
-  }
-
-  function getPreviewScale() {
-    const budget = window.innerWidth <= 760 ? 420_000 : 1_150_000;
-    const area = Math.max(1, window.innerWidth * window.innerHeight);
-    return Number(Math.max(0.45, Math.min(0.85, Math.sqrt(budget / area))).toFixed(2));
-  }
-
-  function setOrbitMode(on) {
-    const active = Boolean(on);
-    stageSection.classList.toggle('orbiting', active);
-    if (dirOrbitBtn) {
-      dirOrbitBtn.classList.toggle('active', active);
-      dirOrbitBtn.textContent = active ? 'Unlock Scroll' : 'Orbit';
-    }
-    if (dirHint) {
-      dirHint.innerHTML = active
-        ? 'Orbit active &middot; drag/wheel controls 3D view &middot; press <strong>Esc</strong> or click <strong>Unlock Scroll</strong> to scroll page'
-        : 'Scroll freely &middot; click <strong>Orbit</strong> to drag/zoom 3D view &middot; 1 active WebGL 2 context';
-    }
-  }
-
-  function updateHeroCopy() {
-    if (!activeWorld) return;
-    heroEyebrow.textContent = activeWorld.era || activeWorld.pipeline;
-    heroTitle.textContent = activeWorld.title;
-    heroSub.textContent = activeWorld.subtitle;
-    const raw = fmtKB(activeWorld.stats && activeWorld.stats.rawBytes);
-    const gz = fmtKB(activeWorld.stats && activeWorld.stats.gzipBytes);
-    heroSpec.textContent = `${activeWorld.pipeline} · ${raw} raw / ${gz} gzip · ${activeWorld.presetCount || 0} views`;
-    const launchQuery = activePaletteId ? `?palette=${encodeURIComponent(activePaletteId)}` : '';
-    heroLaunchBtn.href = `${activeWorld.path}${launchQuery}`;
-
-    const pal = (activeWorld.palettes || []).find((p) => p.id === activePaletteId) || (activeWorld.palettes || [])[0];
-    setStageAccent((pal && pal.accentCSS) || activeWorld.accentCSS);
-
-    document.querySelectorAll('.world-card').forEach((c) => {
-      c.classList.toggle('is-stage', c.dataset.worldId === activeWorld.id);
-    });
-  }
-
-  function renderDirectorBar() {
-    if (!activeWorld) return;
-    // Worlds
-    dirWorlds.innerHTML = '';
-    flagships.forEach((w, idx) => {
-      const btn = document.createElement('button');
-      btn.className = 'dir-world-btn' + (w.id === activeWorld.id ? ' active' : '');
-      const num = document.createElement('span');
-      num.className = 'dir-num';
-      num.textContent = String(idx + 1).padStart(2, '0');
-      btn.appendChild(num);
-      btn.appendChild(document.createTextNode(w.shortTitle || w.title));
-      btn.addEventListener('click', () => loadStageWorld(w.id, w.defaultPalette));
-      dirWorlds.appendChild(btn);
-    });
-
-    // Palettes (show up to 6 on mobile cleanly, all on desktop)
-    dirPalettes.innerHTML = '';
-    const pals = activeWorld.palettes || [];
-    const maxPals = window.innerWidth <= 760 ? Math.min(5, pals.length) : pals.length;
-    pals.slice(0, maxPals).forEach((pal) => {
-      const b = document.createElement('button');
-      b.className = 'dir-pal-dot' + (pal.id === activePaletteId ? ' active' : '');
-      b.style.background = pal.swatch;
-      b.title = `Palette: ${pal.name}`;
-      b.setAttribute('aria-label', `Switch palette to ${pal.name}`);
-      b.addEventListener('click', () => {
-        activePaletteId = pal.id;
-        sendCmd('setPalette', { value: pal.id, silent: true });
-        dirPalettes.querySelectorAll('.dir-pal-dot').forEach((x) => x.classList.remove('active'));
-        b.classList.add('active');
-        updateHeroCopy();
-      });
-      dirPalettes.appendChild(b);
-    });
-
-    // Preset label
-    const presets = activeWorld.presets || [];
-    const pr = presets[activePresetIdx] || presets[0];
-    if (pr) dirPresetLbl.textContent = `${pr.idx} · ${pr.name}`;
-
-    // Signature event label
-    const evs = activeWorld.events || [];
-    const ev = evs[eventCycle % Math.max(1, evs.length)];
-    dirEventLbl.textContent = ev ? ev.label : 'Event';
-    dirEventBtn.style.display = evs.length ? '' : 'none';
-  }
-
-  function loadStageWorld(worldId, paletteOverride) {
-    const next = flagships.find((w) => w.id === worldId);
-    if (!next) return;
-    activeWorld = next;
-    activePaletteId = paletteOverride || next.defaultPalette || (next.palettes && next.palettes[0] && next.palettes[0].id);
-    const presets = next.presets || [];
-    const defKey = String(next.defaultPreset || '1');
-    activePresetIdx = Math.max(0, presets.findIndex((p) => p.key === defKey));
-    captionShown = false;
-    dirCaptionBtn.classList.remove('active');
-    setOrbitMode(false);
-    stageReady = false;
-
-    stageFrame.classList.remove('ready');
-    $('stageFallback').classList.remove('show');
-    setLiveStatus('boot', `LOADING ${(next.shortTitle || next.title).toUpperCase()}`);
-    startStageLoader(next.shortTitle || next.title);
-    updateHeroCopy();
-    renderDirectorBar();
-
-    if (loadTimeout) clearTimeout(loadTimeout);
-    const params = new URLSearchParams({
-      embed: '1',
-      hud: '0',
-      audio: '0',
-      scale: String(getPreviewScale())
-    });
-    if (activePaletteId) params.set('palette', activePaletteId);
-    if (next.defaultPreset) params.set('preset', String(next.defaultPreset));
-
-    // Cleanly reset frame src before loading next world so only 1 WebGL context exists
-    stageFrame.src = 'about:blank';
-    requestAnimationFrame(() => {
-      stageFrame.src = `${next.path}?${params.toString()}`;
-    });
-
-    loadTimeout = setTimeout(() => {
-      if (!stageReady) {
-        if (slLabel) slLabel.textContent = 'Still compiling on GPU — you can also browse below';
-        setLiveStatus('off', 'STILL COMPILING…');
-      }
-    }, 18000);
-  }
-
-  function syncPauseState() {
-    if (!stageReady) return;
-    const shouldPause = document.hidden || !stageInView;
-    sendCmd('setParam', { key: 'paused', value: shouldPause });
-    if (shouldPause) setLiveStatus('boot', 'STAGE PAUSED');
-    else sendCmd('getState');
-  }
-
-  window.addEventListener('message', (e) => {
-    const msg = e && e.data;
-    if (!msg || msg.ns !== 'hdengine') return;
-    if (e.source !== stageFrame.contentWindow) return;
-
-    if (msg.type === 'event' && msg.topic === 'bootProgress') {
-      const p = msg.payload || {};
-      updateStageLoader(p.pct != null ? p.pct : 0, p.label || 'Compiling GPU shaders…');
-    } else if (msg.type === 'event' && msg.topic === 'ready') {
-      stageReady = true;
-      if (loadTimeout) { clearTimeout(loadTimeout); loadTimeout = null; }
-      stopStageLoader();
-      stageFrame.classList.add('ready');
-      const hdr = msg.payload && msg.payload.useHDR ? 'HDR' : 'LDR';
-      setLiveStatus('ok', `LIVE · ${hdr}`);
-      syncPauseState();
-      if (fpsPollTimer) clearInterval(fpsPollTimer);
-      fpsPollTimer = setInterval(() => {
-        if (stageReady && stageInView && !document.hidden) sendCmd('getState');
-      }, 1500);
-    } else if (msg.type === 'reply' && msg.ok && msg.data && typeof msg.data.fps === 'number') {
-      if (stageInView && !document.hidden) {
-        const mode = msg.data.useHDR ? 'HDR' : 'LDR';
-        const fps = msg.data.fps > 0 ? `${msg.data.fps} FPS` : '-- FPS';
-        setLiveStatus('ok', `LIVE · ${fps} · ${mode}`);
-      }
-    }
-  });
-
-  // Preset steppers
-  function stepPreset(delta) {
-    if (!activeWorld) return;
-    const presets = activeWorld.presets || [];
-    if (!presets.length) return;
-    activePresetIdx = (activePresetIdx + delta + presets.length) % presets.length;
-    const pr = presets[activePresetIdx];
-    dirPresetLbl.textContent = `${pr.idx} · ${pr.name}`;
-    sendCmd('setPreset', { value: pr.key, silent: true });
-  }
-  $('dirPrevPreset').addEventListener('click', () => stepPreset(-1));
-  $('dirNextPreset').addEventListener('click', () => stepPreset(1));
-
-  // Signature event trigger
-  dirEventBtn.addEventListener('click', () => {
-    if (!activeWorld || !(activeWorld.events || []).length) return;
-    const evs = activeWorld.events;
-    const ev = evs[eventCycle % evs.length];
-    eventCycle++;
-    sendCmd('trigger', { eventId: ev.id, silent: true, noCaption: false });
-    const nextEv = evs[eventCycle % evs.length];
-    dirEventLbl.textContent = nextEv.label;
-    showToast(`Triggered: ${ev.label}`);
-  });
-
-  // Caption demo
-  dirCaptionBtn.addEventListener('click', () => {
-    if (!activeWorld) return;
-    captionShown = !captionShown;
-    dirCaptionBtn.classList.toggle('active', captionShown);
-    if (captionShown && activeWorld.sampleCaption) {
-      stageSection.classList.add('gazing');
-      dirGazeBtn.classList.add('active');
-      dirGazeBtn.textContent = 'UI';
-      sendCmd('setCaption', {
-        text: activeWorld.sampleCaption.text,
-        sub: activeWorld.sampleCaption.sub,
-        durationMs: 0
-      });
-      showToast('Caption pushed via HDEngine.setCaption()');
-    } else {
-      sendCmd('clearCaption');
-      stageSection.classList.remove('gazing');
-      dirGazeBtn.classList.remove('active');
-      dirGazeBtn.textContent = 'Gaze';
-    }
-  });
-
-  // Orbit / unlock scroll toggle (prevents iframe from hijacking page wheel scroll)
-  if (dirOrbitBtn) {
-    dirOrbitBtn.addEventListener('click', () => {
-      const next = !stageSection.classList.contains('orbiting');
-      setOrbitMode(next);
-      showToast(next ? '3D orbit enabled — Esc to unlock scroll' : 'Page scrolling unlocked');
-    });
-  }
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && stageSection.classList.contains('orbiting')) {
-      setOrbitMode(false);
-      showToast('Page scrolling unlocked');
-    }
-  });
-
-  // Gaze mode (hide hero copy)
-  dirGazeBtn.addEventListener('click', () => {
-    const on = stageSection.classList.toggle('gazing');
-    dirGazeBtn.classList.toggle('active', on);
-    dirGazeBtn.textContent = on ? 'UI' : 'Gaze';
-  });
-
-  // Render footprint summary
-  function renderFootprint() {
-    const t = catalog.flagshipTotals || {};
-    const strip = $('footprintStrip');
-    strip.innerHTML = '';
-    [
-      { val: fmtKB(t.rawBytes), lbl: 'All 3 Raw' },
-      { val: fmtKB(t.gzipBytes), lbl: 'All 3 Gzip' },
-      { val: fmtKB(t.brotliBytes), lbl: 'All 3 Brotli' }
-    ].forEach((item) => {
-      const d = document.createElement('div');
-      d.className = 'fp-item';
-      const v = document.createElement('span');
-      v.className = 'fp-val';
-      v.textContent = item.val;
-      const l = document.createElement('span');
-      l.className = 'fp-lbl';
-      l.textContent = item.lbl;
-      d.appendChild(v); d.appendChild(l);
-      strip.appendChild(d);
-    });
-  }
-
-  function copyText(text, okMsg) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
-    } else {
-      fallbackCopy(text, okMsg);
-    }
-  }
-  function fallbackCopy(text, okMsg) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); showToast(okMsg); } catch (_) { showToast('Copy blocked'); }
-    ta.remove();
-  }
-
-  // Render flagship gallery cards
-  function renderFlagships() {
-    const grid = $('flagshipGrid');
-    grid.innerHTML = '';
-    flagships.forEach((w) => {
-      const card = document.createElement('article');
-      card.className = 'world-card' + (activeWorld && activeWorld.id === w.id ? ' is-stage' : '');
-      card.dataset.worldId = w.id;
-
-      const banner = document.createElement('div');
-      banner.className = 'card-banner';
-      const defPal = (w.palettes || []).find((p) => p.id === w.defaultPalette) || (w.palettes || [])[0];
-      banner.style.background = (defPal && defPal.swatch) || w.accentCSS;
-      card.appendChild(banner);
-
-      const body = document.createElement('div');
-      body.className = 'card-body';
-
-      const top = document.createElement('div');
-      top.className = 'card-top';
-      const mw = document.createElement('div');
-      mw.className = 'card-mark-wrap';
-      const mk = document.createElement('div');
-      mk.className = 'card-mark';
-      mk.innerHTML = w.svgMark || '';
-      const titles = document.createElement('div');
-      const era = document.createElement('div');
-      era.className = 'card-era';
-      era.textContent = w.era || '';
-      const tt = document.createElement('h3');
-      tt.className = 'card-title';
-      tt.textContent = w.title;
-      const sub = document.createElement('div');
-      sub.className = 'card-sub';
-      sub.textContent = w.subtitle;
-      titles.appendChild(era); titles.appendChild(tt); titles.appendChild(sub);
-      mw.appendChild(mk); mw.appendChild(titles);
-
-      const sz = document.createElement('div');
-      sz.className = 'size-pill';
-      sz.textContent = fmtKB(w.stats && w.stats.rawBytes);
-      const gz = document.createElement('small');
-      gz.textContent = `${fmtKB(w.stats && w.stats.gzipBytes)} gz`;
-      sz.appendChild(gz);
-      top.appendChild(mw); top.appendChild(sz);
-      body.appendChild(top);
-
-      const pipe = document.createElement('div');
-      pipe.className = 'pipeline-badge';
-      pipe.textContent = w.pipeline;
-      body.appendChild(pipe);
-
-      const desc = document.createElement('p');
-      desc.className = 'card-desc';
-      desc.textContent = w.description;
-      body.appendChild(desc);
-
-      if (w.highlights && w.highlights.length) {
-        const ul = document.createElement('ul');
-        ul.className = 'card-highlights';
-        w.highlights.forEach((h) => {
-          const li = document.createElement('li');
-          li.textContent = h;
-          ul.appendChild(li);
-        });
-        body.appendChild(ul);
-      }
-
-      const palRow = document.createElement('div');
-      palRow.className = 'card-palettes';
-      const launchLink = document.createElement('a');
-      selectedCardPal.set(w.id, w.defaultPalette);
-      (w.palettes || []).forEach((p) => {
-        const dot = document.createElement('button');
-        dot.className = 'pal-chip' + (p.id === w.defaultPalette ? ' active' : '');
-        dot.style.background = p.swatch;
-        dot.title = `${p.name} (click to preview)`;
-        dot.setAttribute('aria-label', `${w.title} palette ${p.name}`);
-        dot.addEventListener('click', () => {
-          selectedCardPal.set(w.id, p.id);
-          palRow.querySelectorAll('.pal-chip').forEach((x) => x.classList.remove('active'));
-          dot.classList.add('active');
-          banner.style.background = p.swatch;
-          launchLink.href = `${w.path}?palette=${encodeURIComponent(p.id)}`;
-          if (activeWorld && activeWorld.id === w.id) {
-            activePaletteId = p.id;
-            sendCmd('setPalette', { value: p.id, silent: true });
-            updateHeroCopy();
-            renderDirectorBar();
-          }
-        });
-        palRow.appendChild(dot);
-      });
-      body.appendChild(palRow);
-
-      const actions = document.createElement('div');
-      actions.className = 'card-actions';
-
-      launchLink.className = 'c-btn primary';
-      launchLink.href = `${w.path}?palette=${encodeURIComponent(w.defaultPalette)}`;
-      launchLink.innerHTML = '<span>Launch</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
-
-      const previewBtn = document.createElement('button');
-      previewBtn.className = 'c-btn';
-      previewBtn.textContent = 'Preview Stage';
-      previewBtn.addEventListener('click', () => {
-        const palId = selectedCardPal.get(w.id) || w.defaultPalette;
-        loadStageWorld(w.id, palId);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-
-      const dlLink = document.createElement('a');
-      dlLink.className = 'c-btn';
-      dlLink.href = w.path;
-      dlLink.download = w.downloadName || `${w.id}.html`;
-      dlLink.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download</span>';
-
-      const embedBtn = document.createElement('button');
-      embedBtn.className = 'c-btn';
-      embedBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>Copy Embed</span>';
-      embedBtn.addEventListener('click', () => {
-        const base = (catalog.pagesUrl || '').replace(/\/?$/, '/');
-        const palId = selectedCardPal.get(w.id) || w.defaultPalette;
-        const embedSrc = `${base}${w.path}?embed=1&hud=0&palette=${palId}`;
-        const openTag = '<' + 'iframe';
-        const closeTag = '</' + 'iframe>';
-        const snippet = `${openTag} src="${embedSrc}" width="960" height="540" style="border:0;border-radius:12px" allow="fullscreen; autoplay" loading="lazy">${closeTag}`;
-        copyText(snippet, `Copied ${w.shortTitle || w.title} embed snippet`);
-      });
-
-      actions.appendChild(launchLink);
-      actions.appendChild(previewBtn);
-      actions.appendChild(dlLink);
-      actions.appendChild(embedBtn);
-      body.appendChild(actions);
-
-      card.appendChild(body);
-      grid.appendChild(card);
-    });
-  }
-
-  // Render Story Mode banner (reacts automatically to catalog.storyMode.enabled!)
-  function renderStoryCard() {
-    const sm = catalog.storyMode || {};
-    const card = $('storyCard');
-    card.className = 'story-card' + (sm.enabled ? ' enabled' : '');
-    if (sm.enabled && sm.href) {
-      heroStoryBtn.style.display = 'inline-flex';
-      heroStoryBtn.href = sm.href;
-    }
-
-    const left = document.createElement('div');
-    const st = document.createElement('div');
-    st.className = 'story-status' + (sm.enabled ? ' live' : '');
-    st.textContent = sm.enabled ? 'PLAYABLE NOW · INTERACTIVE CHRONICLE' : 'NEXT CHAPTER · FEAT/STORY-MODE';
-    const h2 = document.createElement('h2');
-    h2.textContent = (sm.title || 'The Long Meridian').toUpperCase();
-    const sub = document.createElement('div');
-    sub.className = 'story-subtitle';
-    sub.textContent = sm.subtitle || 'A Chronicle in Three Epochs';
-    const p = document.createElement('p');
-    p.className = 'story-desc';
-    p.textContent = sm.description || '';
-
-    const cta = document.createElement('div');
-    cta.className = 'story-cta-row';
-    if (sm.enabled) {
-      const a = document.createElement('a');
-      a.className = 'btn-primary';
-      a.href = sm.href || 'story.html';
-      a.innerHTML = '<span>Begin the Chronicle</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
-      cta.appendChild(a);
-    } else {
-      const badge = document.createElement('span');
-      badge.className = 'btn-ghost';
-      badge.style.cursor = 'default';
-      badge.textContent = 'Coming in Story Branch';
-      cta.appendChild(badge);
-    }
-    const spanNote = document.createElement('span');
-    spanNote.className = 'story-span-note';
-    const storySize = sm.stats && sm.stats.exists ? ` · ${fmtKB(sm.stats.gzipBytes)} gz engine + prose` : '';
-    spanNote.textContent = `${sm.span || '2049 CE → 412,000 AG'}${storySize}`;
-    cta.appendChild(spanNote);
-
-    left.appendChild(st); left.appendChild(h2); left.appendChild(sub); left.appendChild(p); left.appendChild(cta);
-
-    const tl = document.createElement('div');
-    tl.className = 'epoch-timeline';
-    [
-      { date: 'EPOCH I · 2049 CE', name: 'The Rain Meridian', world: 'Blade Runner 2049 · noir memory smuggling' },
-      { date: 'EPOCH II · 10,191 AG', name: 'The Ochre Hegemony', world: 'Ochre Citadel · imperial calculus & desert storm' },
-      { date: 'EPOCH III · 412,000 AG', name: 'The Horizon Vault', world: 'Event Horizon · deep-time Kerr singularity' }
-    ].forEach((ep) => {
-      const item = document.createElement('div');
-      item.className = 'epoch-item';
-      const d = document.createElement('div'); d.className = 'epoch-date'; d.textContent = ep.date;
-      const n = document.createElement('div'); n.className = 'epoch-name'; n.textContent = ep.name;
-      const w = document.createElement('div'); w.className = 'epoch-world'; w.textContent = ep.world;
-      item.appendChild(d); item.appendChild(n); item.appendChild(w);
-      tl.appendChild(item);
-    });
-
-    card.innerHTML = '';
-    card.appendChild(left);
-    card.appendChild(tl);
-  }
-
-  function renderArchive() {
-    const grid = $('archiveGrid');
-    grid.innerHTML = '';
-    archives.forEach((w) => {
-      const card = document.createElement('article');
-      card.className = 'archive-card';
-
-      const info = document.createElement('div');
-      info.className = 'archive-info';
-      const hd = document.createElement('div');
-      hd.className = 'archive-head';
-      const iconWrap = document.createElement('span');
-      iconWrap.innerHTML = w.svgMark || '';
-      const t = document.createElement('h3');
-      t.className = 'archive-title';
-      t.textContent = w.title;
-      hd.appendChild(iconWrap); hd.appendChild(t);
-
-      const d = document.createElement('p');
-      d.className = 'archive-desc';
-      d.textContent = w.description;
-      const m = document.createElement('div');
-      m.className = 'archive-meta';
-      m.textContent = `${w.era} · ${fmtKB(w.stats && w.stats.rawBytes)} raw / ${fmtKB(w.stats && w.stats.gzipBytes)} gz`;
-
-      info.appendChild(hd); info.appendChild(d); info.appendChild(m);
-
-      const acts = document.createElement('div');
-      acts.className = 'archive-actions';
-      const launch = document.createElement('a');
-      launch.className = 'c-btn primary';
-      launch.href = w.path;
-      launch.textContent = 'Launch';
-      const dl = document.createElement('a');
-      dl.className = 'c-btn';
-      dl.href = w.path;
-      dl.download = w.downloadName || `${w.id}.html`;
-      dl.textContent = 'Download';
-      acts.appendChild(launch); acts.appendChild(dl);
-
-      card.appendChild(info); card.appendChild(acts);
-      grid.appendChild(card);
-    });
-  }
-
-  // Copy buttons in API section
-  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const el = $(btn.dataset.copyTarget);
-      if (el) copyText(el.innerText.trim(), 'Snippet copied to clipboard');
-    });
-  });
-
-  // Repo links & footer stamp
-  if (catalog.repoUrl) {
-    $('navRepoLink').href = catalog.repoUrl;
-    $('footerRepoLink').href = catalog.repoUrl;
-  }
-  $('footerStamp').textContent = catalog.builtAt ? `Catalog built ${catalog.builtAt}` : '';
-
-  // Sticky nav & IntersectionObserver stage pause hygiene
-  window.addEventListener('scroll', () => {
-    $('siteNav').classList.toggle('scrolled', window.scrollY > 36);
-  }, { passive: true });
-
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((en) => {
-        stageInView = en.isIntersecting && en.intersectionRatio > 0.08;
-        syncPauseState();
-      });
-    }, { threshold: [0, 0.08, 0.25] });
-    io.observe(stageSection);
-  }
-  document.addEventListener('visibilitychange', syncPauseState);
-  window.addEventListener('resize', () => renderDirectorBar());
-
-  // Boot UI & load initial live stage
-  renderFootprint();
-  renderFlagships();
-  renderStoryCard();
-  renderArchive();
-  if (activeWorld) loadStageWorld(activeWorld.id, activeWorld.defaultPalette);
+'use strict';
+const catalog = window.__HD_CATALOG__ || { worlds: [], flagshipTotals: {} };
+const worlds = catalog.worlds || [];
+const flagships = worlds.filter((w) => w.tier === 'flagship').sort((a, b) => (a.order || 99) - (b.order || 99));
+const archives = worlds.filter((w) => w.tier !== 'flagship').sort((a, b) => (a.order || 99) - (b.order || 99));
+const $ = (id) => document.getElementById(id);
+const stageSection = $('stage');
+const stageWrap = $('stageWrap');
+const stageBgFallback = $('stageBgFallback');
+const visualLayers = [$('stageVisualA'), $('stageVisualB')];
+const stageVideo = $('stageVideo');
+const stageFrame = $('stageFrame');
+const liveDot = $('liveDot');
+const liveText = $('liveText');
+const heroEyebrow = $('heroEyebrow');
+const heroTitle = $('heroTitle');
+const heroSub = $('heroSub');
+const heroSpec = $('heroSpec');
+const heroLaunchBtn = $('heroLaunchBtn');
+const heroLaunchLbl = $('heroLaunchLbl');
+const heroLiveBtn = $('heroLiveBtn');
+const heroLiveLbl = $('heroLiveLbl');
+const heroStoryBtn = $('heroStoryBtn');
+const dirWorlds = $('dirWorlds');
+const dirPalettes = $('dirPalettes');
+const dirPresetLbl = $('dirPresetLbl');
+const dirLiveBtn = $('dirLiveBtn');
+const dirLiveLbl = $('dirLiveLbl');
+const dirEventBtn = $('dirEventBtn');
+const dirEventLbl = $('dirEventLbl');
+const dirCaptionBtn = $('dirCaptionBtn');
+const dirOrbitBtn = $('dirOrbitBtn');
+const dirHint = $('dirHint');
+const dirGazeBtn = $('dirGazeBtn');
+const prefersReducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+const allowVideoMotion = !prefersReducedMotion && !saveData;
+function parseInitialHash() {
+const out = { worldId: null, paletteId: null, presetKey: null };
+try {
+const h = (window.location.hash || '').replace(/^#/, '');
+if (!h || !h.includes('world=')) return out;
+const q = new URLSearchParams(h);
+if (q.get('world')) out.worldId = q.get('world');
+if (q.get('palette')) out.paletteId = q.get('palette');
+if (q.get('preset')) out.presetKey = q.get('preset');
+} catch (_) {}
+return out;
+}
+const initHash = parseInitialHash();
+let activeWorld =
+flagships.find((w) => w.id === initHash.worldId) ||
+flagships.find((w) => w.id === catalog.defaultStageWorld) ||
+flagships[0];
+let activePaletteId = (activeWorld && initHash.paletteId && (activeWorld.palettes || []).some((p) => p.id === initHash.paletteId))
+? initHash.paletteId
+: (activeWorld ? activeWorld.defaultPalette : null);
+let activePresetIdx = 0;
+if (activeWorld) {
+const presets = activeWorld.presets || [];
+const wantKey = initHash.presetKey || String(activeWorld.defaultPreset || '1');
+activePresetIdx = Math.max(0, presets.findIndex((p) => String(p.key) === String(wantKey)));
+}
+let visualIdx = 0;
+let visualReqSeq = 0;
+let videoTimer = null;
+let videoWorldId = null;
+let liveMode = false;
+let cmdSeq = 1;
+let stageReady = false;
+let stageInView = true;
+let captionShown = false;
+let eventCycle = 0;
+let fpsPollTimer = null;
+let loadTimeout = null;
+let loadTickTimer = null;
+let disposeTimer = null;
+let loadStartAt = 0;
+let toastTimer = null;
+const selectedCardPal = new Map();
+const prefetchedHtml = new Set();
+const preloadedImgs = new Set();
+const stageLoader = $('stageLoader');
+const slLabel = $('slLabel');
+const slPct = $('slPct');
+const slElapsed = $('slElapsed');
+const slFill = $('slFill');
+function fmtKB(bytes) {
+if (!bytes) return '—';
+return `${(bytes / 1024).toFixed(bytes >= 100 * 1024 ? 0 : 1)} KB`;
+}
+function showToast(msg, ms = 1800) {
+const el = $('hubToast');
+if (!el) return;
+el.textContent = msg;
+el.classList.add('show');
+if (toastTimer) clearTimeout(toastTimer);
+toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+function setStageAccent(hex) {
+if (!hex) return;
+document.documentElement.style.setProperty('--stage-accent', hex);
+const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+if (m) {
+const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+document.documentElement.style.setProperty('--stage-accent-soft', `rgba(${r},${g},${b},0.16)`);
+}
+}
+function heroPreviewUrl(world) {
+return `hub/previews/${world.id}/hero.webp`;
+}
+function palettePreviewUrl(world, palId) {
+if (!palId || palId === world.defaultPalette) return heroPreviewUrl(world);
+return `hub/previews/${world.id}/pal-${palId}.webp`;
+}
+function presetPreviewUrl(world, presetKey) {
+if (!presetKey || String(presetKey) === String(world.defaultPreset || '1')) return heroPreviewUrl(world);
+return `hub/previews/${world.id}/pre-${presetKey}.webp`;
+}
+function preloadImage(src) {
+if (!src || preloadedImgs.has(src)) return;
+preloadedImgs.add(src);
+const im = new Image();
+im.decoding = 'async';
+im.src = src;
+if (typeof im.decode === 'function') im.decode().catch(() => {});
+}
+function prefetchWorldHtml(href) {
+if (!href) return;
+const clean = href.split('#')[0].split('?')[0];
+if (!clean || prefetchedHtml.has(clean)) return;
+prefetchedHtml.add(clean);
+try {
+const lk = document.createElement('link');
+lk.rel = 'prefetch';
+lk.href = clean;
+document.head.appendChild(lk);
+} catch (_) {}
+}
+function syncUrlHash() {
+if (!activeWorld || !history.replaceState) return;
+const q = new URLSearchParams({ world: activeWorld.id });
+if (activePaletteId && activePaletteId !== activeWorld.defaultPalette) q.set('palette', activePaletteId);
+const presets = activeWorld.presets || [];
+const pr = presets[activePresetIdx];
+if (pr && String(pr.key) !== String(activeWorld.defaultPreset || '1')) q.set('preset', String(pr.key));
+try {
+history.replaceState(null, '', `#${q.toString()}`);
+} catch (_) {}
+}
+function setLiveStatus(mode, text) {
+liveDot.className = 'live-dot' + (mode === 'ok' ? ' ok' : mode === 'motion' ? ' motion' : mode === 'off' ? ' off' : '');
+liveText.textContent = text;
+}
+function updateStageHint() {
+if (liveMode) {
+const orb = stageSection.classList.contains('orbiting');
+dirHint.innerHTML = orb
+? 'Orbit active · drag/wheel controls 3D view · press <strong>Esc</strong> or click <strong>Unlock Scroll</strong>'
+: 'Live WebGL 2 active · click <strong>Orbit</strong> to drag/zoom 3D · <strong>Exit Live 3D</strong> to free GPU';
+} else {
+dirHint.innerHTML = allowVideoMotion
+? 'Instant preview · zero WebGL load until you launch or enable <strong>Live 3D</strong>'
+: 'Instant preview · zero WebGL load until you launch';
+}
+}
+function showVisual(url, altText, fallbackSwatch) {
+const req = ++visualReqSeq;
+if (stageBgFallback && fallbackSwatch) stageBgFallback.style.background = fallbackSwatch;
+const currentLayer = visualLayers[visualIdx];
+const nextIdx = 1 - visualIdx;
+const nextLayer = visualLayers[nextIdx];
+if (currentLayer.dataset.src === url && !currentLayer.classList.contains('has-error')) {
+currentLayer.classList.add('active');
+return;
+}
+const applySwap = (imgEl) => {
+if (req !== visualReqSeq) return;
+imgEl.classList.remove('has-error');
+imgEl.alt = altText || '';
+imgEl.dataset.src = url;
+imgEl.classList.add('active');
+currentLayer.classList.remove('active');
+visualIdx = nextIdx;
+};
+const probe = new Image();
+probe.decoding = 'async';
+probe.onload = () => {
+if (req !== visualReqSeq) return;
+nextLayer.src = url;
+if (typeof nextLayer.decode === 'function') {
+nextLayer.decode().then(() => applySwap(nextLayer)).catch(() => applySwap(nextLayer));
+} else {
+applySwap(nextLayer);
+}
+};
+probe.onerror = () => {
+if (req !== visualReqSeq) return;
+nextLayer.classList.add('has-error');
+};
+probe.src = url;
+}
+function stopVideo() {
+if (videoTimer) { clearTimeout(videoTimer); videoTimer = null; }
+stageVideo.classList.remove('ready');
+try { stageVideo.pause(); } catch (_) {}
+}
+function scheduleVideoForActiveWorld() {
+stopVideo();
+if (!allowVideoMotion || liveMode || !stageInView || document.hidden || !activeWorld) return;
+const presets = activeWorld.presets || [];
+const pr = presets[activePresetIdx];
+const isDefaultState =
+activePaletteId === activeWorld.defaultPalette &&
+(!pr || String(pr.key) === String(activeWorld.defaultPreset || '1'));
+if (!isDefaultState) {
+setLiveStatus('ok', 'INSTANT');
+return;
+}
+const wId = activeWorld.id;
+videoTimer = setTimeout(() => {
+if (!allowVideoMotion || liveMode || !stageInView || document.hidden || !activeWorld || activeWorld.id !== wId) return;
+if (videoWorldId !== wId) {
+stageVideo.innerHTML = '';
+const srcWebm = document.createElement('source');
+srcWebm.src = `hub/previews/${wId}/loop.webm`;
+srcWebm.type = 'video/webm';
+const srcMp4 = document.createElement('source');
+srcMp4.src = `hub/previews/${wId}/loop.mp4`;
+srcMp4.type = 'video/mp4';
+stageVideo.appendChild(srcWebm);
+stageVideo.appendChild(srcMp4);
+stageVideo.load();
+videoWorldId = wId;
+}
+const playPromise = stageVideo.play();
+if (playPromise && typeof playPromise.catch === 'function') {
+playPromise.catch(() => {});
+}
+}, 320);
+}
+stageVideo.addEventListener('playing', () => {
+if (!liveMode && allowVideoMotion && activeWorld) {
+stageVideo.classList.add('ready');
+setLiveStatus('motion', 'MOTION · 0 GPU');
+}
+});
+function startStageLoader(worldTitle) {
+loadStartAt = performance.now();
+if (slLabel) slLabel.textContent = `Fetching ${worldTitle}…`;
+if (slPct) slPct.textContent = '2%';
+if (slElapsed) slElapsed.textContent = '0.0s';
+if (slFill) slFill.style.width = '2%';
+if (stageLoader) stageLoader.classList.add('show');
+if (loadTickTimer) clearInterval(loadTickTimer);
+loadTickTimer = setInterval(() => {
+if (stageReady || !liveMode) { clearInterval(loadTickTimer); loadTickTimer = null; return; }
+const sec = ((performance.now() - loadStartAt) / 1000).toFixed(1);
+if (slElapsed) slElapsed.textContent = `${sec}s`;
+}, 100);
+}
+function updateStageLoader(pct, label) {
+const c = Math.max(0, Math.min(100, Math.round(pct)));
+if (slFill) slFill.style.width = `${c}%`;
+if (slPct) slPct.textContent = `${c}%`;
+if (label && slLabel) slLabel.textContent = label;
+if (slElapsed) slElapsed.textContent = `${((performance.now() - loadStartAt) / 1000).toFixed(1)}s`;
+setLiveStatus('boot', `BOOTING ${c}%`);
+}
+function stopStageLoader() {
+if (loadTickTimer) { clearInterval(loadTickTimer); loadTickTimer = null; }
+if (slFill) slFill.style.width = '100%';
+if (slPct) slPct.textContent = '100%';
+if (stageLoader) stageLoader.classList.remove('show');
+}
+function sendCmd(action, payload = {}) {
+if (!stageFrame || !stageFrame.contentWindow) return;
+try {
+stageFrame.contentWindow.postMessage({
+ns: 'hdengine',
+type: 'cmd',
+id: cmdSeq++,
+action,
+payload
+}, '*');
+} catch (_) {}
+}
+function getPreviewScale() {
+const budget = window.innerWidth <= 760 ? 380_000 : 880_000;
+const area = Math.max(1, window.innerWidth * window.innerHeight);
+return Number(Math.max(0.45, Math.min(0.85, Math.sqrt(budget / area))).toFixed(2));
+}
+function setOrbitMode(on) {
+const active = Boolean(on) && liveMode;
+stageSection.classList.toggle('orbiting', active);
+if (dirOrbitBtn) {
+dirOrbitBtn.classList.toggle('active', active);
+dirOrbitBtn.textContent = active ? 'Unlock Scroll' : 'Orbit';
+}
+updateStageHint();
+}
+function disableLiveMode(silent) {
+if (!liveMode) return;
+liveMode = false;
+stageReady = false;
+if (loadTimeout) { clearTimeout(loadTimeout); loadTimeout = null; }
+if (fpsPollTimer) { clearInterval(fpsPollTimer); fpsPollTimer = null; }
+stopStageLoader();
+setOrbitMode(false);
+captionShown = false;
+dirCaptionBtn.classList.remove('active');
+sendCmd('dispose');
+stageFrame.classList.remove('ready');
+if (disposeTimer) clearTimeout(disposeTimer);
+disposeTimer = setTimeout(() => {
+disposeTimer = null;
+if (!liveMode) {
+try { stageFrame.contentWindow?.location.replace('about:blank'); } catch (_) {}
+stageFrame.removeAttribute('src');
+}
+}, 45);
+stageSection.classList.remove('is-live');
+dirLiveBtn.classList.remove('active');
+dirLiveLbl.textContent = 'Live 3D';
+heroLiveBtn.classList.remove('active');
+heroLiveLbl.textContent = 'Live 3D Preview';
+setLiveStatus('ok', 'INSTANT');
+updateStageHint();
+scheduleVideoForActiveWorld();
+if (!silent) showToast('Returned to instant preview (GPU freed)');
+}
+function enableLiveMode() {
+if (!activeWorld) return;
+if (disposeTimer) { clearTimeout(disposeTimer); disposeTimer = null; }
+stopVideo();
+liveMode = true;
+stageReady = false;
+captionShown = false;
+dirCaptionBtn.classList.remove('active');
+setOrbitMode(false);
+stageSection.classList.add('is-live');
+stageFrame.classList.remove('ready');
+$('stageFallback').classList.remove('show');
+dirLiveBtn.classList.add('active');
+dirLiveLbl.textContent = 'Exit Live 3D';
+heroLiveBtn.classList.add('active');
+heroLiveLbl.textContent = 'Exit Live 3D';
+setLiveStatus('boot', `LOADING ${(activeWorld.shortTitle || activeWorld.title).toUpperCase()}`);
+startStageLoader(activeWorld.shortTitle || activeWorld.title);
+updateStageHint();
+const presets = activeWorld.presets || [];
+const pr = presets[activePresetIdx];
+const params = new URLSearchParams({
+embed: '1',
+preview: '1',
+hud: '0',
+audio: '0',
+scale: String(getPreviewScale())
+});
+if (activePaletteId) params.set('palette', activePaletteId);
+if (pr && pr.key) params.set('preset', String(pr.key));
+stageFrame.src = `${activeWorld.path}?${params.toString()}`;
+if (loadTimeout) clearTimeout(loadTimeout);
+loadTimeout = setTimeout(() => {
+if (liveMode && !stageReady) {
+if (slLabel) slLabel.textContent = 'Still compiling on GPU — or launch fullscreen';
+setLiveStatus('off', 'STILL COMPILING…');
+}
+}, 18000);
+}
+function updateHeroCopy() {
+if (!activeWorld) return;
+heroEyebrow.textContent = activeWorld.era || activeWorld.pipeline;
+heroTitle.textContent = activeWorld.title;
+heroSub.textContent = activeWorld.subtitle;
+const raw = fmtKB(activeWorld.stats && activeWorld.stats.rawBytes);
+const gz = fmtKB(activeWorld.stats && activeWorld.stats.gzipBytes);
+heroSpec.textContent = `${activeWorld.pipeline} · ${raw} raw / ${gz} gzip · ${activeWorld.presetCount || 0} views`;
+const presets = activeWorld.presets || [];
+const pr = presets[activePresetIdx];
+const q = new URLSearchParams();
+if (activePaletteId) q.set('palette', activePaletteId);
+if (pr && String(pr.key) !== String(activeWorld.defaultPreset || '1')) q.set('preset', String(pr.key));
+const qs = q.toString();
+heroLaunchBtn.href = `${activeWorld.path}${qs ? `?${qs}` : ''}`;
+heroLaunchLbl.textContent = `Launch ${activeWorld.shortTitle || activeWorld.title}`;
+const pal = (activeWorld.palettes || []).find((p) => p.id === activePaletteId) || (activeWorld.palettes || [])[0];
+setStageAccent((pal && pal.accentCSS) || activeWorld.accentCSS);
+document.querySelectorAll('.world-card').forEach((c) => {
+c.classList.toggle('is-stage', c.dataset.worldId === activeWorld.id);
+});
+}
+function renderDirectorBar() {
+if (!activeWorld) return;
+dirWorlds.innerHTML = '';
+flagships.forEach((w, idx) => {
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'dir-world-btn' + (w.id === activeWorld.id ? ' active' : '');
+const num = document.createElement('span');
+num.className = 'dir-num';
+num.textContent = String(idx + 1).padStart(2, '0');
+btn.appendChild(num);
+btn.appendChild(document.createTextNode(w.shortTitle || w.title));
+btn.addEventListener('pointerenter', () => {
+preloadImage(heroPreviewUrl(w));
+prefetchWorldHtml(w.path);
+});
+btn.addEventListener('click', () => selectStageWorld(w.id, w.defaultPalette));
+dirWorlds.appendChild(btn);
+});
+dirPalettes.innerHTML = '';
+const pals = activeWorld.palettes || [];
+const maxPals = window.innerWidth <= 760 ? Math.min(5, pals.length) : pals.length;
+pals.slice(0, maxPals).forEach((pal) => {
+const b = document.createElement('button');
+b.type = 'button';
+b.className = 'dir-pal-dot' + (pal.id === activePaletteId ? ' active' : '');
+b.style.background = pal.swatch;
+b.title = `Palette: ${pal.name}`;
+b.setAttribute('aria-label', `Switch palette to ${pal.name}`);
+b.addEventListener('pointerenter', () => preloadImage(palettePreviewUrl(activeWorld, pal.id)));
+b.addEventListener('click', () => {
+activePaletteId = pal.id;
+dirPalettes.querySelectorAll('.dir-pal-dot').forEach((x) => x.classList.remove('active'));
+b.classList.add('active');
+updateHeroCopy();
+syncUrlHash();
+if (liveMode) {
+sendCmd('setPalette', { value: pal.id, silent: true });
+} else {
+showVisual(palettePreviewUrl(activeWorld, pal.id), `${activeWorld.title} — ${pal.name}`, pal.swatch);
+scheduleVideoForActiveWorld();
+}
+});
+dirPalettes.appendChild(b);
+});
+const presets = activeWorld.presets || [];
+const pr = presets[activePresetIdx] || presets[0];
+if (pr) dirPresetLbl.textContent = `${pr.idx} · ${pr.name}`;
+const evs = activeWorld.events || [];
+const ev = evs[eventCycle % Math.max(1, evs.length)];
+dirEventLbl.textContent = ev ? ev.label : 'Event';
+dirEventBtn.style.display = evs.length ? '' : 'none';
+}
+function selectStageWorld(worldId, paletteOverride, presetKeyOverride) {
+const next = flagships.find((w) => w.id === worldId);
+if (!next) return;
+if (liveMode) disableLiveMode(true);
+activeWorld = next;
+activePaletteId = paletteOverride || next.defaultPalette || (next.palettes && next.palettes[0] && next.palettes[0].id);
+const presets = next.presets || [];
+const defKey = presetKeyOverride != null ? String(presetKeyOverride) : String(next.defaultPreset || '1');
+activePresetIdx = Math.max(0, presets.findIndex((p) => String(p.key) === defKey));
+eventCycle = 0;
+const pal = (next.palettes || []).find((p) => p.id === activePaletteId) || (next.palettes || [])[0];
+const pr = presets[activePresetIdx];
+const imgUrl = (pr && String(pr.key) !== String(next.defaultPreset || '1'))
+? presetPreviewUrl(next, pr.key)
+: palettePreviewUrl(next, activePaletteId);
+updateHeroCopy();
+renderDirectorBar();
+showVisual(imgUrl, `${next.title} — ${next.subtitle}`, pal && pal.swatch);
+syncUrlHash();
+setLiveStatus('ok', 'INSTANT');
+updateStageHint();
+scheduleVideoForActiveWorld();
+}
+function stepPreset(delta) {
+if (!activeWorld) return;
+const presets = activeWorld.presets || [];
+if (!presets.length) return;
+activePresetIdx = (activePresetIdx + delta + presets.length) % presets.length;
+const pr = presets[activePresetIdx];
+dirPresetLbl.textContent = `${pr.idx} · ${pr.name}`;
+updateHeroCopy();
+syncUrlHash();
+if (liveMode) {
+sendCmd('setPreset', { value: pr.key, silent: true });
+} else {
+const pal = (activeWorld.palettes || []).find((p) => p.id === activePaletteId);
+const url = (String(pr.key) === String(activeWorld.defaultPreset || '1'))
+? palettePreviewUrl(activeWorld, activePaletteId)
+: presetPreviewUrl(activeWorld, pr.key);
+showVisual(url, `${activeWorld.title} — ${pr.name}`, pal && pal.swatch);
+scheduleVideoForActiveWorld();
+}
+}
+function syncPauseState() {
+const off = document.hidden || !stageInView;
+if (liveMode && stageReady) {
+sendCmd('setParam', { key: 'suspended', value: off });
+if (off) setLiveStatus('boot', 'STAGE PAUSED');
+else sendCmd('getState');
+} else {
+if (off) stopVideo();
+else scheduleVideoForActiveWorld();
+}
+}
+window.addEventListener('message', (e) => {
+if (!liveMode) return;
+const msg = e && e.data;
+if (!msg || msg.ns !== 'hdengine') return;
+if (e.source !== stageFrame.contentWindow) return;
+if (msg.type === 'event' && msg.topic === 'bootProgress') {
+const p = msg.payload || {};
+updateStageLoader(p.pct != null ? p.pct : 0, p.label || 'Compiling GPU shaders…');
+} else if (msg.type === 'event' && msg.topic === 'ready') {
+stageReady = true;
+if (loadTimeout) { clearTimeout(loadTimeout); loadTimeout = null; }
+stopStageLoader();
+stageFrame.classList.add('ready');
+const hdr = msg.payload && msg.payload.useHDR ? 'HDR' : 'LDR';
+setLiveStatus('ok', `LIVE · ${hdr}`);
+syncPauseState();
+if (fpsPollTimer) clearInterval(fpsPollTimer);
+fpsPollTimer = setInterval(() => {
+if (liveMode && stageReady && stageInView && !document.hidden) sendCmd('getState');
+}, 1500);
+} else if (msg.type === 'reply' && msg.ok && msg.data && typeof msg.data.fps === 'number') {
+if (liveMode && stageInView && !document.hidden) {
+const mode = msg.data.useHDR ? 'HDR' : 'LDR';
+const fps = msg.data.fps > 0 ? `${msg.data.fps} FPS` : '-- FPS';
+setLiveStatus('ok', `LIVE · ${fps} · ${mode}`);
+}
+}
+});
+if (!prefersReducedMotion) {
+let pxTgt = 0, pyTgt = 0, pxCur = 0, pyCur = 0, rafPar = 0;
+const tickPar = () => {
+pxCur += (pxTgt - pxCur) * 0.08;
+pyCur += (pyTgt - pyCur) * 0.08;
+stageSection.style.setProperty('--px', `${pxCur.toFixed(2)}px`);
+stageSection.style.setProperty('--py', `${pyCur.toFixed(2)}px`);
+if (Math.abs(pxTgt - pxCur) > 0.05 || Math.abs(pyTgt - pyCur) > 0.05) {
+rafPar = requestAnimationFrame(tickPar);
+} else {
+rafPar = 0;
+}
+};
+stageSection.addEventListener('pointermove', (e) => {
+if (liveMode || e.pointerType !== 'mouse') return;
+const nx = (e.clientX / Math.max(1, window.innerWidth)) - 0.5;
+const ny = (e.clientY / Math.max(1, window.innerHeight)) - 0.5;
+pxTgt = -nx * 14;
+pyTgt = -ny * 10;
+if (!rafPar) rafPar = requestAnimationFrame(tickPar);
+}, { passive: true });
+stageSection.addEventListener('pointerleave', () => {
+pxTgt = 0; pyTgt = 0;
+if (!rafPar) rafPar = requestAnimationFrame(tickPar);
+}, { passive: true });
+}
+stageWrap.addEventListener('click', (e) => {
+if (liveMode || e.target.closest('button, a')) return;
+if (heroLaunchBtn && heroLaunchBtn.href) {
+window.location.href = heroLaunchBtn.href;
+}
+});
+heroLaunchBtn.addEventListener('pointerenter', () => activeWorld && prefetchWorldHtml(activeWorld.path));
+heroLaunchBtn.addEventListener('focus', () => activeWorld && prefetchWorldHtml(activeWorld.path));
+const toggleLive = () => { if (liveMode) disableLiveMode(false); else enableLiveMode(); };
+dirLiveBtn.addEventListener('click', toggleLive);
+heroLiveBtn.addEventListener('click', toggleLive);
+$('dirPrevPreset').addEventListener('click', () => stepPreset(-1));
+$('dirNextPreset').addEventListener('click', () => stepPreset(1));
+dirEventBtn.addEventListener('click', () => {
+if (!liveMode || !activeWorld || !(activeWorld.events || []).length) return;
+const evs = activeWorld.events;
+const ev = evs[eventCycle % evs.length];
+eventCycle++;
+sendCmd('trigger', { eventId: ev.id, silent: true, noCaption: false });
+dirEventLbl.textContent = evs[eventCycle % evs.length].label;
+showToast(`Triggered: ${ev.label}`);
+});
+dirCaptionBtn.addEventListener('click', () => {
+if (!liveMode || !activeWorld) return;
+captionShown = !captionShown;
+dirCaptionBtn.classList.toggle('active', captionShown);
+if (captionShown && activeWorld.sampleCaption) {
+stageSection.classList.add('gazing');
+dirGazeBtn.classList.add('active');
+dirGazeBtn.textContent = 'UI';
+sendCmd('setCaption', {
+text: activeWorld.sampleCaption.text,
+sub: activeWorld.sampleCaption.sub,
+durationMs: 0
+});
+showToast('Caption pushed via HDEngine.setCaption()');
+} else {
+sendCmd('clearCaption');
+stageSection.classList.remove('gazing');
+dirGazeBtn.classList.remove('active');
+dirGazeBtn.textContent = 'Gaze';
+}
+});
+dirOrbitBtn.addEventListener('click', () => {
+if (!liveMode) return;
+const next = !stageSection.classList.contains('orbiting');
+setOrbitMode(next);
+showToast(next ? '3D orbit enabled — Esc to unlock scroll' : 'Page scrolling unlocked');
+});
+window.addEventListener('keydown', (e) => {
+if (e.key === 'Escape' && stageSection.classList.contains('orbiting')) {
+setOrbitMode(false);
+showToast('Page scrolling unlocked');
+}
+});
+dirGazeBtn.addEventListener('click', () => {
+const on = stageSection.classList.toggle('gazing');
+dirGazeBtn.classList.toggle('active', on);
+dirGazeBtn.textContent = on ? 'UI' : 'Gaze';
+});
+function renderFootprint() {
+const t = catalog.flagshipTotals || {};
+const strip = $('footprintStrip');
+strip.innerHTML = '';
+[
+{ val: fmtKB(t.rawBytes), lbl: 'All 3 Raw' },
+{ val: fmtKB(t.gzipBytes), lbl: 'All 3 Gzip' },
+{ val: fmtKB(t.brotliBytes), lbl: 'All 3 Brotli' }
+].forEach((item) => {
+const d = document.createElement('div');
+d.className = 'fp-item';
+const v = document.createElement('span'); v.className = 'fp-val'; v.textContent = item.val;
+const l = document.createElement('span'); l.className = 'fp-lbl'; l.textContent = item.lbl;
+d.appendChild(v); d.appendChild(l);
+strip.appendChild(d);
+});
+}
+function copyText(text, okMsg) {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+} else {
+fallbackCopy(text, okMsg);
+}
+}
+function fallbackCopy(text, okMsg) {
+const ta = document.createElement('textarea');
+ta.value = text;
+ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta);
+ta.select();
+try { document.execCommand('copy'); showToast(okMsg); } catch (_) { showToast('Copy blocked'); }
+ta.remove();
+}
+function renderFlagships() {
+const grid = $('flagshipGrid');
+grid.innerHTML = '';
+flagships.forEach((w) => {
+const card = document.createElement('article');
+card.className = 'world-card' + (activeWorld && activeWorld.id === w.id ? ' is-stage' : '');
+card.dataset.worldId = w.id;
+const mediaLink = document.createElement('a');
+mediaLink.className = 'card-media';
+mediaLink.href = `${w.path}?palette=${encodeURIComponent(w.defaultPalette)}`;
+mediaLink.setAttribute('aria-label', `Launch ${w.title}`);
+mediaLink.addEventListener('pointerenter', () => prefetchWorldHtml(w.path));
+mediaLink.addEventListener('focus', () => prefetchWorldHtml(w.path));
+const thumb = document.createElement('img');
+thumb.src = heroPreviewUrl(w);
+thumb.alt = `${w.title} — ${w.subtitle}`;
+thumb.loading = 'lazy';
+thumb.decoding = 'async';
+thumb.onerror = () => { thumb.style.opacity = '0'; };
+const overlay = document.createElement('div');
+overlay.className = 'card-media-overlay';
+const pill = document.createElement('span');
+pill.className = 'card-launch-pill';
+pill.textContent = 'Enter World →';
+overlay.appendChild(pill);
+mediaLink.appendChild(thumb);
+mediaLink.appendChild(overlay);
+card.appendChild(mediaLink);
+const banner = document.createElement('div');
+banner.className = 'card-banner';
+const defPal = (w.palettes || []).find((p) => p.id === w.defaultPalette) || (w.palettes || [])[0];
+banner.style.background = (defPal && defPal.swatch) || w.accentCSS;
+card.appendChild(banner);
+const body = document.createElement('div');
+body.className = 'card-body';
+const top = document.createElement('div');
+top.className = 'card-top';
+const mw = document.createElement('div');
+mw.className = 'card-mark-wrap';
+const mk = document.createElement('div');
+mk.className = 'card-mark';
+mk.innerHTML = w.svgMark || '';
+const titles = document.createElement('div');
+const era = document.createElement('div'); era.className = 'card-era'; era.textContent = w.era || '';
+const tt = document.createElement('h3'); tt.className = 'card-title'; tt.textContent = w.title;
+const sub = document.createElement('div'); sub.className = 'card-sub'; sub.textContent = w.subtitle;
+titles.appendChild(era); titles.appendChild(tt); titles.appendChild(sub);
+mw.appendChild(mk); mw.appendChild(titles);
+const sz = document.createElement('div');
+sz.className = 'size-pill';
+sz.textContent = fmtKB(w.stats && w.stats.rawBytes);
+const gz = document.createElement('small'); gz.textContent = `${fmtKB(w.stats && w.stats.gzipBytes)} gz`;
+sz.appendChild(gz);
+top.appendChild(mw); top.appendChild(sz);
+body.appendChild(top);
+const pipe = document.createElement('div');
+pipe.className = 'pipeline-badge';
+pipe.textContent = w.pipeline;
+body.appendChild(pipe);
+const desc = document.createElement('p');
+desc.className = 'card-desc';
+desc.textContent = w.description;
+body.appendChild(desc);
+if (w.highlights && w.highlights.length) {
+const ul = document.createElement('ul');
+ul.className = 'card-highlights';
+w.highlights.forEach((h) => {
+const li = document.createElement('li'); li.textContent = h; ul.appendChild(li);
+});
+body.appendChild(ul);
+}
+const palRow = document.createElement('div');
+palRow.className = 'card-palettes';
+const launchLink = document.createElement('a');
+selectedCardPal.set(w.id, w.defaultPalette);
+(w.palettes || []).forEach((p) => {
+const dot = document.createElement('button');
+dot.type = 'button';
+dot.className = 'pal-chip' + (p.id === w.defaultPalette ? ' active' : '');
+dot.style.background = p.swatch;
+dot.title = `${p.name} (click to preview)`;
+dot.setAttribute('aria-label', `${w.title} palette ${p.name}`);
+dot.addEventListener('pointerenter', () => preloadImage(palettePreviewUrl(w, p.id)));
+dot.addEventListener('click', () => {
+selectedCardPal.set(w.id, p.id);
+palRow.querySelectorAll('.pal-chip').forEach((x) => x.classList.remove('active'));
+dot.classList.add('active');
+banner.style.background = p.swatch;
+const nextUrl = `${w.path}?palette=${encodeURIComponent(p.id)}`;
+launchLink.href = nextUrl;
+mediaLink.href = nextUrl;
+thumb.src = palettePreviewUrl(w, p.id);
+if (activeWorld && activeWorld.id === w.id) {
+activePaletteId = p.id;
+updateHeroCopy();
+renderDirectorBar();
+syncUrlHash();
+if (liveMode) sendCmd('setPalette', { value: p.id, silent: true });
+else {
+showVisual(palettePreviewUrl(w, p.id), `${w.title} — ${p.name}`, p.swatch);
+scheduleVideoForActiveWorld();
+}
+}
+});
+palRow.appendChild(dot);
+});
+body.appendChild(palRow);
+const actions = document.createElement('div');
+actions.className = 'card-actions';
+launchLink.className = 'c-btn primary';
+launchLink.href = `${w.path}?palette=${encodeURIComponent(w.defaultPalette)}`;
+launchLink.innerHTML = '<span>Launch</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
+launchLink.addEventListener('pointerenter', () => prefetchWorldHtml(w.path));
+launchLink.addEventListener('focus', () => prefetchWorldHtml(w.path));
+const previewBtn = document.createElement('button');
+previewBtn.type = 'button';
+previewBtn.className = 'c-btn';
+previewBtn.textContent = 'Preview Stage';
+previewBtn.addEventListener('click', () => {
+const palId = selectedCardPal.get(w.id) || w.defaultPalette;
+selectStageWorld(w.id, palId);
+window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+const dlLink = document.createElement('a');
+dlLink.className = 'c-btn';
+dlLink.href = w.path;
+dlLink.download = w.downloadName || `${w.id}.html`;
+dlLink.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download</span>';
+const embedBtn = document.createElement('button');
+embedBtn.type = 'button';
+embedBtn.className = 'c-btn';
+embedBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>Copy Embed</span>';
+embedBtn.addEventListener('click', () => {
+const base = (catalog.pagesUrl || '').replace(/\/?$/, '/');
+const palId = selectedCardPal.get(w.id) || w.defaultPalette;
+const embedSrc = `${base}${w.path}?embed=1&hud=0&palette=${palId}`;
+const openTag = '<' + 'iframe';
+const closeTag = '</' + 'iframe>';
+const snippet = `${openTag} src="${embedSrc}" width="960" height="540" style="border:0;border-radius:12px" allow="fullscreen; autoplay" loading="lazy">${closeTag}`;
+copyText(snippet, `Copied ${w.shortTitle || w.title} embed snippet`);
+});
+actions.appendChild(launchLink);
+actions.appendChild(previewBtn);
+actions.appendChild(dlLink);
+actions.appendChild(embedBtn);
+body.appendChild(actions);
+card.appendChild(body);
+grid.appendChild(card);
+});
+}
+function renderStoryCard() {
+const sm = catalog.storyMode || {};
+const card = $('storyCard');
+card.className = 'story-card' + (sm.enabled ? ' enabled' : '');
+if (sm.enabled && sm.href) {
+heroStoryBtn.style.display = 'inline-flex';
+heroStoryBtn.href = sm.href;
+}
+const left = document.createElement('div');
+const st = document.createElement('div');
+st.className = 'story-status' + (sm.enabled ? ' live' : '');
+st.textContent = sm.enabled ? 'PLAYABLE NOW · INTERACTIVE CHRONICLE' : 'NEXT CHAPTER · FEAT/STORY-MODE';
+const h2 = document.createElement('h2');
+h2.textContent = (sm.title || 'The Long Meridian').toUpperCase();
+const sub = document.createElement('div');
+sub.className = 'story-subtitle';
+sub.textContent = sm.subtitle || 'A Chronicle in Three Epochs';
+const p = document.createElement('p');
+p.className = 'story-desc';
+p.textContent = sm.description || '';
+const cta = document.createElement('div');
+cta.className = 'story-cta-row';
+if (sm.enabled) {
+const a = document.createElement('a');
+a.className = 'btn-primary';
+a.href = sm.href || 'story.html';
+a.innerHTML = '<span>Begin the Chronicle</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+cta.appendChild(a);
+} else {
+const badge = document.createElement('span');
+badge.className = 'btn-ghost';
+badge.style.cursor = 'default';
+badge.textContent = 'Coming in Story Branch';
+cta.appendChild(badge);
+}
+const spanNote = document.createElement('span');
+spanNote.className = 'story-span-note';
+const storySize = sm.stats && sm.stats.exists ? ` · ${fmtKB(sm.stats.gzipBytes)} gz engine + prose` : '';
+spanNote.textContent = `${sm.span || '2049 CE → 412,000 AG'}${storySize}`;
+cta.appendChild(spanNote);
+left.appendChild(st); left.appendChild(h2); left.appendChild(sub); left.appendChild(p); left.appendChild(cta);
+const tl = document.createElement('div');
+tl.className = 'epoch-timeline';
+[
+{ date: 'EPOCH I · 2049 CE', name: 'The Rain Meridian', world: 'Blade Runner 2049 · noir memory smuggling' },
+{ date: 'EPOCH II · 10,191 AG', name: 'The Ochre Hegemony', world: 'Ochre Citadel · imperial calculus & desert storm' },
+{ date: 'EPOCH III · 412,000 AG', name: 'The Horizon Vault', world: 'Event Horizon · deep-time Kerr singularity' }
+].forEach((ep) => {
+const item = document.createElement('div');
+item.className = 'epoch-item';
+const d = document.createElement('div'); d.className = 'epoch-date'; d.textContent = ep.date;
+const n = document.createElement('div'); n.className = 'epoch-name'; n.textContent = ep.name;
+const w = document.createElement('div'); w.className = 'epoch-world'; w.textContent = ep.world;
+item.appendChild(d); item.appendChild(n); item.appendChild(w);
+tl.appendChild(item);
+});
+card.innerHTML = '';
+card.appendChild(left);
+card.appendChild(tl);
+}
+function renderArchive() {
+const grid = $('archiveGrid');
+grid.innerHTML = '';
+archives.forEach((w) => {
+const card = document.createElement('article');
+card.className = 'archive-card';
+const info = document.createElement('div');
+info.className = 'archive-info';
+const hd = document.createElement('div'); hd.className = 'archive-head';
+const iconWrap = document.createElement('span'); iconWrap.innerHTML = w.svgMark || '';
+const t = document.createElement('h3'); t.className = 'archive-title'; t.textContent = w.title;
+hd.appendChild(iconWrap); hd.appendChild(t);
+const d = document.createElement('p'); d.className = 'archive-desc'; d.textContent = w.description;
+const m = document.createElement('div'); m.className = 'archive-meta';
+m.textContent = `${w.era} · ${fmtKB(w.stats && w.stats.rawBytes)} raw / ${fmtKB(w.stats && w.stats.gzipBytes)} gz`;
+info.appendChild(hd); info.appendChild(d); info.appendChild(m);
+const acts = document.createElement('div');
+acts.className = 'archive-actions';
+const launch = document.createElement('a'); launch.className = 'c-btn primary'; launch.href = w.path; launch.textContent = 'Launch';
+launch.addEventListener('pointerenter', () => prefetchWorldHtml(w.path));
+const dl = document.createElement('a'); dl.className = 'c-btn'; dl.href = w.path; dl.download = w.downloadName || `${w.id}.html`; dl.textContent = 'Download';
+acts.appendChild(launch); acts.appendChild(dl);
+card.appendChild(info); card.appendChild(acts);
+grid.appendChild(card);
+});
+}
+document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+btn.addEventListener('click', () => {
+const el = $(btn.dataset.copyTarget);
+if (el) copyText(el.innerText.trim(), 'Snippet copied to clipboard');
+});
+});
+if (catalog.repoUrl) {
+$('navRepoLink').href = catalog.repoUrl;
+$('footerRepoLink').href = catalog.repoUrl;
+}
+$('footerStamp').textContent = catalog.builtAt ? `Catalog built ${catalog.builtAt}` : '';
+window.addEventListener('scroll', () => {
+$('siteNav').classList.toggle('scrolled', window.scrollY > 36);
+}, { passive: true });
+if ('IntersectionObserver' in window) {
+const io = new IntersectionObserver((entries) => {
+entries.forEach((en) => {
+stageInView = en.isIntersecting && en.intersectionRatio > 0.08;
+syncPauseState();
+});
+}, { threshold: [0, 0.08, 0.25] });
+io.observe(stageSection);
+}
+document.addEventListener('visibilitychange', syncPauseState);
+window.addEventListener('resize', () => renderDirectorBar());
+window.addEventListener('hashchange', () => {
+const h = parseInitialHash();
+if (h.worldId && flagships.some((w) => w.id === h.worldId)) {
+selectStageWorld(h.worldId, h.paletteId || undefined, h.presetKey || undefined);
+}
+});
+window.addEventListener('pagehide', () => {
+stopVideo();
+if (liveMode) sendCmd('dispose');
+});
+renderFootprint();
+renderFlagships();
+renderStoryCard();
+renderArchive();
+if (activeWorld) {
+const pr = (activeWorld.presets || [])[activePresetIdx];
+selectStageWorld(activeWorld.id, activePaletteId, pr && pr.key);
+}
+const idleWarm = () => {
+flagships.forEach((w) => preloadImage(heroPreviewUrl(w)));
+if (!saveData && activeWorld) prefetchWorldHtml(activeWorld.path);
+};
+if ('requestIdleCallback' in window) requestIdleCallback(idleWarm, { timeout: 1200 });
+else setTimeout(idleWarm, 600);
 })();
-
 </script>
 </body>
 </html>
