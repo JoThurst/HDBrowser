@@ -112,7 +112,12 @@
     const msg = e && e.data;
     if (!msg || msg.ns !== 'hdengine') return;
     if (!iframe || e.source !== iframe.contentWindow) return;
-    if (msg.type === 'event' && msg.topic === 'ready') {
+    if (msg.type === 'event' && msg.topic === 'bootProgress') {
+      const p = msg.payload || {};
+      const lbl = p.label || 'Compiling GPU shaders…';
+      const pct = p.pct != null ? `${Math.round(p.pct)}% · ` : '';
+      if ($('ecStatus')) $('ecStatus').textContent = `${pct}${lbl}`;
+    } else if (msg.type === 'event' && msg.topic === 'ready') {
       worldReady = true;
       const list = readyWaiters.splice(0, readyWaiters.length);
       for (const fn of list) fn();

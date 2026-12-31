@@ -1,8 +1,8 @@
 # Handoff — Phase 2: *The Long Meridian* Story Mode (`feat/story-mode`)
 
 ## Branch & Deployment State
-- **`master`** (`03340e2`): Live Phase 1 release on GitHub (`https://github.com/JoThurst/HDBrowser`) & GitHub Pages (`https://jothurst.github.io/HDBrowser/`).
-- **`feat/story-mode`**: Branched directly off `03340e2` for Phase 2 development. Merging the PR into `master` will automatically deploy `story.html` and flip the Story Mode card live on the Hub.
+- **`master`** (`e638626`): Live Phase 1 release on GitHub (`https://github.com/JoThurst/HDBrowser`) & GitHub Pages (`https://jothurst.github.io/HDBrowser/`), including parallelized BR2049 shader compilation (`-41%` boot time), determinate `0–100%` boot loaders, live Hub `bootProgress` card, and standalone `< HUB` back buttons (`auto-hidden` in `?embed=1`).
+- **`feat/story-mode`**: Synced with `master` `e638626`. Merging PR #1 into `master` deploys `story.html` and activates the Story Mode card live on the Hub.
 
 ---
 
@@ -35,6 +35,7 @@ Every command replies with:
 ```js
 { ns: 'hdengine', type: 'event', worldId, topic, payload }
 ```
+- `topic: 'bootProgress'` — fires continuously during shader compilation & procedural atlas baking (`{ pct, label, elapsedMs }`)
 - `topic: 'ready'` — fires immediately after frame 1 renders (`{ tBootMs, useHDR, rtW, rtH }`)
 - `topic: 'palette'`, `'preset'`, `'event'`, `'param'`, `'hud'`, `'audio'`, `'caption'`
 
