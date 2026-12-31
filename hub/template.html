@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HDBrowser • Zero-Dependency Procedural WebGL 2 Worlds</title>
+<meta name="description" content="Museum-grade real-time procedural WebGL 2 &amp; Web Audio worlds compiled into single self-contained HTML files. Zero textures, zero libraries, zero CDNs.">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR4nGNgYeP8TwlmGNwGfF3mDcYDYwBUcxQU09kAmGb/ay9OgDA+Q6hvALpmQoZgMyAKjwFReA3AZTs+VzCgaybCABRD0A0gGtMnLxCDAdRqiqqTfH/XAAAAAElFTkSuQmCC">
+<style>
+/*__HUB_CSS__*/
+</style>
+</head>
+<body>
+
+<header class="site-nav" id="siteNav">
+  <a href="#stage" class="nav-brand" aria-label="HDBrowser home">
+    <svg class="nav-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <polygon points="14,3 25,22 3,22" stroke="rgba(240,237,231,0.52)" stroke-width="1.2"/>
+      <polygon points="14,9 20.5,22 7.5,22" fill="rgba(233,162,76,0.22)" stroke="#e9a24c" stroke-width="1.2"/>
+      <line x1="14" y1="3" x2="14" y2="25" stroke="rgba(240,237,231,0.22)" stroke-width="1"/>
+    </svg>
+    <span class="nav-word">HDBROWSER</span>
+    <span class="nav-tag">WEBGL 2</span>
+  </a>
+
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#worlds">Worlds</a>
+    <a href="#story">Chronicle</a>
+    <a href="#archive">Archive</a>
+    <a href="#authoring">API</a>
+  </nav>
+
+  <div class="nav-meta">
+    <div class="live-chip" id="liveChip" title="Live stage status">
+      <span class="live-dot" id="liveDot"></span>
+      <span id="liveText">BOOTING</span>
+    </div>
+    <a class="nav-gh" id="navRepoLink" href="#worlds" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.06.78 2.13v3.16c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </div>
+</header>
+
+<section class="hero-stage" id="stage" aria-label="Live WebGL 2 Stage">
+  <div class="stage-frame-wrap">
+    <iframe
+      id="stageFrame"
+      title="Live procedural WebGL 2 stage"
+      allow="fullscreen; autoplay"
+      loading="eager"
+    ></iframe>
+    <div class="stage-fallback" id="stageFallback">
+      <div class="stage-fallback-inner">
+        <span class="eyebrow">WEBGL 2 STAGE</span>
+        <h2>Interactive Preview Unavailable</h2>
+        <p>Your browser context declined WebGL 2 inside this frame. Launch any standalone world below to run directly on the GPU.</p>
+      </div>
+    </div>
+    <div class="stage-scrim-top"></div>
+    <div class="stage-scrim-left"></div>
+    <div class="stage-scrim-bottom"></div>
+  </div>
+
+  <div class="hero-content" id="heroContent">
+    <div class="hero-eyebrow" id="heroEyebrow">EPOCH I · 2049 CE</div>
+    <h1 class="hero-title" id="heroTitle">BLADE RUNNER 2049</h1>
+    <p class="hero-sub" id="heroSub">Endless Rain Boulevard</p>
+    <p class="hero-spec" id="heroSpec"></p>
+    <div class="hero-actions">
+      <a class="btn-primary" id="heroLaunchBtn" href="br2049.html">
+        <span>Launch Fullscreen</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </a>
+      <a class="btn-ghost" id="heroStoryBtn" href="story.html" style="display:none">
+        <span>Play Chronicle</span>
+      </a>
+      <a class="btn-ghost" href="#worlds">
+        <span>Explore Gallery</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="director-wrap">
+    <div class="director-bar" role="region" aria-label="Live HDEngine Director Bar">
+      <div class="dir-group dir-worlds" id="dirWorlds" aria-label="Switch live stage world"></div>
+      <div class="dir-sep"></div>
+      <div class="dir-group dir-palettes" id="dirPalettes" aria-label="Switch active world palette"></div>
+      <div class="dir-sep"></div>
+      <div class="dir-group dir-preset">
+        <button class="dir-icon" id="dirPrevPreset" title="Previous camera preset" aria-label="Previous preset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <span class="dir-preset-label" id="dirPresetLbl">01 · Boulevard Walk</span>
+        <button class="dir-icon" id="dirNextPreset" title="Next camera preset" aria-label="Next preset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+      <div class="dir-sep"></div>
+      <div class="dir-group dir-actions">
+        <button class="dir-btn dir-event" id="dirEventBtn" title="Trigger signature world event via postMessage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="dirEventLbl">Spinner Flyby</span>
+        </button>
+        <button class="dir-btn" id="dirCaptionBtn" title="Push live caption overlay via HDEngine.setCaption">Caption</button>
+        <button class="dir-btn dir-gaze" id="dirGazeBtn" title="Hide hero text to view canvas unobstructed">Gaze</button>
+      </div>
+    </div>
+    <div class="dir-hint">Live iframe directed via <code>window.postMessage</code> · 1 active WebGL 2 context</div>
+  </div>
+</section>
+
+<main class="page-main">
+  <section class="section" id="worlds" aria-labelledby="worldsHeading">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">FLAGSHIP COLLECTION</div>
+        <h2 id="worldsHeading">Three Self-Contained Real-Time Worlds</h2>
+        <p class="section-lead">Every showcase compiles shaders, procedural PBR bakers, vector signage atlases, and Web Audio synthesis into a single portable HTML file. Double-click offline or embed anywhere.</p>
+      </div>
+      <div class="footprint-strip" id="footprintStrip"></div>
+    </div>
+    <div class="world-grid" id="flagshipGrid"></div>
+  </section>
+
+  <section class="section story-section" id="story" aria-labelledby="storyHeading">
+    <div class="story-card" id="storyCard"></div>
+  </section>
+
+  <section class="section" id="archive" aria-labelledby="archiveHeading">
+    <div class="section-head compact">
+      <div>
+        <div class="eyebrow">DEVELOPER &amp; LEGACY</div>
+        <h2 id="archiveHeading">Template &amp; Archive Shelf</h2>
+      </div>
+    </div>
+    <div class="archive-grid" id="archiveGrid"></div>
+  </section>
+
+  <section class="section" id="authoring" aria-labelledby="authoringHeading">
+    <div class="section-head compact">
+      <div>
+        <div class="eyebrow">EXTENSIBLE ARCHITECTURE</div>
+        <h2 id="authoringHeading">Build &amp; Direct Any World</h2>
+        <p class="section-lead">Drop a folder in <code>worlds/&lt;id&gt;/</code>, add one entry to <code>worlds/catalog.json</code>, and rebuild. Embed any world and steer it live from your own app, story engine, or OBS overlay.</p>
+      </div>
+    </div>
+    <div class="api-grid">
+      <div class="api-card">
+        <div class="api-card-head">
+          <span>Add a World</span>
+          <button class="copy-chip" data-copy-target="cmdBuild">Copy</button>
+        </div>
+        <pre id="cmdBuild"><code># 1. Copy worlds/sandbox -> worlds/my-world
+# 2. Register metadata in worlds/catalog.json
+# 3. Compile, audit &amp; refresh Hub catalog
+node tools/build.mjs --all --hub --audit</code></pre>
+      </div>
+      <div class="api-card">
+        <div class="api-card-head">
+          <span>Direct via postMessage</span>
+          <button class="copy-chip" data-copy-target="cmdBridge">Copy</button>
+        </div>
+        <pre id="cmdBridge"><code>frame.contentWindow.postMessage({
+  ns: 'hdengine', type: 'cmd', id: 1,
+  action: 'setPalette', payload: { value: 'squall' }
+}, '*');
+// Actions: setPreset · setPalette · setParam
+// trigger · setCaption · clearCaption · setHudHidden</code></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-left">
+    <span class="footer-brand">HDBROWSER</span>
+    <span class="footer-sep">·</span>
+    <span>0 External Fonts</span>
+    <span class="footer-sep">·</span>
+    <span>0 Textures</span>
+    <span class="footer-sep">·</span>
+    <span>0 Audio Files</span>
+    <span class="footer-sep">·</span>
+    <span>0 Runtime CDNs</span>
+  </div>
+  <div class="footer-right">
+    <span id="footerStamp"></span>
+    <a id="footerRepoLink" href="#worlds" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+  </div>
+</footer>
+
+<div class="toast" id="hubToast" role="status" aria-live="polite"></div>
+
+<script>
+window.__HD_CATALOG__ = /*__HUB_CATALOG__*/;
+</script>
+<script>
+/*__HUB_JS__*/
+</script>
+</body>
+</html>

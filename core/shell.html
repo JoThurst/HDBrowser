@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title><!--__HD_TITLE__--></title>
+<meta name="description" content="<!--__HD_DESCRIPTION__-->">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR4nGNgYeP8TwlmGNwGfF3mDcYDYwBUcxQU09kAmGb/ay9OgDA+Q6hvALpmQoZgMyAKjwFReA3AZTs+VzCgaybCABRD0A0gGtMnLxCDAdRqiqqTfH/XAAAAAElFTkSuQmCC">
+<style>
+/*__HD_CSS__*/
+</style>
+</head>
+<body>
+
+<canvas id="glCanvas"></canvas>
+
+<!-- Optional translucent caption / story overlay (hidden unless HDEngine.setCaption is called) -->
+<div id="captionLayer" aria-live="polite">
+  <div class="caption-text" id="captionText"></div>
+  <div class="caption-sub" id="captionSub"></div>
+</div>
+
+<div id="hud">
+  <div class="hud-top">
+    <div class="brand-group">
+      <div class="brand-mark interactive">
+        <span id="brandSvg"></span>
+        <span class="brand-word" id="brandWord">HDENGINE</span>
+        <span class="brand-ver" id="brandVer"></span>
+      </div>
+      <button id="stateBtn" class="pill state-pill interactive" title="Quick compare toggle (K)">
+        <span class="st-dot"></span>
+        <span id="stateReadout">Default</span>
+      </button>
+    </div>
+
+    <div class="top-right">
+      <div class="pill fps-pill interactive" id="fpsPill" title="Live frame rate & render scale">
+        <span class="fps-dot" id="fpsDot"></span>
+        <span id="fpsVal">-- FPS</span>
+      </div>
+      <div class="action-group interactive">
+        <button id="btnAudio" class="icon-btn" title="Procedural audio (M)" aria-label="Toggle audio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" id="icoAudio"></svg>
+        </button>
+        <button id="btnShot" class="icon-btn" title="Save PNG snapshot (P)" aria-label="Save screenshot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </button>
+        <button id="btnFull" class="icon-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+          </svg>
+        </button>
+        <button id="btnHide" class="icon-btn" title="Hide controls (H)" aria-label="Hide HUD">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+            <line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="preset-wrap interactive" id="presetWrap">
+      <div class="preset-menu" id="presetMenu">
+        <div class="preset-menu-hdr"><span>Camera Views</span><span id="presetRangeLbl">1–4</span></div>
+        <div id="presetList"></div>
+      </div>
+      <button class="pill preset-trigger" id="presetTrigger" title="Choose camera view">
+        <span class="preset-idx" id="presetIdx">01</span>
+        <span id="presetName">View</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="18 15 12 9 6 15"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="transport interactive">
+      <button class="play-btn" id="btnPlay" title="Pause / Resume (Space)" aria-label="Pause or resume">
+        <svg viewBox="0 0 24 24" fill="currentColor" id="icoPlay"></svg>
+      </button>
+      <button class="icon-btn" id="btnTour" title="Cinematic tour (T)" aria-label="Cinematic tour">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="3"/>
+          <polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnEvent" title="Trigger event (E)" aria-label="Trigger signature event">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
+      </button>
+      <button class="icon-btn active" id="btnMotion" title="Toggle motion (O)" aria-label="Toggle camera motion">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a8 8 0 1 0-1.1 2.2"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnReset" title="Reset camera (R)" aria-label="Reset camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <polyline points="3 3 3 8 8 8"/>
+        </svg>
+      </button>
+      <div class="t-sep"></div>
+      <button class="icon-btn" id="btnSettings" title="Visual settings" aria-label="Visual settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="7" x2="20" y2="7"/>
+          <circle cx="9" cy="7" r="2" fill="var(--bg)"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+          <circle cx="15" cy="12" r="2" fill="var(--bg)"/>
+          <line x1="4" y1="17" x2="20" y2="17"/>
+          <circle cx="11" cy="17" r="2" fill="var(--bg)"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnHelp" title="Controls & craft (?)" aria-label="Controls and help">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9.5"/>
+          <path d="M9.4 9.3a2.7 2.7 0 0 1 5.1 1c0 1.8-2.5 2.4-2.5 4"/>
+          <circle cx="12" cy="17.5" r="0.6" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="telemetry interactive" id="telemetryBar">
+      <div class="tel-item"><span class="tel-lbl" id="telLbl0">ALT</span><span class="tel-val" id="telVal0">0.00 m</span></div>
+      <div class="tel-item"><span class="tel-lbl" id="telLbl1">PITCH</span><span class="tel-val" id="telVal1">0.0°</span></div>
+      <div class="tel-item"><span class="tel-lbl" id="telLbl2">ZOOM</span><span class="tel-val" id="telVal2">1.00×</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS DRAWER (Populated declaratively from world manifest) -->
+<aside class="drawer interactive" id="settingsDrawer" aria-label="Visual Settings">
+  <div class="drawer-hdr">
+    <span class="drawer-title">Visual Settings</span>
+    <button class="icon-btn" id="closeSettings" aria-label="Close settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body" id="settingsBody"></div>
+</aside>
+
+<!-- HELP DRAWER (Populated declaratively from world manifest) -->
+<aside class="drawer interactive" id="helpDrawer" aria-label="Controls and Craft">
+  <div class="drawer-hdr">
+    <span class="drawer-title">Controls &amp; Craft</span>
+    <button class="icon-btn" id="closeHelp" aria-label="Close help">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body" id="helpBody"></div>
+</aside>
+
+<div id="toast" role="status"></div>
+<div id="restoreHint">Double-click or press H to show controls</div>
+
+<div id="bootOverlay">
+  <div class="boot-card">
+    <div class="boot-title" id="bootTitle"><!--__HD_BOOT_TITLE__--></div>
+    <div class="boot-bar"></div>
+    <div class="boot-sub" id="bootStatus">Initializing WebGL 2 pipeline…</div>
+  </div>
+</div>
+
+<div id="fallback">
+  <div>
+    <h2 id="fallbackTitle" style="font-size:15px;letter-spacing:0.18em;margin-bottom:10px;">WEBGL 2 UNAVAILABLE</h2>
+    <p id="fallbackMsg" style="color:var(--text-dim);max-width:440px;font-size:12.5px;line-height:1.55;">
+      This self-contained real-time experience requires WebGL 2. Please enable hardware acceleration or open in a current browser.
+    </p>
+  </div>
+</div>
+
+<script>
+/*__HD_JS__*/
+</script>
+</body>
+</html>

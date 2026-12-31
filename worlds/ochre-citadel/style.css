@@ -1,0 +1,13 @@
+/* World-local responsive polish so the 13-char "OCHRE CITADEL" title + top controls
+ * fit cleanly inside narrow 390px mobile viewports without editing core/shell.css.
+ */
+@media (max-width: 480px) {
+  .hud-top { left: 10px; right: 10px; gap: 6px; }
+  .brand-mark { gap: 6px; padding: 3px 9px 3px 6px; height: 32px; }
+  .brand-mark svg { width: 18px; height: 18px; }
+  .brand-word { font-size: 9.5px; letter-spacing: 0.12em; }
+  .top-right { gap: 6px; }
+  .fps-pill { height: 32px; padding: 0 8px; gap: 5px; font-size: 10px; }
+  .action-group { height: 32px; padding: 0 3px; gap: 1px; }
+  .action-group .icon-btn { width: 26px; height: 26px; }
+}

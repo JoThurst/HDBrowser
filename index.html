@@ -2,3069 +2,1501 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>BOREALIS • Endless Aurora & Obsidian Fjord</title>
-<meta name="description" content="Real-time WebGL 2 volumetric aurora borealis and endless obsidian fjord with procedural Web Audio. Single self-contained HTML file, zero dependencies.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HDBrowser • Zero-Dependency Procedural WebGL 2 Worlds</title>
+<meta name="description" content="Museum-grade real-time procedural WebGL 2 &amp; Web Audio worlds compiled into single self-contained HTML files. Zero textures, zero libraries, zero CDNs.">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR4nGNgYeP8TwlmGNwGfF3mDcYDYwBUcxQU09kAmGb/ay9OgDA+Q6hvALpmQoZgMyAKjwFReA3AZTs+VzCgaybCABRD0A0gGtMnLxCDAdRqiqqTfH/XAAAAAElFTkSuQmCC">
 <style>
-  :root {
-    --bg: #03060a;
-    --glass: rgba(8, 12, 18, 0.56);
-    --glass-strong: rgba(8, 13, 20, 0.84);
-    --glass-hover: rgba(20, 30, 42, 0.72);
-    --border: rgba(210, 235, 240, 0.14);
-    --border-bright: rgba(160, 255, 215, 0.34);
-    --text: #eef6f4;
-    --text-dim: rgba(214, 230, 228, 0.62);
-    --text-faint: rgba(190, 212, 212, 0.42);
-    --accent: #52f2b0;
-    --accent-soft: rgba(82, 242, 176, 0.16);
-    --accent-warm: #ff6ea8;
-    --cream: #eef6f2;
-    --radius-pill: 999px;
-    --radius-panel: 18px;
-    --blur: blur(18px) saturate(140%);
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
-  }
+:root {
+  --bg: #050608;
+  --surface: #0b0d11;
+  --surface-elev: #11151b;
+  --glass: rgba(8, 10, 14, 0.72);
+  --border: rgba(232, 236, 242, 0.11);
+  --border-strong: rgba(232, 236, 242, 0.22);
+  --text: #f0ede7;
+  --text-dim: rgba(226, 224, 218, 0.68);
+  --text-faint: rgba(190, 194, 200, 0.46);
+  --stage-accent: #f5a64b;
+  --stage-accent-soft: rgba(245, 166, 75, 0.16);
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius: 16px;
+  --pill: 999px;
+}
 
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
-  html, body {
-    width: 100%; height: 100%;
-    overflow: hidden;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    font-size: 13px;
-    line-height: 1.4;
-    user-select: none;
-    -webkit-user-select: none;
-    overscroll-behavior: none;
-  }
+html {
+  scroll-behavior: smooth;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color-scheme: dark;
+}
 
-  #glCanvas {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    cursor: grab;
-    touch-action: none;
-  }
-  #glCanvas.dragging { cursor: grabbing; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
 
-  /* Subtle vignette overlay only when needed for HUD legibility */
-  #hud {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    z-index: 10;
-  }
-  #hud.hidden {
-    opacity: 0;
-    pointer-events: none !important;
-  }
-  #hud.hidden * { pointer-events: none !important; }
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; color: inherit; cursor: pointer; background: none; border: none; }
+code, pre { font-family: var(--mono); }
 
-  .interactive { pointer-events: auto; }
+/* ================= TOP NAV ================= */
+.site-nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: max(14px, env(safe-area-inset-top)) clamp(18px, 4vw, 44px) 14px;
+  background: linear-gradient(180deg, rgba(5, 6, 8, 0.82) 0%, rgba(5, 6, 8, 0.0) 100%);
+  transition: background 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
+  border-bottom: 1px solid transparent;
+}
+.site-nav.scrolled {
+  background: rgba(6, 7, 10, 0.84);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-bottom-color: var(--border);
+}
 
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 36px;
-    padding: 0 14px;
-    background: var(--glass);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-    color: var(--text);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    transition: background 0.2s ease, border-color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
-  }
-  button.pill, .icon-btn, .preset-item, .seg-btn {
-    cursor: pointer;
-    font-family: inherit;
-    font-size: inherit;
-    color: inherit;
-  }
-  button.pill:hover {
-    background: var(--glass-hover);
-    border-color: var(--border-bright);
-  }
-  button.pill:active { transform: scale(0.97); }
+.nav-brand { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.nav-logo { width: 22px; height: 22px; }
+.nav-word { font-size: 12px; font-weight: 600; letter-spacing: 0.24em; }
+.nav-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--stage-accent);
+  padding: 2px 7px;
+  border-radius: var(--pill);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
 
-  /* Top Bar */
-  .hud-top {
-    position: absolute;
-    top: max(18px, env(safe-area-inset-top));
-    left: max(20px, env(safe-area-inset-left));
-    right: max(20px, env(safe-area-inset-right));
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
+.nav-links { display: inline-flex; align-items: center; gap: 22px; font-size: 12.5px; letter-spacing: 0.06em; color: var(--text-dim); }
+.nav-links a { transition: color 0.2s ease; }
+.nav-links a:hover { color: var(--text); }
 
-  .brand-group {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .brand-mark {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 12px 4px 6px;
-    height: 36px;
-    border-radius: var(--radius-pill);
-    background: linear-gradient(90deg, rgba(6, 10, 16, 0.56), rgba(6, 10, 16, 0.18));
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .brand-mark svg { width: 24px; height: 24px; flex-shrink: 0; }
-  .brand-word {
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.28em;
-    color: var(--text);
-    text-transform: uppercase;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
-    white-space: nowrap;
-  }
-  .brand-ver {
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    color: var(--text-dim);
-    margin-left: -4px;
-  }
+.nav-meta { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.live-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 11px;
+  border-radius: var(--pill);
+  background: rgba(8, 10, 14, 0.65);
+  border: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--stage-accent); box-shadow: 0 0 8px var(--stage-accent); transition: background 0.3s; }
+.live-dot.ok { background: #52f2b0; box-shadow: 0 0 8px #52f2b0; }
+.live-dot.off { background: #f06060; box-shadow: none; }
 
-  .kp-pill {
-    height: 30px;
-    padding: 0 11px;
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    gap: 6px;
-  }
-  .kp-pill .kp-dot {
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 8px var(--accent);
-    transition: background 0.3s, box-shadow 0.3s;
-  }
-  .kp-pill.storm .kp-dot {
-    background: var(--accent-warm);
-    box-shadow: 0 0 10px var(--accent-warm);
-  }
-  .kp-pill.storm {
-    border-color: rgba(255, 110, 168, 0.42);
-    background: rgba(38, 12, 26, 0.56);
-  }
+.nav-gh {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--pill);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  transition: background 0.2s, border-color 0.2s;
+}
+.nav-gh svg { width: 14px; height: 14px; }
+.nav-gh:hover { background: rgba(255, 255, 255, 0.12); border-color: var(--border-strong); }
 
-  .top-right {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .fps-pill {
-    height: 34px;
-    padding: 0 12px;
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    color: var(--text);
-    gap: 7px;
-  }
-  .fps-dot {
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-    box-shadow: 0 0 8px var(--accent);
-  }
-  .fps-dot.warn { background: #f5b942; box-shadow: 0 0 8px #f5b942; }
-  .fps-dot.low { background: #ff5e78; box-shadow: 0 0 8px #ff5e78; }
+/* ================= HERO STAGE ================= */
+.hero-stage {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  background: #040507;
+}
 
-  .action-group {
-    display: inline-flex;
-    align-items: center;
-    height: 36px;
-    padding: 0 4px;
-    gap: 2px;
-    background: var(--glass);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  }
+.stage-frame-wrap {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 65% 42%, rgba(28, 34, 46, 0.5), #040507 72%);
+}
+#stageFrame {
+  width: 100%; height: 100%;
+  border: 0;
+  display: block;
+  opacity: 0;
+  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  background: #040507;
+}
+#stageFrame.ready { opacity: 1; }
 
-  .icon-btn {
-    width: 30px; height: 30px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    background: transparent;
-    border-radius: 50%;
-    color: var(--text-dim);
-    transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
-  }
-  .icon-btn:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); }
-  .icon-btn:active { transform: scale(0.92); }
-  .icon-btn.active { color: var(--accent); background: var(--accent-soft); }
-  .icon-btn.storm-active { color: #ff8dc0; background: rgba(255, 110, 168, 0.2); }
-  .icon-btn svg { width: 16px; height: 16px; }
+.stage-scrim-top {
+  position: absolute; inset: 0 0 auto 0; height: 160px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(5, 6, 8, 0.72) 0%, transparent 100%);
+}
+.stage-scrim-left {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 16% 62%, rgba(5, 6, 8, 0.76) 0%, rgba(5, 6, 8, 0.34) 44%, transparent 72%);
+  transition: opacity 0.45s ease;
+}
+.stage-scrim-bottom {
+  position: absolute; inset: auto 0 0 0; height: 220px; pointer-events: none;
+  background: linear-gradient(0deg, var(--bg) 0%, rgba(5, 6, 8, 0.62) 55%, transparent 100%);
+}
+.hero-stage.gazing .stage-scrim-left,
+.hero-stage.gazing .hero-content {
+  opacity: 0;
+  pointer-events: none;
+}
 
-  /* Bottom Bar */
-  .hud-bottom {
-    position: absolute;
-    bottom: max(18px, env(safe-area-inset-bottom));
-    left: max(20px, env(safe-area-inset-left));
-    right: max(20px, env(safe-area-inset-right));
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: end;
-    gap: 12px;
-  }
+.stage-fallback {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  padding: 24px; text-align: center;
+  background: radial-gradient(circle at 50% 45%, #131820, #050608);
+}
+.stage-fallback.show { display: flex; }
+.stage-fallback-inner { max-width: 440px; }
+.stage-fallback h2 { font-size: 20px; font-weight: 500; margin: 8px 0 10px; }
+.stage-fallback p { color: var(--text-dim); font-size: 13px; }
 
-  /* Left: Preset Selector */
-  .preset-wrap {
-    position: relative;
-    justify-self: start;
-  }
-  .preset-trigger {
-    height: 40px;
-    padding: 0 14px 0 12px;
-    font-size: 12.5px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    gap: 8px;
-  }
-  .preset-trigger svg.chev {
-    width: 14px; height: 14px;
-    color: var(--text-dim);
-    transition: transform 0.25s ease;
-  }
-  .preset-wrap.open .preset-trigger svg.chev { transform: rotate(180deg); }
-  .preset-idx {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--accent);
-    opacity: 0.9;
-  }
+.hero-content {
+  position: relative;
+  z-index: 10;
+  padding: 0 clamp(20px, 5vw, 60px) 28px;
+  max-width: 780px;
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.hero-eyebrow, .eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--stage-accent);
+}
+.hero-title {
+  margin-top: 10px;
+  font-size: clamp(32px, 6.2vw, 68px);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.02;
+  color: var(--text);
+  text-shadow: 0 6px 36px rgba(0, 0, 0, 0.72);
+}
+.hero-sub {
+  margin-top: 10px;
+  font-size: clamp(15px, 2vw, 20px);
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  color: rgba(240, 237, 231, 0.86);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.8);
+}
+.hero-spec {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+.hero-actions {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  pointer-events: auto;
+}
 
-  .preset-menu {
-    position: absolute;
-    bottom: 50px;
-    left: 0;
-    width: 248px;
-    max-height: min(62vh, 460px);
-    overflow-y: auto;
-    padding: 6px;
-    background: var(--glass-strong);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    box-shadow: 0 18px 54px rgba(0, 0, 0, 0.62);
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-    pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .preset-wrap.open .preset-menu {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    pointer-events: auto;
-  }
-  .preset-menu-hdr {
-    padding: 6px 10px 4px;
-    font-size: 10px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-faint);
-    display: flex;
-    justify-content: space-between;
-  }
-  .preset-item {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border: none;
-    background: transparent;
-    border-radius: 10px;
-    text-align: left;
-    font-size: 12.5px;
-    transition: background 0.15s ease, color 0.15s ease;
-  }
-  .preset-item:hover { background: rgba(255, 255, 255, 0.08); }
-  .preset-item.active {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .preset-item .p-key {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    min-width: 20px;
-    height: 20px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 5px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: var(--text-dim);
-  }
-  .preset-item.active .p-key {
-    border-color: rgba(82, 242, 176, 0.45);
-    color: var(--accent);
-  }
-  .preset-item .p-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-  .preset-item .p-sub {
-    font-size: 10.5px;
-    color: var(--text-faint);
-  }
+.btn-primary, .btn-ghost {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--pill);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  transition: transform 0.16s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.btn-primary {
+  background: var(--text);
+  color: #090b0f;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.btn-primary:hover { background: #fff; transform: translateY(-1px); }
+.btn-primary svg { width: 15px; height: 15px; }
+.btn-ghost {
+  background: rgba(12, 15, 20, 0.56);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text);
+}
+.btn-ghost:hover { background: rgba(24, 29, 38, 0.78); border-color: var(--stage-accent); }
 
-  /* Center: Transport Pill */
-  .transport {
-    justify-self: center;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 48px;
-    padding: 0 7px;
-    background: var(--glass);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-    box-shadow: 0 12px 42px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  }
-  .play-btn {
-    width: 36px; height: 36px;
-    border-radius: 50%;
-    border: none;
-    background: var(--cream);
-    color: #061013;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    margin-right: 3px;
-    box-shadow: 0 2px 14px rgba(170, 255, 224, 0.28);
-    transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
-  }
-  .play-btn:hover { transform: scale(1.06); box-shadow: 0 4px 20px rgba(170, 255, 224, 0.45); }
-  .play-btn:active { transform: scale(0.95); }
-  .play-btn svg { width: 15px; height: 15px; }
+/* ================= DIRECTOR BAR ================= */
+.director-wrap {
+  position: relative;
+  z-index: 15;
+  padding: 0 clamp(14px, 4vw, 44px) max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.director-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 1120px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid var(--border);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.dir-group { display: inline-flex; align-items: center; gap: 5px; }
+.dir-sep { width: 1px; height: 22px; background: var(--border); }
 
-  .transport .icon-btn { width: 34px; height: 34px; }
-  .t-sep {
-    width: 1px;
-    height: 20px;
-    background: rgba(255, 255, 255, 0.1);
-    margin: 0 2px;
-  }
+.dir-world-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 11px;
+  border-radius: var(--pill);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  color: var(--text-dim);
+  border: 1px solid transparent;
+  transition: background 0.18s, color 0.18s, border-color 0.18s;
+  white-space: nowrap;
+}
+.dir-world-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.dir-world-btn.active {
+  background: var(--stage-accent-soft);
+  color: var(--text);
+  border-color: var(--stage-accent);
+}
+.dir-num { font-family: var(--mono); font-size: 10px; color: var(--stage-accent); }
 
-  /* Right: Telemetry */
-  .telemetry {
-    justify-self: end;
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 6px 14px;
-    border-radius: 14px;
-    background: linear-gradient(270deg, rgba(6, 10, 16, 0.46), rgba(6, 10, 16, 0.08));
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    text-align: right;
-  }
-  .tel-item { display: flex; flex-direction: column; gap: 1px; }
-  .tel-lbl {
-    font-size: 9px;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--text-faint);
-  }
-  .tel-val {
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text);
-    white-space: nowrap;
-  }
+.dir-pal-dot {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+}
+.dir-pal-dot:hover { transform: scale(1.14); border-color: rgba(255, 255, 255, 0.65); }
+.dir-pal-dot.active { border-color: #fff; box-shadow: 0 0 0 2px var(--stage-accent); transform: scale(1.08); }
 
-  /* Drawers (Settings & Help) */
-  .drawer {
-    position: fixed;
-    right: max(20px, env(safe-area-inset-right));
-    bottom: 78px;
-    width: min(370px, calc(100vw - 32px));
-    max-height: min(74vh, 660px);
-    background: var(--glass-strong);
-    backdrop-filter: blur(24px) saturate(150%);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-panel);
-    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    opacity: 0;
-    transform: translateY(14px) scale(0.98);
-    pointer-events: none;
-    transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-    z-index: 25;
-  }
-  .drawer.open {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    pointer-events: auto;
-  }
-  .drawer-hdr {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 16px 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    flex-shrink: 0;
-  }
-  .drawer-title {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text);
-  }
-  .drawer-body {
-    overflow-y: auto;
-    padding: 12px 16px 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .drawer-body::-webkit-scrollbar, .preset-menu::-webkit-scrollbar { width: 5px; }
-  .drawer-body::-webkit-scrollbar-thumb, .preset-menu::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 4px;
-  }
+.dir-icon {
+  width: 26px; height: 26px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-dim);
+  transition: background 0.16s, color 0.16s;
+}
+.dir-icon:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+.dir-icon svg { width: 14px; height: 14px; }
+.dir-preset-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text);
+  min-width: 128px;
+  text-align: center;
+  white-space: nowrap;
+}
 
-  .section-lbl {
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    color: var(--accent);
-    margin-bottom: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .ctrl-group { display: flex; flex-direction: column; gap: 10px; }
+.dir-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 28px; padding: 0 11px;
+  border-radius: var(--pill);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  white-space: nowrap;
+  transition: background 0.18s, border-color 0.18s;
+}
+.dir-btn svg { width: 12px; height: 12px; color: var(--stage-accent); }
+.dir-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--stage-accent); }
+.dir-btn.active { background: var(--stage-accent-soft); border-color: var(--stage-accent); color: var(--stage-accent); }
 
-  /* Palette swatches */
-  .palette-grid {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 6px;
-  }
-  .swatch-btn {
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.04);
-    border-radius: 10px;
-    padding: 6px 4px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    cursor: pointer;
-    color: var(--text-dim);
-    font-size: 10px;
-    transition: border-color 0.2s, background 0.2s, color 0.2s;
-  }
-  .swatch-btn:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); }
-  .swatch-btn.active {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--text);
-  }
-  .swatch-dot {
-    width: 100%;
-    height: 10px;
-    border-radius: 5px;
-  }
+.dir-hint {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  text-align: center;
+}
+.dir-hint code { color: var(--text-dim); }
 
-  /* Segmented Buttons */
-  .seg-row {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    gap: 4px;
-    padding: 3px;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-  }
-  .seg-btn {
-    border: none;
-    background: transparent;
-    padding: 6px 6px;
-    border-radius: 7px;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--text-dim);
-    transition: background 0.16s, color 0.16s;
-  }
-  .seg-btn:hover { color: var(--text); }
-  .seg-btn.active {
-    background: rgba(82, 242, 176, 0.18);
-    color: var(--accent);
-    box-shadow: inset 0 0 0 1px rgba(82, 242, 176, 0.28);
-  }
+/* ================= MAIN CONTENT ================= */
+.page-main {
+  position: relative;
+  z-index: 20;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 56px clamp(18px, 4vw, 44px) 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 80px;
+}
 
-  /* Sliders */
-  .slider-row {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .slider-head {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11.5px;
-    color: var(--text-dim);
-  }
-  .slider-val {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--text);
-  }
-  input[type="range"] {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 4px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.14);
-    outline: none;
-    cursor: pointer;
-  }
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background: var(--cream);
-    border: 2px solid #081216;
-    box-shadow: 0 0 10px rgba(82, 242, 176, 0.45);
-    transition: transform 0.14s ease;
-  }
-  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
-  input[type="range"]::-moz-range-thumb {
-    width: 13px;
-    height: 13px;
-    border-radius: 50%;
-    background: var(--cream);
-    border: 2px solid #081216;
-    box-shadow: 0 0 10px rgba(82, 242, 176, 0.45);
-  }
+.section { scroll-margin-top: 76px; }
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.section-head.compact { margin-bottom: 20px; }
+.section-head h2 {
+  margin-top: 6px;
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.section-lead {
+  margin-top: 8px;
+  max-width: 600px;
+  color: var(--text-dim);
+  font-size: 13.5px;
+}
 
-  /* Toggles */
-  .toggle-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 4px 0;
-    font-size: 12px;
-    color: var(--text-dim);
-    cursor: pointer;
-  }
-  .toggle-row input { display: none; }
-  .toggle-switch {
-    position: relative;
-    width: 34px;
-    height: 19px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    transition: background 0.2s, border-color 0.2s;
-  }
-  .toggle-switch::after {
-    content: "";
-    position: absolute;
-    top: 2px; left: 2px;
-    width: 13px; height: 13px;
-    border-radius: 50%;
-    background: var(--text-dim);
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
-  }
-  .toggle-row input:checked + .toggle-switch {
-    background: var(--accent-soft);
-    border-color: rgba(82, 242, 176, 0.45);
-  }
-  .toggle-row input:checked + .toggle-switch::after {
-    transform: translateX(15px);
-    background: var(--accent);
-  }
+.footprint-strip {
+  display: flex;
+  gap: 18px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.fp-item { display: flex; flex-direction: column; gap: 2px; }
+.fp-val { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); }
+.fp-lbl { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint); }
 
-  .ghost-btn {
-    width: 100%;
-    padding: 8px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text);
-    font-size: 11.5px;
-    font-weight: 500;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: background 0.18s, border-color 0.18s;
-  }
-  .ghost-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-bright); }
-  .ghost-btn.storm-btn {
-    border-color: rgba(255, 110, 168, 0.38);
-    background: rgba(255, 110, 168, 0.1);
-    color: #ffd0e4;
-  }
-  .ghost-btn.storm-btn:hover {
-    background: rgba(255, 110, 168, 0.2);
-    border-color: rgba(255, 110, 168, 0.65);
-  }
+/* ================= WORLD CARDS ================= */
+.world-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
 
-  .info-note {
-    font-family: var(--mono);
-    font-size: 10.5px;
-    color: var(--text-faint);
-    line-height: 1.5;
-  }
+.world-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.world-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.48);
+}
+.world-card.is-stage { border-color: rgba(245, 166, 75, 0.55); }
 
-  /* Help Table */
-  .kbd-list { display: flex; flex-direction: column; gap: 6px; }
-  .kbd-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 11.5px;
-    color: var(--text-dim);
-    gap: 10px;
-  }
-  kbd {
-    font-family: var(--mono);
-    font-size: 10px;
-    padding: 2px 6px;
-    border-radius: 5px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: var(--text);
-    white-space: nowrap;
-  }
-  .science-box {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 12px;
-    padding: 10px 12px;
-    font-size: 11.5px;
-    color: var(--text-dim);
-    line-height: 1.55;
-  }
-  .science-box strong { color: var(--text); }
+.card-banner {
+  height: 5px;
+  width: 100%;
+  opacity: 0.92;
+}
+.card-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  flex: 1;
+}
+.card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.card-mark-wrap { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.card-mark {
+  width: 38px; height: 38px;
+  border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.card-mark svg { width: 22px; height: 22px; }
+.card-era { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em; color: var(--text-faint); text-transform: uppercase; }
+.card-title { font-size: 14.2px; font-weight: 600; letter-spacing: 0.06em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-sub { font-size: 12px; color: var(--text-dim); margin-top: 1px; }
 
-  /* Toast notification */
-  #toast {
-    position: fixed;
-    top: 68px;
-    left: 50%;
-    transform: translateX(-50%) translateY(-10px);
-    padding: 7px 14px;
-    border-radius: var(--radius-pill);
-    background: var(--glass-strong);
-    backdrop-filter: var(--blur);
-    -webkit-backdrop-filter: var(--blur);
-    border: 1px solid var(--border-bright);
-    color: var(--text);
-    font-size: 11.5px;
-    letter-spacing: 0.03em;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.22s ease, transform 0.22s ease;
-    z-index: 40;
-    white-space: nowrap;
-  }
-  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.size-pill {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  text-align: right;
+  line-height: 1.3;
+}
+.size-pill small { display: block; font-size: 9px; color: var(--text-faint); }
 
-  /* Restore hint when HUD hidden */
-  #restoreHint {
-    position: fixed;
-    bottom: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 6px 12px;
-    border-radius: var(--radius-pill);
-    background: rgba(6, 10, 16, 0.5);
-    color: rgba(235, 248, 244, 0.65);
-    font-size: 11px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.4s ease;
-    z-index: 5;
-  }
-  #restoreHint.show { opacity: 1; }
+.pipeline-badge {
+  align-self: flex-start;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--stage-accent);
+  padding: 3px 9px;
+  border-radius: var(--pill);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+}
 
-  /* Fallback error panel */
-  #fallback {
-    position: fixed;
-    inset: 0;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    background: #04070c;
-    color: var(--text);
-    padding: 24px;
-    text-align: center;
-    z-index: 100;
-  }
-  #fallback.show { display: flex; }
+.card-desc { font-size: 12.8px; color: var(--text-dim); line-height: 1.55; }
+.card-highlights { list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 11.8px; color: var(--text-faint); }
+.card-highlights li::before { content: "— "; color: var(--border-strong); }
 
-  @media (max-width: 820px) {
-    .kp-pill, .telemetry, .brand-ver { display: none; }
-    .hud-bottom {
-      grid-template-columns: 1fr;
-      justify-items: center;
-      gap: 8px;
-    }
-    .preset-wrap { justify-self: center; }
-    .preset-menu { left: 50%; transform: translateX(-50%) translateY(8px); }
-    .preset-wrap.open .preset-menu { transform: translateX(-50%) translateY(0); }
-    .drawer { right: 50%; transform: translateX(50%) translateY(14px); bottom: 120px; }
-    .drawer.open { transform: translateX(50%) translateY(0); }
-    .brand-word { font-size: 12px; letter-spacing: 0.22em; }
-  }
+.card-palettes { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.pal-chip {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  transition: transform 0.15s, border-color 0.15s;
+}
+.pal-chip:hover { transform: scale(1.14); border-color: #fff; }
+.pal-chip.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(245, 166, 75, 0.7); }
+
+.card-actions {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.c-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  transition: background 0.18s, border-color 0.18s, color 0.18s;
+}
+.c-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-strong); }
+.c-btn.primary { background: var(--text); color: #090b0f; border-color: var(--text); }
+.c-btn.primary:hover { background: #fff; }
+.c-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+/* ================= STORY BANNER ================= */
+.story-card {
+  position: relative;
+  border-radius: 20px;
+  padding: clamp(26px, 4vw, 44px);
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(ellipse at 92% 20%, rgba(233, 162, 76, 0.14), transparent 52%),
+    radial-gradient(ellipse at 8% 85%, rgba(79, 214, 232, 0.08), transparent 48%),
+    var(--surface);
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 32px;
+  align-items: center;
+  overflow: hidden;
+}
+.story-card.enabled { border-color: rgba(233, 162, 76, 0.45); }
+.story-status {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: var(--pill);
+  border: 1px solid rgba(233, 162, 76, 0.36);
+  color: var(--stage-accent);
+  background: rgba(233, 162, 76, 0.08);
+  margin-bottom: 14px;
+}
+.story-status.live { border-color: rgba(82, 242, 176, 0.45); color: #52f2b0; background: rgba(82, 242, 176, 0.09); }
+.story-card h2 { font-size: clamp(26px, 3.6vw, 40px); font-weight: 600; letter-spacing: 0.06em; line-height: 1.06; }
+.story-subtitle { margin-top: 6px; font-size: 15px; color: var(--text-dim); letter-spacing: 0.04em; }
+.story-desc { margin-top: 14px; max-width: 560px; font-size: 13.5px; color: var(--text-dim); line-height: 1.62; }
+.story-cta-row { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.story-span-note { font-family: var(--mono); font-size: 11px; color: var(--text-faint); letter-spacing: 0.08em; }
+
+.epoch-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
+}
+.epoch-item {
+  position: relative;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+}
+.epoch-item::before {
+  content: "";
+  position: absolute;
+  left: -24.5px; top: 50%;
+  transform: translateY(-50%);
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--stage-accent);
+  box-shadow: 0 0 10px var(--stage-accent);
+}
+.epoch-date { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.16em; color: var(--stage-accent); }
+.epoch-name { font-size: 13.5px; font-weight: 500; margin-top: 2px; }
+.epoch-world { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); margin-top: 2px; }
+
+/* ================= ARCHIVE & API ================= */
+.archive-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.archive-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.archive-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.archive-head { display: flex; align-items: center; gap: 10px; }
+.archive-head svg { width: 22px; height: 22px; flex-shrink: 0; }
+.archive-title { font-size: 14.5px; font-weight: 600; letter-spacing: 0.08em; }
+.archive-desc { font-size: 12.5px; color: var(--text-dim); line-height: 1.5; }
+.archive-meta { font-family: var(--mono); font-size: 10.5px; color: var(--text-faint); }
+.archive-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; min-width: 112px; }
+
+.api-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.api-card {
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.api-card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--text-dim);
+}
+.copy-chip {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 9px;
+  border-radius: var(--pill);
+  border: 1px solid var(--border);
+  color: var(--text);
+  transition: background 0.16s, border-color 0.16s;
+}
+.copy-chip:hover { background: rgba(255, 255, 255, 0.08); border-color: var(--stage-accent); }
+.api-card pre {
+  padding: 16px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: rgba(232, 236, 240, 0.88);
+  overflow-x: auto;
+}
+
+/* ================= FOOTER & TOAST ================= */
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding: 24px clamp(18px, 4vw, 44px) max(28px, env(safe-area-inset-bottom));
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+}
+.footer-left, .footer-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.footer-brand { color: var(--text); font-weight: 600; letter-spacing: 0.16em; }
+.footer-right a { color: var(--text-dim); border-bottom: 1px solid var(--border); padding-bottom: 1px; }
+.footer-right a:hover { color: var(--text); border-color: var(--stage-accent); }
+
+.toast {
+  position: fixed;
+  left: 50%; bottom: 26px;
+  transform: translateX(-50%) translateY(14px);
+  padding: 9px 16px;
+  border-radius: var(--pill);
+  background: rgba(14, 18, 24, 0.92);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 60;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ================= RESPONSIVE ================= */
+@media (max-width: 1020px) {
+  .world-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .story-card { grid-template-columns: 1fr; }
+  .epoch-timeline { padding-left: 16px; }
+  .epoch-item::before { left: -20.5px; }
+}
+
+@media (max-width: 760px) {
+  .nav-links, .nav-tag, .nav-gh span { display: none; }
+  .nav-gh { padding: 6px 9px; }
+  .hero-content { padding: 0 20px 18px; }
+  .hero-title { font-size: clamp(28px, 8.8vw, 44px); }
+  .card-title { white-space: normal; }
+  .director-bar { width: 100%; border-radius: 16px; padding: 10px; gap: 8px; }
+  .dir-sep { display: none; }
+  .dir-preset-label { min-width: 112px; font-size: 10px; }
+  .world-grid, .archive-grid, .api-grid { grid-template-columns: 1fr; }
+  .archive-card { flex-direction: column; }
+  .archive-actions { flex-direction: row; width: 100%; }
+  .archive-actions .c-btn { flex: 1; }
+  .footprint-strip { width: 100%; justify-content: space-between; }
+}
 </style>
 </head>
 <body>
 
-<canvas id="glCanvas"></canvas>
+<header class="site-nav" id="siteNav">
+  <a href="#stage" class="nav-brand" aria-label="HDBrowser home">
+    <svg class="nav-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <polygon points="14,3 25,22 3,22" stroke="rgba(240,237,231,0.52)" stroke-width="1.2"/>
+      <polygon points="14,9 20.5,22 7.5,22" fill="rgba(233,162,76,0.22)" stroke="#e9a24c" stroke-width="1.2"/>
+      <line x1="14" y1="3" x2="14" y2="25" stroke="rgba(240,237,231,0.22)" stroke-width="1"/>
+    </svg>
+    <span class="nav-word">HDBROWSER</span>
+    <span class="nav-tag">WEBGL 2</span>
+  </a>
 
-<div id="hud">
-  <!-- TOP BAR -->
-  <div class="hud-top">
-    <div class="brand-group">
-      <div class="brand-mark interactive">
-        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
-          <circle cx="14" cy="14" r="11.5" stroke="rgba(220,245,240,0.28)" stroke-width="1"/>
-          <path d="M5.5 14.5C8 8.5 12 6.5 14.5 9.5C17 12.5 20.5 7 22.8 5.5" stroke="#52f2b0" stroke-width="1.6" stroke-linecap="round"/>
-          <path d="M7.5 17C10.5 11.5 14 10.5 16.5 12.5C18.8 14.2 21.5 10.5 23.2 8.8" stroke="#ff6ea8" stroke-width="1" stroke-linecap="round" opacity="0.82"/>
-          <path d="M3.8 19.5L9.2 15.2L12.6 17.8L17.4 13.8L24.2 19.5" stroke="rgba(238,246,244,0.85)" stroke-width="1.2" stroke-linejoin="round"/>
-        </svg>
-        <span class="brand-word">BOREALIS</span>
-        <span class="brand-ver">IV</span>
-      </div>
-      <button id="kpBtn" class="pill kp-pill interactive" title="Toggle Calm / G5 Superstorm (K)">
-        <span class="kp-dot"></span>
-        <span id="kpReadout">Kp 6.4 · G3</span>
-      </button>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#worlds">Worlds</a>
+    <a href="#story">Chronicle</a>
+    <a href="#archive">Archive</a>
+    <a href="#authoring">API</a>
+  </nav>
+
+  <div class="nav-meta">
+    <div class="live-chip" id="liveChip" title="Live stage status">
+      <span class="live-dot" id="liveDot"></span>
+      <span id="liveText">BOOTING</span>
     </div>
+    <a class="nav-gh" id="navRepoLink" href="#worlds" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.06.78 2.13v3.16c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+      <span>GitHub</span>
+    </a>
+  </div>
+</header>
 
-    <div class="top-right">
-      <div class="pill fps-pill interactive" id="fpsPill" title="Live frame rate & render scale">
-        <span class="fps-dot" id="fpsDot"></span>
-        <span id="fpsVal">-- FPS</span>
+<section class="hero-stage" id="stage" aria-label="Live WebGL 2 Stage">
+  <div class="stage-frame-wrap">
+    <iframe
+      id="stageFrame"
+      title="Live procedural WebGL 2 stage"
+      allow="fullscreen; autoplay"
+      loading="eager"
+    ></iframe>
+    <div class="stage-fallback" id="stageFallback">
+      <div class="stage-fallback-inner">
+        <span class="eyebrow">WEBGL 2 STAGE</span>
+        <h2>Interactive Preview Unavailable</h2>
+        <p>Your browser context declined WebGL 2 inside this frame. Launch any standalone world below to run directly on the GPU.</p>
       </div>
-      <div class="action-group interactive">
-        <button id="btnAudio" class="icon-btn" title="Ambient audio (M)" aria-label="Toggle audio">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" id="icoAudio">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-            <line x1="23" y1="9" x2="17" y2="15"/>
-            <line x1="17" y1="9" x2="23" y2="15"/>
-          </svg>
+    </div>
+    <div class="stage-scrim-top"></div>
+    <div class="stage-scrim-left"></div>
+    <div class="stage-scrim-bottom"></div>
+  </div>
+
+  <div class="hero-content" id="heroContent">
+    <div class="hero-eyebrow" id="heroEyebrow">EPOCH I · 2049 CE</div>
+    <h1 class="hero-title" id="heroTitle">BLADE RUNNER 2049</h1>
+    <p class="hero-sub" id="heroSub">Endless Rain Boulevard</p>
+    <p class="hero-spec" id="heroSpec"></p>
+    <div class="hero-actions">
+      <a class="btn-primary" id="heroLaunchBtn" href="br2049.html">
+        <span>Launch Fullscreen</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </a>
+      <a class="btn-ghost" id="heroStoryBtn" href="story.html" style="display:none">
+        <span>Play Chronicle</span>
+      </a>
+      <a class="btn-ghost" href="#worlds">
+        <span>Explore Gallery</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="director-wrap">
+    <div class="director-bar" role="region" aria-label="Live HDEngine Director Bar">
+      <div class="dir-group dir-worlds" id="dirWorlds" aria-label="Switch live stage world"></div>
+      <div class="dir-sep"></div>
+      <div class="dir-group dir-palettes" id="dirPalettes" aria-label="Switch active world palette"></div>
+      <div class="dir-sep"></div>
+      <div class="dir-group dir-preset">
+        <button class="dir-icon" id="dirPrevPreset" title="Previous camera preset" aria-label="Previous preset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <button id="btnShot" class="icon-btn" title="Save PNG snapshot (P)" aria-label="Save screenshot">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-            <circle cx="12" cy="13" r="4"/>
-          </svg>
-        </button>
-        <button id="btnFull" class="icon-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-          </svg>
-        </button>
-        <button id="btnHide" class="icon-btn" title="Hide controls (H)" aria-label="Hide HUD">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
-            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
-            <line x1="1" y1="1" x2="23" y2="23"/>
-          </svg>
+        <span class="dir-preset-label" id="dirPresetLbl">01 · Boulevard Walk</span>
+        <button class="dir-icon" id="dirNextPreset" title="Next camera preset" aria-label="Next preset">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
+      <div class="dir-sep"></div>
+      <div class="dir-group dir-actions">
+        <button class="dir-btn dir-event" id="dirEventBtn" title="Trigger signature world event via postMessage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="dirEventLbl">Spinner Flyby</span>
+        </button>
+        <button class="dir-btn" id="dirCaptionBtn" title="Push live caption overlay via HDEngine.setCaption">Caption</button>
+        <button class="dir-btn dir-gaze" id="dirGazeBtn" title="Hide hero text to view canvas unobstructed">Gaze</button>
+      </div>
     </div>
+    <div class="dir-hint">Live iframe directed via <code>window.postMessage</code> · 1 active WebGL 2 context</div>
   </div>
+</section>
 
-  <!-- BOTTOM BAR -->
-  <div class="hud-bottom">
-    <!-- Preset Picker -->
-    <div class="preset-wrap interactive" id="presetWrap">
-      <div class="preset-menu" id="presetMenu">
-        <div class="preset-menu-hdr"><span>Camera Views</span><span>1–9 · 0</span></div>
-        <div id="presetList"></div>
+<main class="page-main">
+  <section class="section" id="worlds" aria-labelledby="worldsHeading">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">FLAGSHIP COLLECTION</div>
+        <h2 id="worldsHeading">Three Self-Contained Real-Time Worlds</h2>
+        <p class="section-lead">Every showcase compiles shaders, procedural PBR bakers, vector signage atlases, and Web Audio synthesis into a single portable HTML file. Double-click offline or embed anywhere.</p>
       </div>
-      <button class="pill preset-trigger" id="presetTrigger" title="Choose camera view">
-        <span class="preset-idx" id="presetIdx">01</span>
-        <span id="presetName">Obsidian Fjord</span>
-        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="18 15 12 9 6 15"/>
-        </svg>
-      </button>
+      <div class="footprint-strip" id="footprintStrip"></div>
     </div>
+    <div class="world-grid" id="flagshipGrid"></div>
+  </section>
 
-    <!-- Primary Transport -->
-    <div class="transport interactive">
-      <button class="play-btn" id="btnPlay" title="Pause / Resume (Space)" aria-label="Pause or resume">
-        <svg viewBox="0 0 24 24" fill="currentColor" id="icoPlay">
-          <rect x="6" y="4" width="4" height="16" rx="1"/>
-          <rect x="14" y="4" width="4" height="16" rx="1"/>
-        </svg>
-      </button>
-      <button class="icon-btn" id="btnTour" title="Cinematic tour (T)" aria-label="Cinematic tour">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="4" width="20" height="16" rx="3"/>
-          <polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/>
-        </svg>
-      </button>
-      <button class="icon-btn" id="btnStorm" title="Trigger geomagnetic substorm (E)" aria-label="Trigger substorm">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2l2.1 6.4L20.5 10l-5.2 3.8L17 20l-5-3.6L7 20l1.7-6.2L3.5 10l6.4-1.6L12 2z"/>
-        </svg>
-      </button>
-      <button class="icon-btn active" id="btnFlight" title="Toggle endless flight (O)" aria-label="Toggle endless flight">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4z"/>
-        </svg>
-      </button>
-      <button class="icon-btn" id="btnReset" title="Reset camera (R)" aria-label="Reset camera">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-          <polyline points="3 3 3 8 8 8"/>
-        </svg>
-      </button>
-      <div class="t-sep"></div>
-      <button class="icon-btn" id="btnSettings" title="Visual settings" aria-label="Visual settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="4" y1="7" x2="20" y2="7"/>
-          <circle cx="9" cy="7" r="2" fill="var(--bg)"/>
-          <line x1="4" y1="12" x2="20" y2="12"/>
-          <circle cx="15" cy="12" r="2" fill="var(--bg)"/>
-          <line x1="4" y1="17" x2="20" y2="17"/>
-          <circle cx="11" cy="17" r="2" fill="var(--bg)"/>
-        </svg>
-      </button>
-      <button class="icon-btn" id="btnHelp" title="Controls & physics (?)" aria-label="Controls and help">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="9.5"/>
-          <path d="M9.4 9.3a2.7 2.7 0 0 1 5.1 1c0 1.8-2.5 2.4-2.5 4"/>
-          <circle cx="12" cy="17.5" r="0.6" fill="currentColor" stroke="none"/>
-        </svg>
-      </button>
-    </div>
+  <section class="section story-section" id="story" aria-labelledby="storyHeading">
+    <div class="story-card" id="storyCard"></div>
+  </section>
 
-    <!-- Telemetry -->
-    <div class="telemetry interactive">
-      <div class="tel-item"><span class="tel-lbl">ALT</span><span class="tel-val" id="telAlt">8.4 m</span></div>
-      <div class="tel-item"><span class="tel-lbl">PITCH</span><span class="tel-val" id="telPitch">+11.5°</span></div>
-      <div class="tel-item"><span class="tel-lbl">ZOOM</span><span class="tel-val" id="telZoom">1.00×</span></div>
+  <section class="section" id="archive" aria-labelledby="archiveHeading">
+    <div class="section-head compact">
+      <div>
+        <div class="eyebrow">DEVELOPER &amp; LEGACY</div>
+        <h2 id="archiveHeading">Template &amp; Archive Shelf</h2>
+      </div>
     </div>
+    <div class="archive-grid" id="archiveGrid"></div>
+  </section>
+
+  <section class="section" id="authoring" aria-labelledby="authoringHeading">
+    <div class="section-head compact">
+      <div>
+        <div class="eyebrow">EXTENSIBLE ARCHITECTURE</div>
+        <h2 id="authoringHeading">Build &amp; Direct Any World</h2>
+        <p class="section-lead">Drop a folder in <code>worlds/&lt;id&gt;/</code>, add one entry to <code>worlds/catalog.json</code>, and rebuild. Embed any world and steer it live from your own app, story engine, or OBS overlay.</p>
+      </div>
+    </div>
+    <div class="api-grid">
+      <div class="api-card">
+        <div class="api-card-head">
+          <span>Add a World</span>
+          <button class="copy-chip" data-copy-target="cmdBuild">Copy</button>
+        </div>
+        <pre id="cmdBuild"><code># 1. Copy worlds/sandbox -> worlds/my-world
+# 2. Register metadata in worlds/catalog.json
+# 3. Compile, audit &amp; refresh Hub catalog
+node tools/build.mjs --all --hub --audit</code></pre>
+      </div>
+      <div class="api-card">
+        <div class="api-card-head">
+          <span>Direct via postMessage</span>
+          <button class="copy-chip" data-copy-target="cmdBridge">Copy</button>
+        </div>
+        <pre id="cmdBridge"><code>frame.contentWindow.postMessage({
+  ns: 'hdengine', type: 'cmd', id: 1,
+  action: 'setPalette', payload: { value: 'squall' }
+}, '*');
+// Actions: setPreset · setPalette · setParam
+// trigger · setCaption · clearCaption · setHudHidden</code></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-left">
+    <span class="footer-brand">HDBROWSER</span>
+    <span class="footer-sep">·</span>
+    <span>0 External Fonts</span>
+    <span class="footer-sep">·</span>
+    <span>0 Textures</span>
+    <span class="footer-sep">·</span>
+    <span>0 Audio Files</span>
+    <span class="footer-sep">·</span>
+    <span>0 Runtime CDNs</span>
   </div>
-</div>
-
-<!-- SETTINGS DRAWER -->
-<aside class="drawer interactive" id="settingsDrawer" aria-label="Visual Settings">
-  <div class="drawer-hdr">
-    <span class="drawer-title">Visual Settings</span>
-    <button class="icon-btn" id="closeSettings" aria-label="Close settings">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-    </button>
+  <div class="footer-right">
+    <span id="footerStamp"></span>
+    <a id="footerRepoLink" href="#worlds" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
   </div>
-  <div class="drawer-body">
-    <!-- Look & Sky -->
-    <div>
-      <div class="section-lbl"><span>Look & Sky</span></div>
-      <div class="ctrl-group">
-        <div class="palette-grid" id="paletteGrid"></div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Curtain contrast</span><span class="slider-val" id="valContrast">100%</span></div>
-          <input type="range" id="rngContrast" min="0.4" max="1.8" step="0.02" value="1.0">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Aurora depth</span><span class="slider-val" id="valDepth">100%</span></div>
-          <input type="range" id="rngDepth" min="0.3" max="1.5" step="0.02" value="1.0">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Milky Way & stars</span><span class="slider-val" id="valStars">100%</span></div>
-          <input type="range" id="rngStars" min="0.0" max="1.6" step="0.02" value="1.0">
-        </div>
-        <label class="toggle-row">
-          <span>Arctic crescent moon</span>
-          <input type="checkbox" id="chkMoon" checked>
-          <span class="toggle-switch"></span>
-        </label>
-        <button class="ghost-btn" id="btnToggleExtras">Toggle deep sky & extra depth (V)</button>
-      </div>
-    </div>
+</footer>
 
-    <!-- Geomagnetic Physics -->
-    <div>
-      <div class="section-lbl"><span>Geomagnetic Physics</span><span id="lblStormScale" style="font-family:var(--mono);color:var(--text-dim)">G3 · Strong</span></div>
-      <div class="ctrl-group">
-        <div class="seg-row" id="stormSeg">
-          <button class="seg-btn" data-kp="3.2">Calm</button>
-          <button class="seg-btn active" data-kp="6.4">Active</button>
-          <button class="seg-btn" data-kp="8.9">Superstorm</button>
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Kp index</span><span class="slider-val" id="valKp">6.4</span></div>
-          <input type="range" id="rngKp" min="1.0" max="9.0" step="0.1" value="6.4">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Curtain altitude</span><span class="slider-val" id="valAltCurtain">100 km</span></div>
-          <input type="range" id="rngCurtainAlt" min="0.7" max="1.45" step="0.01" value="1.0">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Alfvén ripple speed</span><span class="slider-val" id="valWaveSpeed">1.00×</span></div>
-          <input type="range" id="rngWaveSpeed" min="0.2" max="2.5" step="0.05" value="1.0">
-        </div>
-        <button class="ghost-btn storm-btn" id="btnSubstormDrawer">Trigger Geomagnetic Substorm (E)</button>
-      </div>
-    </div>
-
-    <!-- Simulation & Camera -->
-    <div>
-      <div class="section-lbl"><span>Simulation & Camera</span></div>
-      <div class="ctrl-group">
-        <div class="slider-row">
-          <div class="slider-head"><span>Flight speed</span><span class="slider-val" id="valFlightSpeed">1.00×</span></div>
-          <input type="range" id="rngFlightSpeed" min="0.0" max="2.5" step="0.05" value="1.0">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Time scale</span><span class="slider-val" id="valTimeScale">1.00×</span></div>
-          <input type="range" id="rngTimeScale" min="0.1" max="2.5" step="0.05" value="1.0">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Exposure</span><span class="slider-val" id="valExposure">1.00×</span></div>
-          <input type="range" id="rngExposure" min="0.45" max="1.8" step="0.02" value="1.0">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Horizon mist</span><span class="slider-val" id="valMist">100%</span></div>
-          <input type="range" id="rngMist" min="0.0" max="1.8" step="0.02" value="1.0">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Water ripples</span><span class="slider-val" id="valRipples">100%</span></div>
-          <input type="range" id="rngRipples" min="0.0" max="1.8" step="0.02" value="1.0">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Bloom glow</span><span class="slider-val" id="valBloom">0.68×</span></div>
-          <input type="range" id="rngBloom" min="0.0" max="1.5" step="0.02" value="0.68">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Motion blur</span><span class="slider-val" id="valBlur">18%</span></div>
-          <input type="range" id="rngBlur" min="0.0" max="0.80" step="0.02" value="0.18">
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Camera roll</span><span class="slider-val" id="valRoll">0°</span></div>
-          <input type="range" id="rngRoll" min="-45" max="45" step="1" value="0">
-        </div>
-      </div>
-    </div>
-
-    <!-- Performance & Quality -->
-    <div>
-      <div class="section-lbl"><span>Performance & Quality</span></div>
-      <div class="ctrl-group">
-        <div class="seg-row" id="resSeg">
-          <button class="seg-btn active" data-res="auto">Auto</button>
-          <button class="seg-btn" data-res="perf">Perf</button>
-          <button class="seg-btn" data-res="native">Native</button>
-          <button class="seg-btn" data-res="high">High</button>
-        </div>
-        <div class="seg-row" id="fpsCapSeg">
-          <button class="seg-btn active" data-fps="0">Display</button>
-          <button class="seg-btn" data-fps="90">90</button>
-          <button class="seg-btn" data-fps="60">60</button>
-          <button class="seg-btn" data-fps="30">30</button>
-        </div>
-        <div class="info-note" id="perfInfo">Initializing WebGL 2 HDR pipeline…</div>
-        <a class="ghost-btn" href="mobile.html">Open lightweight mobile edition</a>
-      </div>
-    </div>
-  </div>
-</aside>
-
-<!-- HELP DRAWER -->
-<aside class="drawer interactive" id="helpDrawer" aria-label="Controls and Physics">
-  <div class="drawer-hdr">
-    <span class="drawer-title">Controls & Aurora Physics</span>
-    <button class="icon-btn" id="closeHelp" aria-label="Close help">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-    </button>
-  </div>
-  <div class="drawer-body">
-    <div>
-      <div class="section-lbl"><span>Camera & Interaction</span></div>
-      <div class="kbd-list">
-        <div class="kbd-row"><span>Look / orbit view</span><kbd>Left drag</kbd></div>
-        <div class="kbd-row"><span>Roll horizon</span><kbd>Right drag</kbd></div>
-        <div class="kbd-row"><span>Shift camera laterally</span><kbd>Shift + drag</kbd></div>
-        <div class="kbd-row"><span>Zoom lens</span><kbd>Wheel / pinch</kbd></div>
-        <div class="kbd-row"><span>Fine pitch / yaw nudge</span><kbd>Arrow keys</kbd></div>
-        <div class="kbd-row"><span>Camera presets</span><kbd>1–9 · 0</kbd></div>
-        <div class="kbd-row"><span>Pause / resume</span><kbd>Space</kbd></div>
-        <div class="kbd-row"><span>Cinematic tour</span><kbd>T</kbd></div>
-        <div class="kbd-row"><span>Trigger geomagnetic substorm</span><kbd>E</kbd></div>
-        <div class="kbd-row"><span>Calm vs G5 Superstorm compare</span><kbd>K</kbd></div>
-        <div class="kbd-row"><span>Toggle endless flight</span><kbd>O</kbd></div>
-        <div class="kbd-row"><span>Toggle deep sky & extra depth</span><kbd>V</kbd></div>
-        <div class="kbd-row"><span>Reset camera offset</span><kbd>R</kbd></div>
-        <div class="kbd-row"><span>Ambient procedural audio</span><kbd>M</kbd></div>
-        <div class="kbd-row"><span>Save PNG snapshot</span><kbd>P</kbd></div>
-        <div class="kbd-row"><span>Fullscreen</span><kbd>F</kbd></div>
-        <div class="kbd-row"><span>Hide / show interface</span><kbd>H / dbl-click</kbd></div>
-      </div>
-    </div>
-
-    <div>
-      <div class="section-lbl"><span>Inside the Engine</span></div>
-      <div class="science-box">
-        <strong>Zero textures. Zero libraries. Zero audio files.</strong><br><br>
-        Every frame raymarches a seamless periodic obsidian fjord with ridged multifractal cliffs, spire sea-stacks, and wet basalt shores. Mirror-black water casts real <strong>reflected terrain occlusion rays</strong> alongside full volumetric aurora reflections.<br><br>
-        Above, multi-curtain auroral sheets are integrated through an atmospheric shell using jittered volumetric raymarching. Emission follows real atmospheric altitude bands: <strong>N₂⁺ crimson/magenta lower fringe</strong> (~90–100 km), incandescent <strong>O(¹S) emerald green 557.7 nm</strong> (~105–150 km), and tenuous <strong>O(¹D) violet-red 630.0 nm</strong> high overhead (>180 km).<br><br>
-        The ambient soundtrack is synthesized in real time via Web Audio using detuned arctic sub-drones, a Lydian shimmer choir inside a procedural 3.8s convolution reverb, altitude-responsive wind/water noise, and crystalline FM glints.
-      </div>
-    </div>
-
-    <div>
-      <div class="section-lbl"><span>Experiments to Try</span></div>
-      <div class="science-box">
-        • Press <kbd>E</kbd> then switch to <kbd>4</kbd> <em>Cathedral Zenith</em> to watch a geomagnetic substorm surge straight overhead.<br>
-        • Press <kbd>K</kbd> from <kbd>2</kbd> <em>Skimming the Mirror</em> to compare Calm and G5 Superstorm reflections on wet obsidian.<br>
-        • Turn audio on (<kbd>M</kbd>) and glide from <kbd>2</kbd> to <kbd>6</kbd> to hear shoreline lapping morph into thin mountain wind.
-      </div>
-    </div>
-  </div>
-</aside>
-
-<div id="toast"></div>
-<div id="restoreHint">Double-click or press H to show controls</div>
-
-<div id="fallback">
-  <div style="max-width:440px">
-    <h2 style="font-weight:500;letter-spacing:0.14em;margin-bottom:10px">WEBGL 2 REQUIRED</h2>
-    <p style="color:var(--text-dim);font-size:13px;line-height:1.6">
-      BOREALIS uses real-time WebGL 2 HDR raymarching and floating-point framebuffers. Please enable hardware acceleration or try the <a href="mobile.html" style="color:var(--accent)">lightweight edition</a> in a modern browser.
-    </p>
-  </div>
-</div>
+<div class="toast" id="hubToast" role="status" aria-live="polite"></div>
 
 <script>
+window.__HD_CATALOG__ = {"siteTitle":"HDBrowser","siteTagline":"Zero-Dependency Procedural WebGL 2 Worlds","repoUrl":"https://github.com/JoThurst/HDBrowser","pagesUrl":"https://jothurst.github.io/HDBrowser/","defaultStageWorld":"br2049","storyMode":{"enabled":false,"title":"The Long Meridian","subtitle":"A Chronicle in Three Epochs","href":"story.html","status":"coming-soon","span":"2049 CE → 412,000 AG","description":"A branching Dune × Foundation × Blade Runner chronicle spanning 400,000 years of human history—actively directing camera presets, palettes, weather surges, and relativistic physics across all three live WebGL 2 worlds.","stats":{"rawBytes":0,"gzipBytes":0,"brotliBytes":0,"exists":false}},"worlds":[{"id":"br2049","order":1,"tier":"flagship","era":"EPOCH I · 2049 CE","title":"BLADE RUNNER 2049","shortTitle":"BR2049","subtitle":"Endless Rain Boulevard","path":"br2049.html","downloadName":"br2049.html","pipeline":"2D DDA Raymarch + Deferred Volumetrics","description":"An endless brutalist rain canyon with parallax interior windows, wet asphalt puddle reflections, holo-signage atlases, armored dirigible flyovers, storm lightning, and synthesized Vangelis-inspired Web Audio.","highlights":["32-block seamless 1024 m loop","1024² procedural PBR & signage atlases","Volumetric blimp cones & delayed thunder"],"accentCSS":"#f5a64b","accentCoolCSS":"#4fd6e8","defaultPalette":"rain","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Boulevard Walk"},{"key":"2","idx":"02","name":"Puddle Mirror"},{"key":"3","idx":"03","name":"Alleyway Market"},{"key":"4","idx":"04","name":"Megatower Spire"},{"key":"5","idx":"05","name":"Skybridge Overlook"},{"key":"6","idx":"06","name":"Hologram Plaza"},{"key":"7","idx":"07","name":"Spinner Lane"},{"key":"8","idx":"08","name":"Anamorphic Tele"},{"key":"9","idx":"09","name":"Rain Watch"},{"key":"0","idx":"00","name":"Endless Patrol"}],"palettes":[{"id":"rain","name":"2049 Rain","swatch":"linear-gradient(90deg,#0f1d28 0%,#2b6274 52%,#f5a64b 100%)","accentCSS":"#f5a64b"},{"id":"vegas","name":"Vegas Dust","swatch":"linear-gradient(90deg,#2a0d04 0%,#b84b14 54%,#ffb24d 100%)","accentCSS":"#ff9436"},{"id":"wallace","name":"Wallace Gold","swatch":"linear-gradient(90deg,#0c0906 0%,#6e4d20 55%,#f0c167 100%)","accentCSS":"#f0c167"},{"id":"chinatown","name":"Chinatown","swatch":"linear-gradient(90deg,#081c18 0%,#129876 50%,#ff2e4c 100%)","accentCSS":"#ff425e"},{"id":"blackout","name":"Blackout 2022","swatch":"linear-gradient(90deg,#06070a 0%,#394452 55%,#c8d6e6 100%)","accentCSS":"#c8d6e6"}],"events":[{"id":"flyby","label":"Spinner Flyby"},{"id":"lightning","label":"Storm Lightning"}],"sampleCaption":{"text":"THE RAIN REMEMBERED WHAT THE ARCHIVE BURNED.","sub":"EPOCH I · 2049 CE · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><polygon points=\"14,3 25,23 3,23\" stroke=\"rgba(242,236,226,0.4)\" stroke-width=\"1.2\"/><polygon points=\"14,8 21,23 7,23\" fill=\"rgba(245,166,75,0.18)\" stroke=\"#f5a64b\" stroke-width=\"1.2\"/><line x1=\"14\" y1=\"8\" x2=\"14\" y2=\"23\" stroke=\"#4fd6e8\" stroke-width=\"1\" opacity=\"0.85\"/><line x1=\"9\" y1=\"18\" x2=\"19\" y2=\"18\" stroke=\"rgba(242,236,226,0.75)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":479840,"gzipBytes":128569,"brotliBytes":102095,"exists":true}},{"id":"ochre-citadel","order":2,"tier":"flagship","era":"EPOCH II · 10,191 AG","title":"OCHRE CITADEL","shortTitle":"Ochre Citadel","subtitle":"Monumental Architectural Desert","path":"dist/ochre-citadel.html","downloadName":"ochre-citadel.html","pipeline":"Deferred HDEngine + Half-Res GTAO","description":"Brutalist sandstone causeways spanning eight monumental desert districts, four overhead spans, wind-rippled quartz dunes, winged skimmers, volumetric dust shafts, and resonant canyon horn synthesis.","highlights":["8 architectural districts · 16 elevations","Deferred GTAO + YCoCg TAA + HDR Bloom","Procedural ochre limestone & basalt PBR"],"accentCSS":"#e8a85a","accentCoolCSS":"#7ba6c7","defaultPalette":"amber","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Grand Causeway"},{"key":"2","idx":"02","name":"Terrace Walk"},{"key":"3","idx":"03","name":"Colonnade Shade"},{"key":"4","idx":"04","name":"Bastion Crest"},{"key":"5","idx":"05","name":"Skimmer Flight"},{"key":"6","idx":"06","name":"Portal Monolith"},{"key":"7","idx":"07","name":"Heat Horizon"},{"key":"8","idx":"08","name":"Telephoto Ridge"},{"key":"9","idx":"09","name":"Still Courtyard"},{"key":"0","idx":"00","name":"Dune Drift"}],"palettes":[{"id":"noon","name":"High Noon","swatch":"linear-gradient(90deg,#233246 0%,#b8864e 55%,#f4d8a6 100%)","accentCSS":"#e8a85a"},{"id":"amber","name":"Low Gold","swatch":"linear-gradient(90deg,#1a1426 0%,#9e441c 55%,#ffb254 100%)","accentCSS":"#f08b3e"},{"id":"squall","name":"Dust Squall","swatch":"linear-gradient(90deg,#2c1206 0%,#8f4416 55%,#de8e3e 100%)","accentCSS":"#e88d3a"},{"id":"twilight","name":"Twin Moons","swatch":"linear-gradient(90deg,#050914 0%,#1a2e4d 55%,#8db4dc 100%)","accentCSS":"#8cb8e8"},{"id":"overcast","name":"Mineral Haze","swatch":"linear-gradient(90deg,#1f242a 0%,#66635c 55%,#bfb9ae 100%)","accentCSS":"#c8c0b2"}],"events":[{"id":"storm","label":"Dust Wall Surge"},{"id":"horn","label":"Citadel Horn"}],"sampleCaption":{"text":"EMPIRES OUTLIVE THEIR FOUNDERS; STONE OUTLIVES BOTH.","sub":"EPOCH II · 10,191 AG · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><polygon points=\"3,24 9,5 19,5 25,24\" stroke=\"rgba(242,236,226,0.45)\" stroke-width=\"1.2\"/><polygon points=\"10,24 12.5,11 15.5,11 18,24\" fill=\"rgba(232,164,84,0.22)\" stroke=\"#e8a454\" stroke-width=\"1.2\"/><line x1=\"2\" y1=\"24\" x2=\"26\" y2=\"24\" stroke=\"rgba(242,236,226,0.75)\" stroke-width=\"1.2\"/><circle cx=\"14\" cy=\"7.5\" r=\"1.4\" fill=\"#ffd494\"/></svg>","stats":{"rawBytes":273629,"gzipBytes":75530,"brotliBytes":62976,"exists":true}},{"id":"event-horizon","order":3,"tier":"flagship","era":"EPOCH III · 412,000 AG","title":"EVENT HORIZON","shortTitle":"Event Horizon","subtitle":"Relativistic Singularity & Accretion Disk","path":"dist/event-horizon.html","downloadName":"event-horizon.html","pipeline":"Single-Pass Kerr Geodesic + 64³ MHD","description":"Curved 3D null geodesic black hole renderer with frame-dragging Kerr spin coupling, asymmetric D-shadow, dual-order photon sub-rings, hardware-filtered 3D MHD plasma ropes, and Einstein-lensed galaxies.","highlights":["Real-time spin (a*) & lensing curvature","64³ procedural 3D MHD turbulence volume","10 spectral palettes · relativistic audio"],"accentCSS":"#f5a64b","accentCoolCSS":"#8ec8ff","defaultPalette":"gold","defaultPreset":"1","presetCount":10,"presets":[{"key":"1","idx":"01","name":"Equatorial Drift"},{"key":"2","idx":"02","name":"Edge-On Razor"},{"key":"3","idx":"03","name":"Inner Rim"},{"key":"4","idx":"04","name":"Einstein Arc"},{"key":"5","idx":"05","name":"Polar Abyss"},{"key":"6","idx":"06","name":"Doppler Approach"},{"key":"7","idx":"07","name":"Far Drift"},{"key":"8","idx":"08","name":"Telephoto Lens"},{"key":"9","idx":"09","name":"Still Horizon"},{"key":"0","idx":"00","name":"Lensed Sweep"}],"palettes":[{"id":"gold","name":"Accretion Gold","swatch":"linear-gradient(90deg,#080504 0%,#a84c14 48%,#ffbe68 82%,#fff5e0 100%)","accentCSS":"#f5a64b"},{"id":"blue","name":"Quasar Blue","swatch":"linear-gradient(90deg,#030712 0%,#144c8c 48%,#62beff 82%,#e8f8ff 100%)","accentCSS":"#5cc4ff"},{"id":"crimson","name":"Redshift","swatch":"linear-gradient(90deg,#090204 0%,#78121c 48%,#e84824 82%,#ffd0a2 100%)","accentCSS":"#f05a3c"},{"id":"violet","name":"Deep Nebula","swatch":"linear-gradient(90deg,#06030d 0%,#3e1862 48%,#7d42c8 78%,#a6f4ff 100%)","accentCSS":"#b078ff"},{"id":"emerald","name":"Emerald Pulsar","swatch":"linear-gradient(90deg,#020a09 0%,#0b5a46 48%,#22c48c 80%,#e0fff4 100%)","accentCSS":"#38d8a0"},{"id":"pale","name":"White Dwarf","swatch":"linear-gradient(90deg,#050608 0%,#565c66 50%,#cbd2dc 82%,#ffffff 100%)","accentCSS":"#d6dde8"},{"id":"solar","name":"Solar Corona","swatch":"linear-gradient(90deg,#090501 0%,#542e04 45%,#f5a814 78%,#fffbe6 100%)","accentCSS":"#ffbf2e"},{"id":"rose","name":"Rose Supernova","swatch":"linear-gradient(90deg,#06040e 0%,#68243a 48%,#de7476 80%,#fceddf 100%)","accentCSS":"#ee888a"},{"id":"ultra","name":"Void UV","swatch":"linear-gradient(90deg,#03030c 0%,#1a2072 48%,#5c68f2 80%,#edf0ff 100%)","accentCSS":"#7a88ff"},{"id":"infrared","name":"Infrared Dust","swatch":"linear-gradient(90deg,#080504 0%,#461e12 46%,#b86234 80%,#f6ead4 100%)","accentCSS":"#c97648"}],"events":[{"id":"flare","label":"Relativistic Flare"},{"id":"pulse","label":"Gravity Wave Pulse"}],"sampleCaption":{"text":"AT THE PHOTON RING, TOMORROW IS ALREADY MEMORY.","sub":"EPOCH III · 412,000 AG · HDEngine.setCaption()"},"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"14\" cy=\"14\" r=\"5.6\" fill=\"#040508\" stroke=\"rgba(255,224,172,0.85)\" stroke-width=\"1.2\"/><ellipse cx=\"14\" cy=\"14\" rx=\"12.2\" ry=\"3.3\" transform=\"rotate(-14 14 14)\" stroke=\"#f5a64b\" stroke-width=\"1.35\"/><path d=\"M7.6 12.2 A6.8 6.8 0 0 1 20.4 11.4\" stroke=\"rgba(255,240,210,0.62)\" stroke-width=\"1.05\" stroke-linecap=\"round\"/><path d=\"M8.6 16.8 A6.4 6.4 0 0 0 19.6 16.4\" stroke=\"rgba(245,166,75,0.48)\" stroke-width=\"0.95\" stroke-linecap=\"round\"/></svg>","stats":{"rawBytes":197865,"gzipBytes":56477,"brotliBytes":47564,"exists":true}},{"id":"sandbox","order":10,"tier":"archive","era":"TEMPLATE · CORE v1","title":"SANDBOX","shortTitle":"Sandbox","subtitle":"HDEngine Core Proof World","path":"dist/sandbox.html","downloadName":"sandbox.html","pipeline":"Single-Pass HDEngine Template","description":"Minimal reference world validating the shared HDEngine core: adaptive 4K-capped scaling, HDR/LDR fallback, YCoCg TAA, auto-focus DOF, bloom pyramid, ACES filmic composite, and declarative manifest HUD.","accentCSS":"#72e8f2","presetCount":4,"palettes":[{"id":"dusk","name":"Dusk","swatch":"linear-gradient(90deg,#09121e 0%,#284c68 55%,#f2a65a 100%)"},{"id":"amber","name":"Amber","swatch":"linear-gradient(90deg,#240e04 0%,#9e4816 55%,#ffbe64 100%)"},{"id":"glacier","name":"Glacier","swatch":"linear-gradient(90deg,#07161e 0%,#28697c 55%,#a8f0ff 100%)"}],"events":[{"id":"pulse","label":"Light Pulse"}],"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><rect x=\"11\" y=\"4\" width=\"6\" height=\"19\" rx=\"1\" stroke=\"rgba(242,236,226,0.65)\" stroke-width=\"1.2\"/><ellipse cx=\"14\" cy=\"14\" rx=\"11\" ry=\"4\" stroke=\"#72e8f2\" stroke-width=\"1.2\"/><line x1=\"3\" y1=\"23\" x2=\"25\" y2=\"23\" stroke=\"rgba(245,166,75,0.7)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":141597,"gzipBytes":39108,"brotliBytes":33061,"exists":true}},{"id":"borealis","order":11,"tier":"archive","era":"ARCHIVE · PROTOTYPE","title":"BOREALIS","shortTitle":"Borealis","subtitle":"Endless Aurora & Obsidian Fjord","path":"legacy/borealis.html","downloadName":"borealis.html","pipeline":"Standalone Legacy Raymarch","description":"The original prototype that sparked HDBrowser: volumetric curtains of aurora borealis shimmering across a glassy obsidian fjord with procedural Arctic ambient audio.","accentCSS":"#52f2b0","presetCount":8,"palettes":[{"id":"emerald","name":"Aurora","swatch":"linear-gradient(90deg,#041016 0%,#0f5c4a 55%,#52f2b0 100%)"}],"events":[],"svgMark":"<svg viewBox=\"0 0 28 28\" fill=\"none\" aria-hidden=\"true\"><path d=\"M3 16 Q9 6 15 13 T25 8\" stroke=\"#52f2b0\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><path d=\"M3 20 Q10 12 16 17 T25 13\" stroke=\"rgba(114,232,242,0.55)\" stroke-width=\"1.1\" stroke-linecap=\"round\"/><line x1=\"2\" y1=\"23\" x2=\"26\" y2=\"23\" stroke=\"rgba(242,236,226,0.35)\" stroke-width=\"1\"/></svg>","stats":{"rawBytes":112273,"gzipBytes":31156,"brotliBytes":26814,"exists":true}}],"builtAt":"2026-12-31","flagshipTotals":{"rawBytes":951334,"gzipBytes":260576,"brotliBytes":212635}};
+</script>
+<script>
 (() => {
-'use strict';
+  'use strict';
 
-/* =========================================================================
-   1. CONFIGURATION, PALETTES & CAMERA PRESETS
-   ========================================================================= */
-const PERIOD = 2048.0; // Exact seamless world loop period along Z
+  const catalog = window.__HD_CATALOG__ || { worlds: [], flagshipTotals: {} };
+  const worlds = catalog.worlds || [];
+  const flagships = worlds.filter((w) => w.tier === 'flagship').sort((a, b) => (a.order || 99) - (b.order || 99));
+  const archives = worlds.filter((w) => w.tier !== 'flagship').sort((a, b) => (a.order || 99) - (b.order || 99));
 
-const PALETTES = [
-  {
-    id: 'emerald', name: 'Emerald',
-    swatch: 'linear-gradient(90deg,#1ee68a 0%,#26e6d6 50%,#e14594 100%)',
-    low: [1.00, 0.14, 0.54],   // N2+ magenta-crimson lower fringe
-    mid: [0.08, 1.00, 0.52],   // 557.7 nm emerald green
-    high: [0.22, 0.34, 1.00],  // upper cyan-violet
-    cap: [0.68, 0.16, 0.92],   // highest faint crimson/violet
-    skyTop: [0.008, 0.015, 0.036],
-    skyHor: [0.024, 0.068, 0.082],
-    fogTint: [0.045, 0.135, 0.145],
-    accentCSS: '#52f2b0', accentWarmCSS: '#ff6ea8'
-  },
-  {
-    id: 'solaris', name: 'Solaris',
-    swatch: 'linear-gradient(90deg,#ff8c1a 0%,#ffd24d 48%,#ff3d68 100%)',
-    low: [1.00, 0.24, 0.14],
-    mid: [1.00, 0.72, 0.20],
-    high: [1.00, 0.42, 0.18],
-    cap: [0.85, 0.16, 0.48],
-    skyTop: [0.016, 0.010, 0.024],
-    skyHor: [0.072, 0.038, 0.032],
-    fogTint: [0.11, 0.068, 0.052],
-    accentCSS: '#ffc459', accentWarmCSS: '#ff5d78'
-  },
-  {
-    id: 'glacier', name: 'Glacier',
-    swatch: 'linear-gradient(90deg,#38bdf8 0%,#67f5f0 55%,#a78bfa 100%)',
-    low: [0.46, 0.28, 1.00],
-    mid: [0.16, 0.88, 1.00],
-    high: [0.38, 0.96, 0.92],
-    cap: [0.42, 0.34, 0.95],
-    skyTop: [0.006, 0.016, 0.042],
-    skyHor: [0.022, 0.066, 0.105],
-    fogTint: [0.045, 0.125, 0.185],
-    accentCSS: '#5ee7ff', accentWarmCSS: '#a78bfa'
-  },
-  {
-    id: 'crimson', name: 'Crimson',
-    swatch: 'linear-gradient(90deg,#ff2e58 0%,#ff6b4a 52%,#8b5cf6 100%)',
-    low: [1.00, 0.12, 0.34],
-    mid: [1.00, 0.34, 0.24],
-    high: [0.76, 0.16, 0.68],
-    cap: [0.38, 0.12, 0.72],
-    skyTop: [0.020, 0.008, 0.024],
-    skyHor: [0.075, 0.024, 0.048],
-    fogTint: [0.135, 0.048, 0.075],
-    accentCSS: '#ff647d', accentWarmCSS: '#b17aff'
-  },
-  {
-    id: 'twilight', name: 'Twilight',
-    swatch: 'linear-gradient(90deg,#f472b6 0%,#60a5fa 50%,#34d399 100%)',
-    low: [1.00, 0.32, 0.66],
-    mid: [0.22, 0.90, 0.88],
-    high: [0.34, 0.48, 1.00],
-    cap: [0.82, 0.26, 0.88],
-    skyTop: [0.014, 0.014, 0.048],
-    skyHor: [0.068, 0.046, 0.095],
-    fogTint: [0.095, 0.088, 0.155],
-    accentCSS: '#68b5ff', accentWarmCSS: '#f472b6'
-  }
-];
+  const $ = (id) => document.getElementById(id);
+  const stageFrame = $('stageFrame');
+  const stageSection = $('stage');
+  const liveDot = $('liveDot');
+  const liveText = $('liveText');
+  const heroEyebrow = $('heroEyebrow');
+  const heroTitle = $('heroTitle');
+  const heroSub = $('heroSub');
+  const heroSpec = $('heroSpec');
+  const heroLaunchBtn = $('heroLaunchBtn');
+  const heroStoryBtn = $('heroStoryBtn');
+  const dirWorlds = $('dirWorlds');
+  const dirPalettes = $('dirPalettes');
+  const dirPresetLbl = $('dirPresetLbl');
+  const dirEventBtn = $('dirEventBtn');
+  const dirEventLbl = $('dirEventLbl');
+  const dirCaptionBtn = $('dirCaptionBtn');
+  const dirGazeBtn = $('dirGazeBtn');
 
-const PRESETS = [
-  { key: '1', idx: '01', name: 'Obsidian Fjord',     sub: 'Classic low fjord hero',       alt: 5.2,  lat: 0.0,  pitch: 0.21, yaw: 0.0,  roll: 0,   zoom: 0.94, speed: 5.2 },
-  { key: '2', idx: '02', name: 'Skimming the Mirror',sub: 'Liquid aurora reflections',    alt: 1.9,  lat: -1.8, pitch: 0.13, yaw: 0.05, roll: 0,   zoom: 1.00, speed: 6.0 },
-  { key: '3', idx: '03', name: 'Ridge Soar',         sub: 'High weave over dark peaks',   alt: 24.0, lat: 6.0,  pitch: 0.08, yaw: -0.08,roll: -4,  zoom: 0.92, speed: 7.4 },
-  { key: '4', idx: '04', name: 'Cathedral Zenith',   sub: 'Directly under aurora corona', alt: 4.4,  lat: 0.0,  pitch: 0.62, yaw: 0.0,  roll: 0,   zoom: 0.84, speed: 3.0 },
-  { key: '5', idx: '05', name: 'Sea Stack Canyon',   sub: 'Tilted pass through spires',   alt: 4.2,  lat: 4.5,  pitch: 0.19, yaw: -0.10,roll: -13, zoom: 1.06, speed: 6.4 },
-  { key: '6', idx: '06', name: 'High Stratosphere',  sub: 'Panoramic valley sweep',       alt: 48.0, lat: -8.0, pitch: -0.08,yaw: 0.10, roll: 0,   zoom: 0.84, speed: 5.6 },
-  { key: '7', idx: '07', name: 'Polar Horizon',      sub: 'Ultra-wide moon & Milky Way',  alt: 9.0,  lat: -3.0, pitch: 0.23, yaw: 0.18, roll: 0,   zoom: 0.72, speed: 3.8 },
-  { key: '8', idx: '08', name: 'Telephoto Curtain',  sub: 'Compressed plasma striations', alt: 8.5,  lat: 0.8,  pitch: 0.24, yaw: -0.04,roll: 0,   zoom: 1.85, speed: 2.6 },
-  { key: '9', idx: '09', name: 'Still Watch',        sub: 'Anchored shoreline tripod',    alt: 2.8,  lat: -4.2, pitch: 0.20, yaw: 0.06, roll: 0,   zoom: 0.96, speed: 0.0 },
-  { key: '0', idx: '00', name: 'Endless Drift',      sub: 'Slow dreamy glacial glide',    alt: 12.0, lat: 1.5,  pitch: 0.18, yaw: -0.03,roll: 2,   zoom: 0.94, speed: 2.0 }
-];
+  let activeWorld = flagships.find((w) => w.id === catalog.defaultStageWorld) || flagships[0];
+  let activePaletteId = activeWorld ? activeWorld.defaultPalette : null;
+  let activePresetIdx = 0;
+  let cmdSeq = 1;
+  let stageReady = false;
+  let stageInView = true;
+  let captionShown = false;
+  let eventCycle = 0;
+  let fpsPollTimer = null;
+  let loadTimeout = null;
+  let toastTimer = null;
+  const selectedCardPal = new Map();
 
-/* Match GLSL channelX(z) identically so camera stays centered in the winding fjord */
-function channelX(z) {
-  const k = (Math.PI * 2.0) / PERIOD;
-  return 26.0 * Math.sin(z * k * 4.0)
-       + 14.0 * Math.sin(z * k * 9.0 + 1.35)
-       + 6.0  * Math.cos(z * k * 19.0 - 0.7);
-}
-function channelDX(z) {
-  const k = (Math.PI * 2.0) / PERIOD;
-  return 26.0 * (k * 4.0)  * Math.cos(z * k * 4.0)
-       + 14.0 * (k * 9.0)  * Math.cos(z * k * 9.0 + 1.35)
-       - 6.0  * (k * 19.0) * Math.sin(z * k * 19.0 - 0.7);
-}
-
-/* =========================================================================
-   2. STATE
-   ========================================================================= */
-const state = {
-  paused: false,
-  flight: true,
-  tour: false,
-  tourTimer: 0,
-  presetIndex: 0,
-  paletteIndex: 0,
-  extrasOn: true,
-  moonOn: true,
-  kp: 6.4,
-  prevKpBeforeCompare: 3.2,
-  contrast: 1.0,
-  depth: 1.0,
-  stars: 1.0,
-  curtainAlt: 1.0,
-  waveSpeed: 1.0,
-  flightSpeed: 1.0,
-  timeScale: 1.0,
-  exposure: 1.0,
-  mist: 1.0,
-  ripples: 1.0,
-  bloom: 0.68,
-  motionBlur: 0.18,
-  rollOffset: 0,
-  resMode: 'auto',
-  fpsCap: 0,
-
-  // Camera smooth state
-  worldZ: 0.0,
-  simTime: 0.0,
-  camAlt: PRESETS[0].alt,
-  camLat: PRESETS[0].lat,
-  camPitch: PRESETS[0].pitch,
-  camYaw: PRESETS[0].yaw,
-  camRoll: PRESETS[0].roll,
-  camZoom: PRESETS[0].zoom,
-  camSpeed: PRESETS[0].speed,
-
-  // User drag offsets
-  userYaw: 0,
-  userPitch: 0,
-  userRoll: 0,
-  userLat: 0,
-  userAlt: 0,
-  userZoom: 1.0,
-  targetUserYaw: 0,
-  targetUserPitch: 0,
-  targetUserRoll: 0,
-  targetUserLat: 0,
-  targetUserAlt: 0,
-  targetUserZoom: 1.0,
-
-  // Substorm transient event (14s arc)
-  substormPhase: 0, // >0 while active
-  substormStrength: 0,
-
-  // Temporal / frame flags
-  frameCount: 0,
-  resetHistory: true,
-  capturePending: false,
-  hudHidden: false,
-  dragging: false,
-
-  // Resolution scaling
-  renderScale: 1.0,
-  autoScale: 1.0,
-  emaMs: 16.6,
-  fpsDisplay: 60,
-  fpsFrames: 0,
-  fpsAccum: 0
-};
-
-/* =========================================================================
-   3. WEBGL 2 SETUP & GLSL SHADERS
-   ========================================================================= */
-const canvas = document.getElementById('glCanvas');
-const gl = canvas.getContext('webgl2', {
-  antialias: false,
-  alpha: false,
-  depth: false,
-  stencil: false,
-  powerPreference: 'high-performance',
-  preserveDrawingBuffer: false
-});
-
-if (!gl) {
-  document.getElementById('fallback').classList.add('show');
-  throw new Error('WebGL 2 not supported');
-}
-
-const extColorFloat = gl.getExtension('EXT_color_buffer_float');
-const extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
-const extFloatLinear = gl.getExtension('OES_texture_float_linear');
-let useHDR = Boolean(extColorFloat || extColorHalf);
-
-const QUAD_VS = `#version 300 es
-precision highp float;
-out vec2 vUv;
-void main() {
-  vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-  vUv = pos;
-  gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
-}`;
-
-/* ------------------- PASS 1: MAIN SCENE HDR RAYMARCHER ------------------ */
-const SCENE_FS = `#version 300 es
-precision highp float;
-
-in vec2 vUv;
-out vec4 fragColor;
-
-uniform vec2  uRes;
-uniform float uTime;
-uniform float uFlightZ;
-uniform vec3  uCamPos;
-uniform mat3  uCamMat;
-uniform float uTanHalfFov;
-uniform float uFramePhase;
-
-uniform int   uTerrainSteps;
-uniform int   uAuroraSteps;
-uniform int   uReflSteps;
-uniform float uExtrasOn;
-uniform float uMoonOn;
-uniform float uIsLDR;
-
-// Look & Physics
-uniform vec3  uPalLow;
-uniform vec3  uPalMid;
-uniform vec3  uPalHigh;
-uniform vec3  uPalCap;
-uniform vec3  uSkyTop;
-uniform vec3  uSkyHor;
-uniform vec3  uFogTint;
-
-uniform float uKp;        // 0..1 normalized from 1..9
-uniform float uSubstorm;  // 0..1 transient surge
-uniform float uContrast;
-uniform float uDepth;
-uniform float uStars;
-uniform float uCurtainAlt;
-uniform float uWaveSpeed;
-uniform float uMist;
-uniform float uRipples;
-
-const float PI = 3.14159265359;
-const float TAU = 6.28318530718;
-const float PERIOD = 2048.0;
-
-/* Fast deterministic hashes */
-float hash12(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-float hash13(vec3 p3) {
-  p3 = fract(p3 * 0.1031);
-  p3 += dot(p3, p3.zyx + 31.32);
-  return fract((p3.x + p3.y) * p3.z);
-}
-vec2 hash22(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.xx + p3.yz) * p3.zy);
-}
-
-/* Periodic value noise along Z (exact period pz cells) */
-float vNoiseP(vec2 p, float pz) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  float y0 = mod(i.y, pz);
-  float y1 = mod(i.y + 1.0, pz);
-  float a = hash12(vec2(i.x,       y0));
-  float b = hash12(vec2(i.x + 1.0, y0));
-  float c = hash12(vec2(i.x,       y1));
-  float d = hash12(vec2(i.x + 1.0, y1));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-/* Standard value noise for sky/aurora */
-float vNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  float a = hash12(i);
-  float b = hash12(i + vec2(1.0, 0.0));
-  float c = hash12(i + vec2(0.0, 1.0));
-  float d = hash12(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
-
-const mat2 ROT2 = mat2(0.80, 0.60, -0.60, 0.80);
-
-float fbm2(vec2 p) {
-  float v = 0.0, a = 0.5;
-  for (int i = 0; i < 4; i++) {
-    v += a * vNoise(p);
-    p = ROT2 * p * 2.04 + vec2(11.3, 7.1);
-    a *= 0.5;
-  }
-  return v;
-}
-
-float ign(vec2 frag) {
-  return fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715))));
-}
-
-/* Exact seamless winding fjord centerline */
-float channelX(float z) {
-  float k = TAU / PERIOD;
-  return 26.0 * sin(z * k * 4.0)
-       + 14.0 * sin(z * k * 9.0 + 1.35)
-       + 6.0  * cos(z * k * 19.0 - 0.7);
-}
-
-float channelWidth(float z) {
-  float k = TAU / PERIOD;
-  return 31.0 + 7.5 * sin(z * k * 6.0 + 0.6) + 4.5 * cos(z * k * 11.0 - 1.1);
-}
-
-/* Sharp jagged ridged multifractal periodic along Z (exact period = 2048.0 world units) */
-float terrainRidged(vec2 p, int octaves) {
-  float scale = 1.0 / 64.0;     // 32 cells per 2048 units
-  float pz = 32.0;
-  vec2 q = p * scale;
-  // Crisp angular domain warp (strictly periodic)
-  float wx = vNoiseP(q * 2.0 + vec2(3.7, 0.0), 64.0) - 0.5;
-  float wz = vNoiseP(q * 2.0 + vec2(17.1, 0.0), 64.0) - 0.5;
-  q += vec2(wx, wz) * 0.58;
-
-  float sum = 0.0;
-  float amp = 0.56;
-  float weight = 1.0;
-  for (int i = 0; i < 5; i++) {
-    if (i >= octaves) break;
-    float n = vNoiseP(q, pz);
-    float r = 1.0 - abs(n * 2.0 - 1.0);
-    r = r * r * r; // extra razor sharpness for volcanic obsidian crests
-    r *= weight;
-    weight = clamp(r * 2.1, 0.22, 1.0);
-    sum += r * amp;
-    q = q * 2.0 + vec2(19.3, 0.0);
-    pz *= 2.0;
-    amp *= 0.52;
-  }
-  return sum;
-}
-
-/* Continuous C1-smooth obsidian Lofoten fjord heightfield — zero discontinuities, zero floating islands! */
-float terrainHeight(vec2 p, int octaves, bool withStacks) {
-  float cx = channelX(p.y);
-  float cw = channelWidth(p.y);
-  float dx = p.x - cx;
-  float adx = abs(dx);
-
-  float ridge = terrainRidged(p, octaves);
-  // Extra dramatic periodic needle-peak modulation along shorelines (100% smooth & continuous!)
-  float cragA = 1.0 - abs(vNoiseP(p * (1.0 / 32.0) + vec2(7.3, 0.0), 64.0) * 2.0 - 1.0);
-  float cragB = 1.0 - abs(vNoiseP(p * (1.0 / 16.0) + vec2(2.1, 0.0), 128.0) * 2.0 - 1.0);
-  float spire = pow(max(0.0, cragA * 0.72 + cragB * 0.28), 2.1);
-
-  // Smooth shoreline rising into dramatic towering jagged alpine obsidian peaks
-  float shoreMask = smoothstep(cw * 0.56, cw * 1.42, adx);
-  float peakMask  = smoothstep(cw * 0.88, cw * 2.85, adx);
-  float isletMask = smoothstep(cw * 0.42, cw * 0.76, adx) * (1.0 - smoothstep(cw * 0.92, cw * 1.55, adx));
-
-  float lowBank   = shoreMask * (2.6 + 8.5 * ridge + 7.5 * spire);
-  float highPeaks = peakMask * (11.0 + 44.0 * pow(max(0.0, ridge), 1.08) + 12.0 * spire);
-  // Organic rocky islets & skerries naturally emerging from the water with zero cell seams
-  float skerries  = isletMask * pow(max(0.0, cragA * ridge * 1.55), 2.4) * 18.0;
-
-  float strata = (vNoiseP(p * 0.125, 256.0) - 0.5) * 1.8 * shoreMask;
-  return lowBank + highPeaks + skerries + strata - (1.0 - shoreMask) * 2.8;
-}
-
-vec3 terrainNormal(vec2 p, float dist) {
-  float e = max(0.06, dist * 0.0028);
-  float h0 = terrainHeight(p, 5, true);
-  float hR = terrainHeight(p + vec2(e, 0.0), 5, true);
-  float hU = terrainHeight(p + vec2(0.0, e), 5, true);
-  vec3 n = normalize(vec3(h0 - hR, e, h0 - hU));
-  // Subtle crisp basalt rock fracture micro-detail (no circular bump artifacts)
-  float b1 = vNoiseP(p * 0.5, 1024.0);
-  float b2 = vNoiseP(p * 0.5 + vec2(0.08, 0.0), 1024.0);
-  float b3 = vNoiseP(p * 0.5 + vec2(0.0, 0.08), 1024.0);
-  n.x += (b1 - b2) * 1.15;
-  n.z += (b1 - b3) * 1.15;
-  float f1 = vNoiseP(p * 1.5, 3072.0) - 0.5;
-  n.x += f1 * 0.14;
-  n.z += (vNoiseP(p * 1.5 + vec2(7.3, 0.0), 3072.0) - 0.5) * 0.14;
-  return normalize(n);
-}
-
-/* Water capillary ripples (multi-octave directional waves with distance damping) */
-vec3 waterNormal(vec2 p, float dist, float t) {
-  float damp = exp(-dist * 0.009) * uRipples;
-  if (damp < 0.01) return vec3(0.0, 1.0, 0.0);
-
-  vec2 d = vec2(0.0);
-  // Low broad fjord swells
-  float w1 = sin(p.x * 0.42 + p.y * 0.18 + t * 0.65);
-  float c1 = cos(p.x * 0.42 + p.y * 0.18 + t * 0.65);
-  d += vec2(c1 * 0.42, c1 * 0.18) * 0.042;
-
-  float w2 = sin(-p.x * 0.31 + p.y * 0.53 - t * 0.82);
-  float c2 = cos(-p.x * 0.31 + p.y * 0.53 - t * 0.82);
-  d += vec2(-c2 * 0.31, c2 * 0.53) * 0.036;
-
-  // Medium rippled chop
-  vec2 q = p * 1.15 + vec2(t * 0.22, -t * 0.35);
-  float e = 0.08;
-  float n0 = vNoise(q);
-  float nx = vNoise(q + vec2(e, 0.0));
-  float ny = vNoise(q + vec2(0.0, e));
-  d += vec2(nx - n0, ny - n0) / e * 0.022;
-
-  // Fine glistening capillary texture up close
-  float fineFade = exp(-dist * 0.024);
-  if (fineFade > 0.04) {
-    vec2 q2 = ROT2 * p * 3.1 + vec2(-t * 0.42, t * 0.55);
-    float f0 = vNoise(q2);
-    float fx = vNoise(q2 + vec2(0.07, 0.0));
-    float fy = vNoise(q2 + vec2(0.0, 0.07));
-    d += vec2(fx - f0, fy - f0) / 0.07 * 0.011 * fineFade;
+  function fmtKB(bytes) {
+    if (!bytes) return '—';
+    return `${(bytes / 1024).toFixed(bytes >= 100 * 1024 ? 0 : 1)} KB`;
   }
 
-  return normalize(vec3(-d.x * damp, 1.0, -d.y * damp));
-}
+  function showToast(msg, ms = 1800) {
+    const el = $('hubToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+  }
 
-/* Deep cosmos: blackbody starfield + Milky Way galactic arch + Arctic moon */
-vec3 moonDir() {
-  return normalize(vec3(0.48, 0.36, -0.80));
-}
-
-vec3 renderCosmos(vec3 rd, float t) {
-  float hFade = smoothstep(-0.02, 0.14, rd.y);
-  // Twilight atmospheric sky gradient
-  float elev = clamp(rd.y, 0.0, 1.0);
-  vec3 col = mix(uSkyHor, uSkyTop, pow(elev, 0.46));
-
-  // Subtle geomagnetic skyglow near horizon (responds to Kp + substorm)
-  float glowBand = exp(-abs(rd.y - 0.07) * 8.5) * (0.14 + 0.24 * uKp + 0.32 * uSubstorm);
-  col += mix(uPalMid, uPalLow, 0.28 + 0.25 * uSubstorm) * glowBand * 0.22;
-
-  if (uStars > 0.01 && hFade > 0.01) {
-    // Diagonal Milky Way galactic band
-    float mwPlane = abs(dot(rd, normalize(vec3(0.58, 0.52, -0.63))));
-    float mwBand = exp(-mwPlane * mwPlane * 16.0);
-    if (mwBand > 0.01 && uExtrasOn > 0.5) {
-      vec2 mwUv = vec2(atan(rd.x, -rd.z) * 2.2, rd.y * 4.5);
-      float dust = fbm2(mwUv * 2.6 + vec2(2.4, -1.7));
-      float rift = smoothstep(0.32, 0.72, fbm2(mwUv * 4.8 + vec2(8.1, 4.3)));
-      vec3 mwCol = mix(vec3(0.14, 0.20, 0.36), vec3(0.38, 0.30, 0.24), smoothstep(-0.1, 0.45, dust));
-      col += mwCol * mwBand * (0.16 + 0.22 * dust) * (1.0 - 0.58 * rift) * hFade * uStars;
-    }
-
-    // Two-layer crisp anti-aliased procedural stars
-    vec3 dir = rd;
-    for (int L = 0; L < 2; L++) {
-      float scale = (L == 0) ? 145.0 : 260.0;
-      vec3 sp = dir * scale;
-      vec3 id = floor(sp);
-      vec3 gv = fract(sp) - 0.5;
-      float r = hash13(id + float(L) * 41.7);
-      if (r > (L == 0 ? 0.968 : 0.955)) {
-        vec3 off = vec3(hash13(id + 1.1), hash13(id + 2.3), hash13(id + 3.7)) - 0.5;
-        float d = length(gv - off * 0.58);
-        float size = (L == 0) ? 0.09 : 0.065;
-        float core = exp(-d * d / (size * size * 0.26));
-        float halo = exp(-d * 6.5) * 0.25 * (L == 0 ? 1.0 : 0.0);
-        float tw = 0.78 + 0.22 * sin(t * (1.4 + 2.4 * fract(r * 73.1)) + r * 62.8);
-        // Blackbody tint: blue-white, crisp white, pale gold
-        float temp = fract(r * 19.3);
-        vec3 sCol = mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.92, 0.78), temp);
-        float bri = (L == 0 ? 1.45 : 0.55) * pow(fract(r * 47.9), 0.75);
-        col += sCol * (core + halo) * bri * tw * hFade * uStars;
-      }
+  function setStageAccent(hex) {
+    if (!hex) return;
+    document.documentElement.style.setProperty('--stage-accent', hex);
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+    if (m) {
+      const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+      document.documentElement.style.setProperty('--stage-accent-soft', `rgba(${r},${g},${b},0.16)`);
     }
   }
 
-  // Arctic Crescent Moon with delicate halo
-  if (uMoonOn > 0.5 && rd.y > -0.02) {
-    vec3 md = moonDir();
-    float mCos = dot(rd, md);
-    float mAng = acos(clamp(mCos, -1.0, 1.0));
-    float mRad = 0.017;
-    if (mAng < mRad * 1.15) {
-      vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), md));
-      vec3 up = cross(md, right);
-      vec2 mp = vec2(dot(rd - md, right), dot(rd - md, up)) / mRad;
-      float rr = dot(mp, mp);
-      if (rr < 1.0) {
-        float mz = sqrt(max(0.0, 1.0 - rr));
-        vec3 mn = normalize(vec3(mp.x, mp.y, mz));
-        vec3 sunDir = normalize(vec3(0.84, 0.26, 0.42));
-        float lit = smoothstep(-0.02, 0.28, dot(mn, sunDir));
-        float maria = 0.80 + 0.20 * vNoise(mp * 3.8 + vec2(1.7, 3.2));
-        float edgeAA = smoothstep(1.0, 0.90, rr);
-        vec3 moonCol = vec3(0.88, 0.94, 1.05) * (lit * 1.45 * maria + 0.018);
-        col = mix(col, moonCol, edgeAA * hFade);
-      }
-    }
-    // Soft atmospheric lunar halo
-    float mGlow = exp(-mAng * 18.0) * 0.12 + exp(-mAng * 5.0) * 0.032;
-    col += vec3(0.50, 0.68, 0.86) * mGlow * hFade;
-  }
-
-  return col;
-}
-
-/* ---------------- 3D VOLUMETRIC MULTI-CURTAIN AURORA -------------------- */
-vec3 auroraEmission(vec3 pos, vec3 ro, float t, float layerMix) {
-  float hBase = 72.0 * uCurtainAlt;
-  float hTop  = (215.0 + 42.0 * uKp + 32.0 * uSubstorm) * uCurtainAlt;
-  float hNorm = clamp((pos.y - hBase) / (hTop - hBase), 0.0, 1.0);
-  if (hNorm <= 0.0 || hNorm >= 1.0) return vec3(0.0);
-
-  // Camera-relative sky canopy coordinates with slow forward parallax so aurora ALWAYS fills the horizon sky
-  vec2 rel = (pos.xz - ro.xz) * 0.0028;
-  vec2 drift = vec2(0.0, uFlightZ * 0.00025);
-  vec2 p = rel + drift;
-
-  float ws = uWaveSpeed;
-  float time = t * (0.28 + 0.22 * uKp + 0.28 * uSubstorm) * ws;
-
-  // Rich domain-warped meandering magnetic arcs
-  float warp = 0.42 * sin(p.x * 2.1 + p.y * 1.4 + time * 0.52)
-             + 0.24 * cos(p.y * 2.8 - p.x * 1.6 + time * 0.41);
-  float nWarp = (vNoise(p * 2.4 + vec2(time * 0.16, -time * 0.11)) - 0.5) * 0.52;
-
-  // Slightly softer velvet-smooth Gaussian profile -> zero volumetric slice banding!
-  float arc1 = (p.y + 0.92) - (0.36 * sin(p.x * 2.5 + time * 0.48 + warp * 1.1) + 0.14 * cos(p.x * 5.4 - time * 0.72) + nWarp * 0.85);
-  float sh1 = exp(-arc1 * arc1 * 32.0);
-
-  float arc2 = (p.y + 1.62 - 0.52 * p.x) - (0.38 * sin(p.x * 2.2 - time * 0.42 - warp) + 0.18 * sin(p.x * 4.4 + time * 0.65) + nWarp * 0.75);
-  float sh2 = exp(-arc2 * arc2 * 28.0) * (0.92 + 0.22 * uExtrasOn);
-
-  float arc3 = (p.y + 0.34 + 0.42 * p.x) - (0.28 * cos(p.x * 2.8 + time * 0.35 + warp * 0.7) + nWarp * 0.65);
-  float sh3 = exp(-arc3 * arc3 * 30.0) * (0.70 + 0.28 * uKp) * layerMix;
-
-  float arc4 = (p.y + 2.55 + 0.24 * p.x) - (0.42 * sin(p.x * 1.7 + time * 0.30) + nWarp * 1.0);
-  float sh4 = exp(-arc4 * arc4 * 22.0) * (0.58 + 0.28 * uKp) * layerMix;
-
-  float sheet = sh1 * 1.18 + sh2 * 0.98 + sh3 * 0.82 + sh4 * 0.68;
-  if (sheet < 0.015) return vec3(0.0);
-
-  // Razor-sharp vertical magnetic-field striations (rays) animated by travelling Alfvén waves
-  float sCoord = p.x * 26.0 + p.y * 16.0 + warp * 5.6 + nWarp * 7.2;
-  float rays1 = pow(0.5 + 0.5 * sin(sCoord * 3.4 - time * 2.8 + sin(p.x * 10.0 + time)), 3.6);
-  float rays2 = vNoise(vec2(sCoord * 2.4 - time * 0.9, p.y * 2.6));
-  float rays3 = vNoise(vec2(sCoord * 6.8 + time * 1.35, p.x * 3.5));
-  float rayStructure = mix(0.14, 1.0, rays1 * 0.58 + rays2 * 0.30 + rays3 * 0.22);
-  rayStructure = pow(max(0.0, rayStructure), 0.75 + 0.85 * uContrast);
-
-  float pulse = 0.78 + 0.32 * sin(p.x * 3.8 - time * (1.8 + 1.4 * uSubstorm) + p.y * 2.6);
-
-  // Crisp luminous lower ionization border -> soaring velvety upper plume
-  float lowerEdge = smoothstep(0.0, 0.13, hNorm);
-  float upperFade = exp(-hNorm * (2.65 - 0.55 * uKp - 0.45 * uSubstorm));
-  float vert = lowerEdge * upperFade * 2.85;
-
-  // Saturated physical altitude emission spectrum (N2+ magenta/crimson -> 557.7nm emerald -> violet)
-  float fringeMask = smoothstep(0.18, 0.02, hNorm) * (0.48 + 0.72 * uKp + 1.05 * uSubstorm);
-  float highMask   = smoothstep(0.28, 0.78, hNorm);
-  float capMask    = smoothstep(0.56, 0.95, hNorm);
-
-  vec3 spec = mix(uPalMid, uPalHigh, highMask);
-  spec = mix(spec, uPalCap, capMask * 0.82);
-  spec = mix(spec, uPalLow, clamp(fringeMask * 0.95, 0.0, 0.95));
-
-  float intensity = sheet * rayStructure * vert * pulse * (0.86 + 0.52 * uKp + 0.85 * uSubstorm) * uDepth;
-  // Subtle incandescent lift only at peak magnetic curtain filaments (vivid jewel color!)
-  spec += vec3(0.09, 0.12, 0.11) * pow(clamp(intensity * 0.48, 0.0, 1.0), 2.3);
-  return spec * intensity;
-}
-
-vec3 marchAurora(vec3 ro, vec3 rd, float t, float jitter, int steps) {
-  if (rd.y <= 0.015) return vec3(0.0);
-
-  float hMin = 72.0 * uCurtainAlt;
-  float hMax = (215.0 + 42.0 * uKp + 32.0 * uSubstorm) * uCurtainAlt;
-
-  float t0 = max(0.0, (hMin - ro.y) / rd.y);
-  float t1 = (hMax - ro.y) / rd.y;
-  t0 = min(t0, 1600.0);
-  t1 = min(t1, 2200.0);
-  if (t1 <= t0) return vec3(0.0);
-
-  float seg = t1 - t0;
-  float dt = seg / float(steps);
-  vec3 acc = vec3(0.0);
-  float trans = 1.0;
-
-  float horFade = smoothstep(0.015, 0.10, rd.y);
-  // Step-count normalized integral -> peak HDR ribbons stay ~1.4-2.8 with crisp dark sky between!
-  float stepW = (1.65 / float(steps)) * mix(1.25, 0.78, clamp(rd.y * 1.4, 0.0, 1.0));
-  float layerMix = mix(0.42, 1.0, uExtrasOn);
-
-  for (int i = 0; i < 64; i++) {
-    if (i >= steps) break;
-    float d = t0 + (float(i) + jitter) * dt;
-    vec3 p = ro + rd * d;
-    p.y += dot(p.xz - ro.xz, p.xz - ro.xz) * 0.000042;
-
-    vec3 em = auroraEmission(p, ro, t, layerMix);
-    acc += em * stepW * trans;
-    float density = dot(em, vec3(0.3, 0.5, 0.2)) * stepW * 0.35;
-    trans *= exp(-density);
-    if (trans < 0.20) break;
-  }
-
-  return acc * horFade;
-}
-
-/* Analytical overhead aurora ambient color to light obsidian cliffs, frost & mist */
-vec3 overheadAuroraAmbient(float t) {
-  float pulse = 0.85 + 0.15 * sin(t * 0.72 * uWaveSpeed);
-  float storm = 0.42 + 0.38 * uKp + 0.65 * uSubstorm;
-  vec3 c = mix(uPalMid, uPalLow, 0.20 + 0.28 * uSubstorm + 0.14 * sin(t * 0.45));
-  return c * pulse * storm;
-}
-
-/* Fast terrain raymarcher with conservative Lipschitz step + binary refinement (zero floating strips!) */
-float marchTerrain(vec3 ro, vec3 rd, float tMin, float tMax, int steps, bool highDetail, out bool hit) {
-  hit = false;
-  float t = tMin;
-  float prevT = tMin;
-
-  for (int i = 0; i < 128; i++) {
-    if (i >= steps) break;
-    vec3 p = ro + rd * t;
-    if (p.y > 76.0 && rd.y > 0.0) break;
-
-    float h = terrainHeight(p.xz, highDetail ? 5 : 3, highDetail);
-    float diff = p.y - h;
-    if (diff < 0.0) {
-      float a = prevT, b = t;
-      for (int j = 0; j < 6; j++) {
-        float m = 0.5 * (a + b);
-        vec3 mp = ro + rd * m;
-        float mh = terrainHeight(mp.xz, highDetail ? 5 : 4, highDetail);
-        if (mp.y - mh < 0.0) b = m; else a = m;
-      }
-      t = 0.5 * (a + b);
-      hit = true;
-      return t;
-    }
-    prevT = t;
-    // Conservative step prevents overshooting razor obsidian ridges
-    float dt = max(0.08, diff * 0.23 + t * 0.0065);
-    t += dt;
-    if (t > tMax) break;
-  }
-  return tMax;
-}
-
-/* Aerial perspective & height-exponential glowing fjord mist */
-vec3 applyMist(vec3 col, vec3 ro, vec3 rd, float dist, vec3 auroraAmb) {
-  if (uMist <= 0.001) return col;
-  float avgH = max(0.0, 0.5 * (ro.y + max(0.0, ro.y + rd.y * dist)));
-  // Delicate wispy valley mist separating foreground sea-stacks from distant mountain ridges
-  float lowMist = exp(-avgH * 0.20) * (1.0 - exp(-dist * 0.0046 * uMist));
-  float farHaze = (1.0 - exp(-dist * 0.0017 * uMist));
-  float mistAmt = clamp(lowMist * 0.44 + farHaze * 0.36, 0.0, 0.72);
-  vec3 mistCol = uFogTint * (0.28 + 0.32 * uKp) + auroraAmb * (0.042 + 0.028 * lowMist);
-  if (uMoonOn > 0.5) {
-    float mf = pow(max(0.0, dot(rd, moonDir())), 6.0);
-    mistCol += vec3(0.14, 0.20, 0.28) * mf;
-  }
-  return mix(col, mistCol, mistAmt);
-}
-
-/* Shade dark volcanic obsidian basalt cliffs with razor rim lighting & frost ledges */
-vec3 shadeTerrain(vec3 p, vec3 rd, float dist, float t, vec3 auroraAmb) {
-  vec3 n = terrainNormal(p.xz, dist);
-  vec3 v = -rd;
-
-  float wetMask = smoothstep(1.8, 0.08, p.y);
-  float rockVar = vNoiseP(p.xz * 0.22 + vec2(p.y * 0.18, 0.0), 450.0);
-  float strata = 0.5 + 0.5 * sin(p.y * 2.8 + rockVar * 5.2);
-  float snowMask = smoothstep(0.62, 0.86, n.y) * smoothstep(3.0, 12.0, p.y) * smoothstep(0.28, 0.72, rockVar);
-
-  // True volcanic obsidian — deep charcoal-black so glowing aurora & specular rims POP!
-  vec3 basalt = mix(vec3(0.006, 0.008, 0.012), vec3(0.022, 0.026, 0.034), strata * 0.65 + rockVar * 0.35);
-  vec3 frost = vec3(0.32, 0.40, 0.48);
-  vec3 albedo = mix(basalt, frost, snowMask * 0.48);
-  albedo *= mix(1.0, 0.36, wetMask);
-
-  // Crisp subtle aurora irradiance + strong grazing obsidian rim highlights
-  float upLight = 0.5 + 0.5 * n.y;
-  vec3 lit = albedo * (vec3(0.035, 0.055, 0.085) + auroraAmb * (0.18 * upLight + 0.04));
-
-  float fres = pow(1.0 - max(0.0, dot(n, v)), 3.6);
-  lit += auroraAmb * fres * (0.28 + 0.45 * wetMask + 0.14 * snowMask);
-
-  // Specular glints dancing off wet basalt facets from overhead aurora
-  vec3 aurDir = normalize(vec3(0.22 * sin(t * 0.22), 0.70, -0.68));
-  vec3 hA = normalize(aurDir + v);
-  float specPow = mix(32.0, 118.0, wetMask);
-  float specA = pow(max(0.0, dot(n, hA)), specPow);
-  lit += auroraAmb * specA * (0.22 + 0.78 * wetMask + 0.12 * snowMask);
-
-  if (uMoonOn > 0.5) {
-    vec3 md = moonDir();
-    float mDiff = max(0.0, dot(n, md));
-    vec3 hM = normalize(md + v);
-    float mSpec = pow(max(0.0, dot(n, hM)), mix(36.0, 130.0, wetMask));
-    lit += albedo * vec3(0.28, 0.38, 0.54) * mDiff * 0.85;
-    lit += vec3(0.55, 0.68, 0.86) * mSpec * (0.24 + 0.72 * wetMask);
-  }
-
-  float contactAO = smoothstep(-0.1, 1.5, p.y);
-  lit *= mix(0.32, 1.0, contactAO);
-  return lit;
-}
-
-/* Shade sky + volumetric aurora along any ray direction */
-vec3 shadeSky(vec3 ro, vec3 rd, float t, float jitter, int aurSteps) {
-  vec3 col = renderCosmos(rd, t);
-  col += marchAurora(ro, rd, t, jitter, aurSteps);
-  return col;
-}
-
-void main() {
-  vec2 ndc = (vUv * 2.0 - 1.0);
-  ndc.x *= uRes.x / max(1.0, uRes.y);
-
-  vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
-  vec3 ro = uCamPos;
-  float jitter = ign(gl_FragCoord.xy + uFramePhase * vec2(17.3, 41.9));
-  vec3 auroraAmb = overheadAuroraAmbient(uTime);
-
-  // Analytic water plane intersection (y = 0)
-  float tWater = (rd.y < -0.0005 && ro.y > 0.0) ? (-ro.y / rd.y) : 1e6;
-  float tMax = 420.0;
-
-  bool hitRock = false;
-  float tRock = marchTerrain(ro, rd, 0.15, min(tMax, tWater), uTerrainSteps, true, hitRock);
-
-  vec3 col;
-  if (hitRock) {
-    vec3 hp = ro + rd * tRock;
-    col = shadeTerrain(hp, rd, tRock, uTime, auroraAmb);
-    col = applyMist(col, ro, rd, tRock, auroraAmb);
-  } else if (tWater < tMax) {
-    // Hit mirror-black rippled fjord water
-    vec3 wp = ro + rd * tWater;
-    vec3 wn = waterNormal(wp.xz, tWater, uTime);
-    vec3 rDir = reflect(rd, wn);
-    if (rDir.y < 0.008) rDir.y = 0.008;
-    rDir = normalize(rDir);
-
-    // Real reflected occlusion ray against obsidian cliffs!
-    bool reflHit = false;
-    float tRefl = marchTerrain(wp + vec3(0.0, 0.12, 0.0), rDir, 0.35, 220.0, uReflSteps, false, reflHit);
-    vec3 reflCol;
-    if (reflHit) {
-      vec3 rp = wp + rDir * tRefl;
-      // Simplified shadowed cliff reflection
-      reflCol = vec3(0.008, 0.014, 0.020) + auroraAmb * 0.04;
-      reflCol = applyMist(reflCol, wp, rDir, tRefl, auroraAmb);
-    } else {
-      // Reflected volumetric aurora + stars + moon (slightly lower step count for speed)
-      int rAurSteps = max(14, uAuroraSteps / 2);
-      reflCol = shadeSky(wp, rDir, uTime, jitter, rAurSteps);
-      // Soft atmospheric sheen across low water reflections
-      reflCol *= 0.88;
-    }
-
-    // Mirror-black obsidian water reflecting blazing aurora + dark mountain silhouettes
-    float ndv = clamp(dot(wn, -rd), 0.0, 1.0);
-    float fres = 0.08 + 0.92 * pow(1.0 - ndv, 3.6);
-    float reflWeight = clamp(fres * 1.15 + 0.24, 0.24, 0.98);
-    vec3 deepWater = vec3(0.001, 0.003, 0.006) + auroraAmb * 0.005;
-    col = mix(deepWater, reflCol, reflWeight);
-
-    // Subtle shoreline wet edge glow near flanking rock
-    float rockDist = abs(wp.x - channelX(wp.z)) - channelWidth(wp.z) * 0.68;
-    float shore = smoothstep(-2.0, 1.2, rockDist);
-    col = mix(col, col * 0.65 + vec3(0.04, 0.07, 0.08) * shore, shore * 0.35);
-
-    col = applyMist(col, ro, rd, tWater, auroraAmb);
-  } else {
-    // Open sky: cosmos + full-resolution volumetric aurora + soft distant horizon mist
-    col = shadeSky(ro, rd, uTime, jitter, uAuroraSteps);
-    // Distant twilight horizon band tying sky smoothly into fjord mist
-    float horBand = exp(-max(0.0, rd.y) * 15.0) * clamp(uMist, 0.0, 1.4);
-    vec3 horCol = uFogTint * (0.48 + 0.44 * uKp) + auroraAmb * 0.08;
-    col = mix(col, horCol, clamp(horBand * 0.48, 0.0, 0.72));
-  }
-
-  // Clamp extreme NaN/Inf safety
-  col = clamp(col, vec3(0.0), vec3(12.0));
-  if (uIsLDR > 0.5) {
-    // Soft compression if device lacked floating-point FBO support
-    col = col / (vec3(1.0) + col * 0.32);
-  }
-  fragColor = vec4(col, 1.0);
-}`;
-
-/* ------------------- PASS 2: TEMPORAL MOTION BLUR ----------------------- */
-const TEMPORAL_FS = `#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 fragColor;
-uniform sampler2D uCurr;
-uniform sampler2D uPrev;
-uniform float uBlend;
-uniform float uReset;
-void main() {
-  vec3 c = texture(uCurr, vUv).rgb;
-  if (uReset > 0.5 || uBlend <= 0.001) {
-    fragColor = vec4(c, 1.0);
-    return;
-  }
-  vec3 p = texture(uPrev, vUv).rgb;
-  // Soft neighborhood clamp reduces ghosting on fast aurora streaks
-  vec3 blended = mix(c, p, uBlend);
-  fragColor = vec4(blended, 1.0);
-}`;
-
-/* ------------------- PASS 3: BLOOM PREFILTER + DOWNSAMPLE --------------- */
-const BLOOM_DOWN_FS = `#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 fragColor;
-uniform sampler2D uTex;
-uniform vec2 uTexel;
-uniform float uThreshold;
-uniform int uFirst;
-
-vec3 softThreshold(vec3 c, float thresh) {
-  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  float knee = thresh * 0.55 + 0.001;
-  float soft = clamp(lum - thresh + knee, 0.0, 2.0 * knee);
-  soft = soft * soft / (4.0 * knee);
-  float contrib = max(soft, lum - thresh) / max(lum, 0.0001);
-  return c * max(0.0, contrib);
-}
-
-void main() {
-  vec2 t = uTexel;
-  // 9-tap tent downsample (firefly-safe)
-  vec3 c  = texture(uTex, vUv).rgb * 0.25;
-  c += (texture(uTex, vUv + vec2(-t.x, -t.y)).rgb +
-        texture(uTex, vUv + vec2( t.x, -t.y)).rgb +
-        texture(uTex, vUv + vec2(-t.x,  t.y)).rgb +
-        texture(uTex, vUv + vec2( t.x,  t.y)).rgb) * 0.125;
-  c += (texture(uTex, vUv + vec2(-t.x, 0.0)).rgb +
-        texture(uTex, vUv + vec2( t.x, 0.0)).rgb +
-        texture(uTex, vUv + vec2(0.0, -t.y)).rgb +
-        texture(uTex, vUv + vec2(0.0,  t.y)).rgb) * 0.0625;
-  if (uFirst == 1) {
-    c = softThreshold(c, uThreshold);
-    c = min(c, vec3(4.5));
-  }
-  fragColor = vec4(c, 1.0);
-}`;
-
-/* ------------------- PASS 4: BLOOM UPSAMPLE (TENT) ---------------------- */
-const BLOOM_UP_FS = `#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 fragColor;
-uniform sampler2D uLow;
-uniform sampler2D uHigh;
-uniform vec2 uTexel;
-uniform float uWeight;
-void main() {
-  vec2 t = uTexel;
-  vec3 b = texture(uLow, vUv).rgb * 0.25;
-  b += (texture(uLow, vUv + vec2(-t.x, 0.0)).rgb +
-        texture(uLow, vUv + vec2( t.x, 0.0)).rgb +
-        texture(uLow, vUv + vec2(0.0, -t.y)).rgb +
-        texture(uLow, vUv + vec2(0.0,  t.y)).rgb) * 0.125;
-  b += (texture(uLow, vUv + vec2(-t.x, -t.y)).rgb +
-        texture(uLow, vUv + vec2( t.x, -t.y)).rgb +
-        texture(uLow, vUv + vec2(-t.x,  t.y)).rgb +
-        texture(uLow, vUv + vec2( t.x,  t.y)).rgb) * 0.0625;
-  vec3 h = texture(uHigh, vUv).rgb;
-  fragColor = vec4(h + b * uWeight, 1.0);
-}`;
-
-/* ------------------- PASS 5: FINAL ACES COMPOSITE ----------------------- */
-const COMPOSITE_FS = `#version 300 es
-precision highp float;
-in vec2 vUv;
-out vec4 fragColor;
-uniform sampler2D uScene;
-uniform sampler2D uBloom;
-uniform float uExposure;
-uniform float uBloomStrength;
-uniform float uIsLDR;
-uniform vec2  uRes;
-uniform float uSubstorm;
-
-vec3 acesFilm(vec3 x) {
-  const float a = 2.51;
-  const float b = 0.03;
-  const float c = 2.43;
-  const float d = 0.59;
-  const float e = 0.14;
-  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
-}
-
-float hash12(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
-
-void main() {
-  vec2 centered = vUv - 0.5;
-  float dist2 = dot(centered, centered);
-
-  // Subtle lens chromatic micro-dispersion at extreme screen edges
-  vec2 ca = centered * dist2 * 0.0065;
-  vec3 col;
-  col.r = texture(uScene, vUv + ca).r;
-  col.g = texture(uScene, vUv).g;
-  col.b = texture(uScene, vUv - ca).b;
-
-  vec3 bloom = texture(uBloom, vUv).rgb;
-  if (uIsLDR > 0.5) {
-    col = col / max(vec3(0.05), vec3(1.0) - col * 0.32);
-  }
-  col += bloom * uBloomStrength;
-
-  // Exposure + gentle substorm dynamic boost
-  col *= uExposure * (1.0 + 0.14 * uSubstorm);
-
-  // Subtle luxury vignette
-  float vig = smoothstep(0.95, 0.22, dist2 * 1.15);
-  col *= mix(0.68, 1.0, vig);
-
-  // ACES filmic tonemapping + subtle cool obsidian toe / crisp highlights
-  col = acesFilm(col);
-  col = pow(col, vec3(1.0 / 2.2));
-
-  // Ultra-fine 1-LSB dither eliminates sky gradient banding
-  col += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0);
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-}`;
-
-function compileShader(type, src) {
-  const s = gl.createShader(type);
-  gl.shaderSource(s, src);
-  gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-    const info = gl.getShaderInfoLog(s);
-    console.error('Shader compile error:', info);
-    throw new Error('Shader compile failed: ' + info);
-  }
-  return s;
-}
-
-function createProgram(fsSrc) {
-  const vs = compileShader(gl.VERTEX_SHADER, QUAD_VS);
-  const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
-  const p = gl.createProgram();
-  gl.attachShader(p, vs);
-  gl.attachShader(p, fs);
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
-    const info = gl.getProgramInfoLog(p);
-    console.error('Program link error:', info);
-    throw new Error('Program link failed: ' + info);
-  }
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  const uniforms = {};
-  const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-  for (let i = 0; i < count; i++) {
-    const info = gl.getActiveUniform(p, i);
-    uniforms[info.name] = gl.getUniformLocation(p, info.name);
-  }
-  return { program: p, uniforms };
-}
-
-const progScene     = createProgram(SCENE_FS);
-const progTemporal  = createProgram(TEMPORAL_FS);
-const progBloomDown = createProgram(BLOOM_DOWN_FS);
-const progBloomUp   = createProgram(BLOOM_UP_FS);
-const progComposite = createProgram(COMPOSITE_FS);
-
-// Empty VAO for gl_VertexID fullscreen triangle
-const vao = gl.createVertexArray();
-gl.bindVertexArray(vao);
-
-/* =========================================================================
-   4. FRAMEBUFFERS (RGBA16F HDR -> RGBA8 FALLBACK)
-   ========================================================================= */
-function createRT(w, h, wantHDR) {
-  const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  const internalFormat = wantHDR ? gl.RGBA16F : gl.RGBA8;
-  const type = wantHDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
-  const filter = (wantHDR && !extFloatLinear && !extColorHalf) ? gl.NEAREST : gl.LINEAR;
-  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, gl.RGBA, type, null);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
-  const fb = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  if (status !== gl.FRAMEBUFFER_COMPLETE) {
-    gl.deleteTexture(tex);
-    gl.deleteFramebuffer(fb);
-    return null;
-  }
-  return { fb, tex, w, h };
-}
-
-let fboScene = null, fboAccumA = null, fboAccumB = null;
-let bloomDown = [], bloomUp = [];
-let accumToggle = false;
-let rtW = 0, rtH = 0;
-
-function destroyRTs() {
-  [fboScene, fboAccumA, fboAccumB, ...bloomDown, ...bloomUp].forEach(rt => {
-    if (!rt) return;
-    gl.deleteTexture(rt.tex);
-    gl.deleteFramebuffer(rt.fb);
-  });
-  fboScene = fboAccumA = fboAccumB = null;
-  bloomDown = [];
-  bloomUp = [];
-}
-
-function rebuildRTs(w, h) {
-  w = Math.max(160, Math.floor(w));
-  h = Math.max(100, Math.floor(h));
-  if (w === rtW && h === rtH && fboScene) return;
-  destroyRTs();
-
-  let ok = false;
-  if (useHDR) {
-    fboScene = createRT(w, h, true);
-    if (fboScene) ok = true;
-    else {
-      useHDR = false; // clean graceful fallback
-      console.warn('RGBA16F FBO unavailable, falling back to RGBA8');
-    }
-  }
-  if (!ok) {
-    fboScene = createRT(w, h, false);
-  }
-  fboAccumA = createRT(w, h, useHDR);
-  fboAccumB = createRT(w, h, useHDR);
-
-  // 4-level bloom pyramid
-  let bw = Math.max(2, w >> 1), bh = Math.max(2, h >> 1);
-  for (let i = 0; i < 4; i++) {
-    bloomDown.push(createRT(bw, bh, useHDR));
-    bw = Math.max(2, bw >> 1);
-    bh = Math.max(2, bh >> 1);
-  }
-  for (let i = 0; i < 3; i++) {
-    bloomUp.push(createRT(bloomDown[2 - i].w, bloomDown[2 - i].h, useHDR));
-  }
-
-  rtW = w; rtH = h;
-  state.resetHistory = true;
-  updatePerfReadout();
-}
-
-function getTargetScale() {
-  const dpr = window.devicePixelRatio || 1;
-  switch (state.resMode) {
-    case 'perf':   return 0.65;
-    case 'native': return Math.min(dpr, 1.0);
-    case 'high':   return Math.min(dpr, 2.0);
-    default:       return Math.max(0.50, Math.min(Math.min(dpr, 1.50), state.autoScale));
-  }
-}
-
-function getQualityBudgets() {
-  switch (state.resMode) {
-    case 'perf':   return { terrain: 76, aurora: 24, refl: 10 };
-    case 'native': return { terrain: 96, aurora: 36, refl: 14 };
-    case 'high':   return { terrain: 120, aurora: 52, refl: 18 };
-    default: {
-      const s = state.autoScale;
-      if (s < 0.72) return { terrain: 84, aurora: 26, refl: 10 };
-      if (s < 0.95) return { terrain: 96, aurora: 32, refl: 13 };
-      return { terrain: 112, aurora: 40, refl: 15 };
-    }
-  }
-}
-
-function ensureCanvasSize() {
-  const rect = canvas.getBoundingClientRect();
-  const cssW = Math.max(1, rect.width || window.innerWidth);
-  const cssH = Math.max(1, rect.height || window.innerHeight);
-  const scale = getTargetScale();
-  state.renderScale = scale;
-  const w = Math.max(160, Math.round(cssW * scale));
-  const h = Math.max(100, Math.round(cssH * scale));
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
-  rebuildRTs(w, h);
-}
-
-/* =========================================================================
-   5. PROCEDURAL WEB AUDIO ENGINE (ZERO EXTERNAL FILES)
-   ========================================================================= */
-const audio = {
-  ctx: null,
-  master: null,
-  droneFilter: null,
-  choirGain: null,
-  windFilter: null,
-  windGain: null,
-  waterFilter: null,
-  waterGain: null,
-  enabled: false,
-  sparkTimer: null,
-
-  init() {
-    if (this.ctx) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    const ctx = new AC();
-    this.ctx = ctx;
-
-    const master = ctx.createGain();
-    master.gain.value = 0.0001;
-    master.connect(ctx.destination);
-    this.master = master;
-
-    // Procedural 3.8s diffused stereo convolution reverb impulse response
-    const irLen = Math.floor(ctx.sampleRate * 3.8);
-    const irBuf = ctx.createBuffer(2, irLen, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = irBuf.getChannelData(ch);
-      let lp = 0;
-      for (let i = 0; i < irLen; i++) {
-        const env = Math.pow(1.0 - i / irLen, 2.75);
-        const raw = (Math.random() * 2 - 1) * env;
-        lp = lp * 0.62 + raw * 0.38;
-        data[i] = lp * 0.65;
-      }
-    }
-    const reverb = ctx.createConvolver();
-    reverb.buffer = irBuf;
-    const wetGain = ctx.createGain();
-    wetGain.gain.value = 0.56;
-    reverb.connect(wetGain);
-    wetGain.connect(master);
-
-    // 1. Sub-bass Arctic Drone (D1, A1, D2)
-    const droneFilter = ctx.createBiquadFilter();
-    droneFilter.type = 'lowpass';
-    droneFilter.frequency.value = 115;
-    droneFilter.Q.value = 1.4;
-    const droneGain = ctx.createGain();
-    droneGain.gain.value = 0.24;
-    droneFilter.connect(droneGain);
-    droneGain.connect(master);
-    droneGain.connect(reverb);
-    this.droneFilter = droneFilter;
-
-    [
-      { f: 36.71, type: 'sine',     g: 0.55 },
-      { f: 55.00, type: 'triangle', g: 0.24 },
-      { f: 73.42, type: 'sine',     g: 0.20 },
-      { f: 73.85, type: 'triangle', g: 0.08 } // slow beating shimmer
-    ].forEach(o => {
-      const osc = ctx.createOscillator();
-      osc.type = o.type;
-      osc.frequency.value = o.f;
-      const g = ctx.createGain();
-      g.gain.value = o.g;
-      osc.connect(g);
-      g.connect(droneFilter);
-      osc.start();
-    });
-
-    // 2. Aurora Lydian Shimmer Choir Pad (D3, A3, E4, F#4, C#5)
-    const choirGain = ctx.createGain();
-    choirGain.gain.value = 0.045;
-    const choirLP = ctx.createBiquadFilter();
-    choirLP.type = 'lowpass';
-    choirLP.frequency.value = 920;
-    choirGain.connect(choirLP);
-    choirLP.connect(reverb);
-    this.choirGain = choirGain;
-
-    [146.83, 220.00, 329.63, 369.99, 554.37].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.06 + i * 0.017;
-      const lfoG = ctx.createGain();
-      lfoG.gain.value = 0.7;
-      lfo.connect(lfoG);
-      lfoG.connect(osc.frequency);
-      const vg = ctx.createGain();
-      vg.gain.value = i < 2 ? 0.35 : 0.16;
-      osc.connect(vg);
-      vg.connect(choirGain);
-      osc.start();
-      lfo.start();
-    });
-
-    // 3. Stereo Pink-ish Noise for Altitude Wind & Shoreline Water Lapping
-    const nLen = ctx.sampleRate * 4;
-    const nBuf = ctx.createBuffer(2, nLen, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = nBuf.getChannelData(ch);
-      let b0 = 0, b1 = 0, b2 = 0;
-      for (let i = 0; i < nLen; i++) {
-        const white = Math.random() * 2 - 1;
-        b0 = 0.997 * b0 + white * 0.029;
-        b1 = 0.985 * b1 + white * 0.032;
-        b2 = 0.950 * b2 + white * 0.048;
-        d[i] = (b0 + b1 + b2 + white * 0.02) * 0.9;
-      }
-    }
-    const noiseSrc = ctx.createBufferSource();
-    noiseSrc.buffer = nBuf;
-    noiseSrc.loop = true;
-
-    const windFilter = ctx.createBiquadFilter();
-    windFilter.type = 'bandpass';
-    windFilter.frequency.value = 420;
-    windFilter.Q.value = 0.75;
-    const windGain = ctx.createGain();
-    windGain.gain.value = 0.08;
-    noiseSrc.connect(windFilter);
-    windFilter.connect(windGain);
-    windGain.connect(reverb);
-    windGain.connect(master);
-
-    const waterFilter = ctx.createBiquadFilter();
-    waterFilter.type = 'lowpass';
-    waterFilter.frequency.value = 240;
-    const waterGain = ctx.createGain();
-    waterGain.gain.value = 0.12;
-    noiseSrc.connect(waterFilter);
-    waterFilter.connect(waterGain);
-    waterGain.connect(master);
-    noiseSrc.start();
-
-    this.windFilter = windFilter;
-    this.windGain = windGain;
-    this.waterFilter = waterFilter;
-    this.waterGain = waterGain;
-
-    // 4. Stochastic crystalline FM bell partials (aurora sparkle)
-    const chimeNotes = [587.33, 659.25, 739.99, 880.00, 1108.73, 1318.51];
-    this.sparkTimer = setInterval(() => {
-      if (!this.enabled || !this.ctx || state.paused) return;
-      if (Math.random() > 0.42 + state.substormStrength * 0.40) return;
-      const now = this.ctx.currentTime;
-      const f = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
-      const osc = this.ctx.createOscillator();
-      const mod = this.ctx.createOscillator();
-      const modG = this.ctx.createGain();
-      const env = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = f;
-      mod.frequency.value = f * 2.0;
-      modG.gain.value = f * (0.28 + state.substormStrength * 0.35);
-      mod.connect(modG);
-      modG.connect(osc.frequency);
-      env.gain.setValueAtTime(0.0001, now);
-      env.gain.exponentialRampToValueAtTime(0.022 + state.substormStrength * 0.025, now + 0.14);
-      env.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
-      osc.connect(env);
-      env.connect(reverb);
-      osc.start(now); mod.start(now);
-      osc.stop(now + 2.9); mod.stop(now + 2.9);
-    }, 1700);
-  },
-
-  toggle() {
-    this.init();
-    if (!this.ctx) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume();
-    this.enabled = !this.enabled;
-    const now = this.ctx.currentTime;
-    this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setTargetAtTime(this.enabled ? 0.44 : 0.0001, now, 0.25);
-    return this.enabled;
-  },
-
-  update(alt, kpNorm, substorm, t) {
-    if (!this.enabled || !this.ctx) return;
-    const now = this.ctx.currentTime;
-    const altFrac = Math.min(1, Math.max(0, (alt - 2.0) / 36.0));
-    // Low altitude: soothing shoreline water hush; high altitude: airy mountain wind
-    this.waterGain.gain.setTargetAtTime((1.0 - altFrac) * 0.16, now, 0.2);
-    this.waterFilter.frequency.setTargetAtTime(190 + Math.sin(t * 0.7) * 70, now, 0.2);
-    this.windGain.gain.setTargetAtTime(0.04 + altFrac * 0.18 + substorm * 0.08, now, 0.25);
-    this.windFilter.frequency.setTargetAtTime(300 + altFrac * 520 + Math.sin(t * 0.35) * 90, now, 0.25);
-    // Drone warmth & choir swell with Kp and substorm surges
-    this.droneFilter.frequency.setTargetAtTime(95 + kpNorm * 95 + substorm * 180, now, 0.35);
-    this.choirGain.gain.setTargetAtTime(0.03 + kpNorm * 0.045 + substorm * 0.085, now, 0.35);
-  }
-};
-
-/* =========================================================================
-   6. UI WIRING & HELPERS
-   ========================================================================= */
-const $ = id => document.getElementById(id);
-let toastTimer = null;
-function toast(msg, ms = 1800) {
-  const el = $('toast');
-  el.textContent = msg;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
-}
-
-function gScaleLabel(kp) {
-  if (kp >= 8.6) return 'G5 · Extreme';
-  if (kp >= 7.6) return 'G4 · Severe';
-  if (kp >= 6.1) return 'G3 · Strong';
-  if (kp >= 5.0) return 'G2 · Moderate';
-  if (kp >= 4.0) return 'G1 · Minor';
-  return 'G0 · Quiet';
-}
-
-function gShort(kp) {
-  if (kp >= 8.6) return 'G5';
-  if (kp >= 7.6) return 'G4';
-  if (kp >= 6.1) return 'G3';
-  if (kp >= 5.0) return 'G2';
-  if (kp >= 4.0) return 'G1';
-  return 'G0';
-}
-
-function applyPalette(idx) {
-  state.paletteIndex = idx;
-  const pal = PALETTES[idx];
-  document.documentElement.style.setProperty('--accent', pal.accentCSS);
-  document.documentElement.style.setProperty('--accent-warm', pal.accentWarmCSS);
-  document.querySelectorAll('.swatch-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
-}
-
-function setKp(val) {
-  state.kp = Math.min(9.0, Math.max(1.0, Number(val)));
-  $('rngKp').value = state.kp.toFixed(1);
-  $('valKp').textContent = state.kp.toFixed(1);
-  $('lblStormScale').textContent = gScaleLabel(state.kp);
-  $('kpReadout').textContent = `Kp ${state.kp.toFixed(1)} · ${gShort(state.kp)}`;
-  $('kpBtn').classList.toggle('storm', state.kp >= 7.5 || state.substormStrength > 0.15);
-  document.querySelectorAll('#stormSeg .seg-btn').forEach(btn => {
-    const target = Number(btn.dataset.kp);
-    const active = (target < 4.5 && state.kp < 4.5) ||
-                   (target >= 4.5 && target < 7.8 && state.kp >= 4.5 && state.kp < 7.8) ||
-                   (target >= 7.8 && state.kp >= 7.8);
-    btn.classList.toggle('active', active);
-  });
-}
-
-function selectPreset(idx, silent = false) {
-  state.presetIndex = ((idx % PRESETS.length) + PRESETS.length) % PRESETS.length;
-  const p = PRESETS[state.presetIndex];
-  $('presetIdx').textContent = p.idx;
-  $('presetName').textContent = p.name;
-  document.querySelectorAll('.preset-item').forEach((el, i) => el.classList.toggle('active', i === state.presetIndex));
-  resetCameraOffsets();
-  state.resetHistory = true;
-  if (!silent) toast(`${p.idx} · ${p.name}`);
-}
-
-function resetCameraOffsets() {
-  state.targetUserYaw = 0;
-  state.targetUserPitch = 0;
-  state.targetUserRoll = 0;
-  state.targetUserLat = 0;
-  state.targetUserAlt = 0;
-  state.targetUserZoom = 1.0;
-  state.rollOffset = 0;
-  $('rngRoll').value = 0;
-  $('valRoll').textContent = '0°';
-}
-
-function triggerSubstorm() {
-  state.substormPhase = 14.0; // 14-second CME surge arc
-  $('btnStorm').classList.add('storm-active');
-  $('kpBtn').classList.add('storm');
-  toast('Geomagnetic substorm triggered (14s surge)');
-}
-
-function toggleCompareStorm() {
-  if (state.kp >= 7.5) {
-    setKp(state.prevKpBeforeCompare || 3.2);
-    toast(`Calm aurora · Kp ${state.kp.toFixed(1)}`);
-  } else {
-    state.prevKpBeforeCompare = state.kp;
-    setKp(8.8);
-    toast('G5 Superstorm · Kp 8.8');
-  }
-}
-
-function togglePause() {
-  state.paused = !state.paused;
-  $('icoPlay').innerHTML = state.paused
-    ? '<polygon points="7 4 19 12 7 20 7 4"/>'
-    : '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
-  toast(state.paused ? 'Paused' : 'Resumed', 1200);
-}
-
-function toggleFlight() {
-  state.flight = !state.flight;
-  $('btnFlight').classList.toggle('active', state.flight);
-  toast(state.flight ? 'Endless flight ON' : 'Hover mode');
-}
-
-function toggleTour() {
-  state.tour = !state.tour;
-  state.tourTimer = 0;
-  $('btnTour').classList.toggle('active', state.tour);
-  toast(state.tour ? 'Cinematic tour ON' : 'Cinematic tour OFF');
-}
-
-function toggleExtras() {
-  state.extrasOn = !state.extrasOn;
-  toast(state.extrasOn ? 'Deep sky & extra depth ON' : 'Minimalist sky mode (V)');
-}
-
-function toggleAudio() {
-  const on = audio.toggle();
-  $('btnAudio').classList.toggle('active', on);
-  $('icoAudio').innerHTML = on
-    ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
-    : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
-  toast(on ? 'Procedural audio ON' : 'Audio muted', 1400);
-}
-
-function toggleHUD(force) {
-  state.hudHidden = typeof force === 'boolean' ? force : !state.hudHidden;
-  $('hud').classList.toggle('hidden', state.hudHidden);
-  if (state.hudHidden) {
-    closeAllDrawers();
-    $('restoreHint').classList.add('show');
-    setTimeout(() => $('restoreHint').classList.remove('show'), 2600);
-  }
-}
-
-function toggleFullscreen() {
-  if (!document.fullscreenElement) {
-    document.documentElement.requestFullscreen?.().catch(() => {});
-  } else {
-    document.exitFullscreen?.().catch(() => {});
-  }
-}
-
-function closeAllDrawers() {
-  $('settingsDrawer').classList.remove('open');
-  $('helpDrawer').classList.remove('open');
-  $('presetWrap').classList.remove('open');
-  $('btnSettings').classList.remove('active');
-  $('btnHelp').classList.remove('active');
-}
-
-function updatePerfReadout() {
-  const b = getQualityBudgets();
-  $('perfInfo').textContent = `${rtW}×${rtH} · ${state.renderScale.toFixed(2)}× · ${useHDR ? 'RGBA16F HDR' : 'RGBA8'} · T${b.terrain}/A${b.aurora}`;
-}
-
-/* Populate Palettes & Presets */
-const palGrid = $('paletteGrid');
-PALETTES.forEach((p, i) => {
-  const btn = document.createElement('button');
-  btn.className = 'swatch-btn' + (i === 0 ? ' active' : '');
-  btn.innerHTML = `<span class="swatch-dot" style="background:${p.swatch}"></span><span>${p.name}</span>`;
-  btn.addEventListener('click', () => { applyPalette(i); toast(`Palette · ${p.name}`, 1200); });
-  palGrid.appendChild(btn);
-});
-
-const presetList = $('presetList');
-PRESETS.forEach((p, i) => {
-  const btn = document.createElement('button');
-  btn.className = 'preset-item' + (i === 0 ? ' active' : '');
-  btn.innerHTML = `<span class="p-key">${p.key}</span><span class="p-meta"><span>${p.name}</span><span class="p-sub">${p.sub}</span></span>`;
-  btn.addEventListener('click', () => {
-    state.tour = false; $('btnTour').classList.remove('active');
-    selectPreset(i);
-    $('presetWrap').classList.remove('open');
-  });
-  presetList.appendChild(btn);
-});
-
-/* Control Event Listeners */
-$('kpBtn').addEventListener('click', toggleCompareStorm);
-$('btnAudio').addEventListener('click', toggleAudio);
-$('btnShot').addEventListener('click', () => { state.capturePending = true; });
-$('btnFull').addEventListener('click', toggleFullscreen);
-$('btnHide').addEventListener('click', () => toggleHUD(true));
-$('btnPlay').addEventListener('click', togglePause);
-$('btnTour').addEventListener('click', toggleTour);
-$('btnStorm').addEventListener('click', triggerSubstorm);
-$('btnSubstormDrawer').addEventListener('click', triggerSubstorm);
-$('btnFlight').addEventListener('click', toggleFlight);
-$('btnReset').addEventListener('click', () => { resetCameraOffsets(); toast('Camera reset', 1200); });
-$('btnToggleExtras').addEventListener('click', toggleExtras);
-
-$('presetTrigger').addEventListener('click', e => {
-  e.stopPropagation();
-  const open = $('presetWrap').classList.toggle('open');
-  if (open) { $('settingsDrawer').classList.remove('open'); $('helpDrawer').classList.remove('open'); }
-});
-
-$('btnSettings').addEventListener('click', () => {
-  const open = !$('settingsDrawer').classList.contains('open');
-  closeAllDrawers();
-  if (open) { $('settingsDrawer').classList.add('open'); $('btnSettings').classList.add('active'); }
-});
-$('closeSettings').addEventListener('click', closeAllDrawers);
-
-$('btnHelp').addEventListener('click', () => {
-  const open = !$('helpDrawer').classList.contains('open');
-  closeAllDrawers();
-  if (open) { $('helpDrawer').classList.add('open'); $('btnHelp').classList.add('active'); }
-});
-$('closeHelp').addEventListener('click', closeAllDrawers);
-
-// Sliders
-const bindRange = (id, valId, fmt, fn) => {
-  const el = $(id);
-  el.addEventListener('input', () => {
-    const v = Number(el.value);
-    $(valId).textContent = fmt(v);
-    fn(v);
-  });
-};
-bindRange('rngContrast',    'valContrast',    v => `${Math.round(v * 100)}%`, v => state.contrast = v);
-bindRange('rngDepth',       'valDepth',       v => `${Math.round(v * 100)}%`, v => state.depth = v);
-bindRange('rngStars',       'valStars',       v => `${Math.round(v * 100)}%`, v => state.stars = v);
-bindRange('rngKp',          'valKp',          v => v.toFixed(1),              v => setKp(v));
-bindRange('rngCurtainAlt',  'valAltCurtain',  v => `${Math.round(v * 100)} km`, v => state.curtainAlt = v);
-bindRange('rngWaveSpeed',   'valWaveSpeed',   v => `${v.toFixed(2)}×`,        v => state.waveSpeed = v);
-bindRange('rngFlightSpeed', 'valFlightSpeed', v => `${v.toFixed(2)}×`,        v => state.flightSpeed = v);
-bindRange('rngTimeScale',   'valTimeScale',   v => `${v.toFixed(2)}×`,        v => state.timeScale = v);
-bindRange('rngExposure',    'valExposure',    v => `${v.toFixed(2)}×`,        v => state.exposure = v);
-bindRange('rngMist',        'valMist',        v => `${Math.round(v * 100)}%`, v => state.mist = v);
-bindRange('rngRipples',     'valRipples',     v => `${Math.round(v * 100)}%`, v => state.ripples = v);
-bindRange('rngBloom',       'valBloom',       v => `${v.toFixed(2)}×`,        v => state.bloom = v);
-bindRange('rngBlur',        'valBlur',        v => `${Math.round(v * 100)}%`, v => state.motionBlur = v);
-bindRange('rngRoll',        'valRoll',        v => `${Math.round(v)}°`,       v => state.rollOffset = v);
-$('chkMoon').addEventListener('change', e => state.moonOn = e.target.checked);
-
-// Segmented buttons
-document.querySelectorAll('#stormSeg .seg-btn').forEach(btn => {
-  btn.addEventListener('click', () => setKp(Number(btn.dataset.kp)));
-});
-document.querySelectorAll('#resSeg .seg-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    state.resMode = btn.dataset.res;
-    document.querySelectorAll('#resSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
-    ensureCanvasSize();
-    toast(`Resolution · ${btn.textContent}`, 1200);
-  });
-});
-document.querySelectorAll('#fpsCapSeg .seg-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    state.fpsCap = Number(btn.dataset.fps);
-    document.querySelectorAll('#fpsCapSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
-    toast(state.fpsCap ? `Target cap · ${state.fpsCap} FPS` : 'Display refresh rate', 1200);
-  });
-});
-
-/* Pointer & Touch Controls */
-let ptrMode = 'none';
-let lastX = 0, lastY = 0;
-let activePointers = new Map();
-let prevPinchDist = 0;
-
-function cancelTourOnInteract() {
-  if (state.tour) {
-    state.tour = false;
-    $('btnTour').classList.remove('active');
-    toast('Tour yielded to manual control', 1400);
-  }
-}
-
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener('dblclick', () => { if (state.hudHidden) toggleHUD(false); });
-
-canvas.addEventListener('pointerdown', e => {
-  $('presetWrap').classList.remove('open');
-  canvas.setPointerCapture(e.pointerId);
-  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (activePointers.size === 1) {
-    lastX = e.clientX; lastY = e.clientY;
-    ptrMode = (e.button === 2) ? 'roll' : (e.shiftKey ? 'pan' : 'look');
-    state.dragging = true;
-    canvas.classList.add('dragging');
-  } else if (activePointers.size === 2) {
-    const pts = [...activePointers.values()];
-    prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-    ptrMode = 'pinch';
-  }
-});
-
-canvas.addEventListener('pointermove', e => {
-  if (!activePointers.has(e.pointerId)) return;
-  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-  if (ptrMode === 'pinch' && activePointers.size >= 2) {
-    const pts = [...activePointers.values()];
-    const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
-    if (prevPinchDist > 5) {
-      cancelTourOnInteract();
-      const factor = dist / prevPinchDist;
-      state.targetUserZoom = Math.min(2.6, Math.max(0.58, state.targetUserZoom * factor));
-    }
-    prevPinchDist = dist;
-    return;
-  }
-
-  const dx = e.clientX - lastX;
-  const dy = e.clientY - lastY;
-  lastX = e.clientX; lastY = e.clientY;
-  if (Math.abs(dx) + Math.abs(dy) > 0) cancelTourOnInteract();
-
-  const sens = 0.0032 / Math.max(0.6, state.camZoom);
-  if (ptrMode === 'look') {
-    state.targetUserYaw   = Math.max(-1.6, Math.min(1.6, state.targetUserYaw - dx * sens));
-    state.targetUserPitch = Math.max(-0.62, Math.min(0.88, state.targetUserPitch + dy * sens));
-  } else if (ptrMode === 'roll') {
-    state.targetUserRoll = Math.max(-45, Math.min(45, state.targetUserRoll + dx * 0.18));
-  } else if (ptrMode === 'pan') {
-    state.targetUserLat = Math.max(-9.0, Math.min(9.0, state.targetUserLat - dx * 0.025));
-    state.targetUserAlt = Math.max(-4.5, Math.min(35.0, state.targetUserAlt + dy * 0.04));
-  }
-});
-
-const endPointer = e => {
-  activePointers.delete(e.pointerId);
-  if (activePointers.size === 0) {
-    ptrMode = 'none';
-    state.dragging = false;
-    canvas.classList.remove('dragging');
-  }
-};
-canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', endPointer);
-
-canvas.addEventListener('wheel', e => {
-  e.preventDefault();
-  cancelTourOnInteract();
-  const mult = Math.exp(-e.deltaY * 0.0012);
-  state.targetUserZoom = Math.min(2.6, Math.max(0.58, state.targetUserZoom * mult));
-}, { passive: false });
-
-/* Keyboard Shortcuts */
-window.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
-  const k = e.key.toLowerCase();
-  if (k === ' ') { e.preventDefault(); togglePause(); }
-  else if (k >= '1' && k <= '9') { state.tour = false; $('btnTour').classList.remove('active'); selectPreset(Number(k) - 1); }
-  else if (k === '0') { state.tour = false; $('btnTour').classList.remove('active'); selectPreset(9); }
-  else if (k === 't') toggleTour();
-  else if (k === 'e') triggerSubstorm();
-  else if (k === 'o') toggleFlight();
-  else if (k === 'k') toggleCompareStorm();
-  else if (k === 'r') { resetCameraOffsets(); toast('Camera reset', 1200); }
-  else if (k === 'v') toggleExtras();
-  else if (k === 'm') toggleAudio();
-  else if (k === 'p') state.capturePending = true;
-  else if (k === 'f') toggleFullscreen();
-  else if (k === 'h') toggleHUD();
-  else if (k === '?') $('btnHelp').click();
-  else if (k === 'escape') closeAllDrawers();
-  else if (k === 'arrowleft')  { cancelTourOnInteract(); state.targetUserYaw   += 0.05; }
-  else if (k === 'arrowright') { cancelTourOnInteract(); state.targetUserYaw   -= 0.05; }
-  else if (k === 'arrowup')    { cancelTourOnInteract(); state.targetUserPitch += 0.04; }
-  else if (k === 'arrowdown')  { cancelTourOnInteract(); state.targetUserPitch -= 0.04; }
-});
-
-window.addEventListener('resize', () => ensureCanvasSize());
-
-/* Close preset popover when clicking outside */
-document.addEventListener('click', e => {
-  if (!e.target.closest('#presetWrap')) $('presetWrap').classList.remove('open');
-});
-
-/* =========================================================================
-   7. CAMERA BASIS & MAIN RENDER LOOP
-   ========================================================================= */
-function buildCamBasis(yaw, pitch, rollRad) {
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const cy = Math.cos(yaw),   sy = Math.sin(yaw);
-  // Look down -Z when yaw=0, pitch=0
-  const fwd = [ -sy * cp, sp, -cy * cp ];
-  // Right = normalize(cross(fwd, worldUp))
-  let rx = fwd[1]*0 - fwd[2]*1; // -fwd.z
-  let ry = 0;
-  let rz = fwd[0]*1 - fwd[1]*0; // fwd.x
-  const rLen = Math.hypot(rx, ry, rz) || 1;
-  rx /= rLen; rz /= rLen;
-  // Up = cross(right, fwd)
-  let ux = ry*fwd[2] - rz*fwd[1];
-  let uy = rz*fwd[0] - rx*fwd[2];
-  let uz = rx*fwd[1] - ry*fwd[0];
-
-  // Apply camera roll around forward axis
-  const cr = Math.cos(rollRad), sr = Math.sin(rollRad);
-  const rRx = rx * cr + ux * sr, rRy = ry * cr + uy * sr, rRz = rz * cr + uz * sr;
-  const uRx = -rx * sr + ux * cr, uRy = -ry * sr + uy * cr, uRz = -rz * sr + uz * cr;
-
-  // Column-major mat3 for GLSL: (right, up, fwd)
-  return new Float32Array([
-    rRx, rRy, rRz,
-    uRx, uRy, uRz,
-    fwd[0], fwd[1], fwd[2]
-  ]);
-}
-
-function drawPass(prog, targetFbo, w, h) {
-  gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
-  gl.viewport(0, 0, w, h);
-  gl.useProgram(prog.program);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-}
-
-let lastNow = performance.now();
-let lastRenderTime = 0;
-let scaleCooldown = 0;
-
-function renderFrame(now) {
-  requestAnimationFrame(renderFrame);
-
-  // Frame-rate cap scheduler
-  if (state.fpsCap > 0) {
-    const minInterval = 1000.0 / state.fpsCap - 1.5;
-    if (now - lastRenderTime < minInterval) return;
-  }
-  const dtRaw = Math.min(0.1, (now - lastNow) * 0.001);
-  lastNow = now;
-  lastRenderTime = now;
-
-  // Auto-resolution scaler (gentle EMA hysteresis)
-  const frameMs = dtRaw * 1000.0;
-  state.emaMs = state.emaMs * 0.92 + frameMs * 0.08;
-  scaleCooldown -= dtRaw;
-  if (state.resMode === 'auto' && scaleCooldown <= 0) {
-    let changed = false;
-    if (state.emaMs > 28.0 && state.autoScale > 0.68) {
-      state.autoScale = Math.max(0.65, state.autoScale - 0.05);
-      changed = true;
-    } else if (state.emaMs < 15.5 && state.autoScale < Math.min(window.devicePixelRatio || 1, 1.45)) {
-      state.autoScale = Math.min(Math.min(window.devicePixelRatio || 1, 1.45), state.autoScale + 0.04);
-      changed = true;
-    }
-    if (changed) {
-      scaleCooldown = 0.75;
-      ensureCanvasSize();
-    }
-  }
-
-  // FPS display update
-  state.fpsFrames++;
-  state.fpsAccum += dtRaw;
-  if (state.fpsAccum >= 0.45) {
-    const fps = Math.round(state.fpsFrames / state.fpsAccum);
-    state.fpsDisplay = fps;
-    state.fpsFrames = 0; state.fpsAccum = 0;
-    $('fpsVal').textContent = `${fps} FPS`;
-    const dot = $('fpsDot');
-    dot.className = 'fps-dot' + (fps >= 48 ? '' : fps >= 28 ? ' warn' : ' low');
-  }
-
-  // Advance simulation
-  const dtSim = state.paused ? 0.0 : dtRaw * state.timeScale;
-  state.simTime += dtSim;
-
-  // Substorm surge envelope (fast rise, dramatic plateau, velvety decay)
-  if (state.substormPhase > 0 && !state.paused) {
-    state.substormPhase = Math.max(0, state.substormPhase - dtRaw);
-    const u = 1.0 - state.substormPhase / 14.0;
-    state.substormStrength = u < 0.14 ? (u / 0.14) : Math.pow(1.0 - (u - 0.14) / 0.86, 1.6);
-    if (state.substormPhase <= 0) {
-      state.substormStrength = 0;
-      $('btnStorm').classList.remove('storm-active');
-      $('kpBtn').classList.toggle('storm', state.kp >= 7.5);
-    }
-  }
-
-  // Cinematic Tour preset cycling
-  if (state.tour && !state.paused) {
-    state.tourTimer += dtRaw;
-    if (state.tourTimer >= 16.0) {
-      state.tourTimer = 0;
-      selectPreset(state.presetIndex + 1, false);
-    }
-  }
-
-  // Smoothly interpolate camera toward active preset
-  const p = PRESETS[state.presetIndex];
-  const k = 1.0 - Math.exp(-dtRaw * 3.0);
-  const kFast = 1.0 - Math.exp(-dtRaw * 9.0);
-  state.camAlt   += (p.alt   - state.camAlt)   * k;
-  state.camLat   += (p.lat   - state.camLat)   * k;
-  state.camPitch += (p.pitch - state.camPitch) * k;
-  state.camYaw   += (p.yaw   - state.camYaw)   * k;
-  state.camRoll  += (p.roll  - state.camRoll)  * k;
-  state.camZoom  += (p.zoom  - state.camZoom)  * k;
-  state.camSpeed += (p.speed - state.camSpeed) * k;
-
-  state.userYaw   += (state.targetUserYaw   - state.userYaw)   * kFast;
-  state.userPitch += (state.targetUserPitch - state.userPitch) * kFast;
-  state.userRoll  += (state.targetUserRoll  - state.userRoll)  * kFast;
-  state.userLat   += (state.targetUserLat   - state.userLat)   * kFast;
-  state.userAlt   += (state.targetUserAlt   - state.userAlt)   * kFast;
-  state.userZoom  += (state.targetUserZoom  - state.userZoom)  * kFast;
-
-  // Seamless endless flight along winding fjord channel
-  if (state.flight && !state.paused) {
-    state.worldZ -= state.camSpeed * state.flightSpeed * dtRaw;
-    if (state.worldZ < 0) state.worldZ += PERIOD;
-    if (state.worldZ >= PERIOD) state.worldZ -= PERIOD;
-  }
-
-  const cx = channelX(state.worldZ);
-  const dx = channelDX(state.worldZ);
-  const tangentYaw = Math.atan(dx); // natural heading following fjord curve
-  const bankRoll = -dx * 24.0;      // subtle banking glide into bends
-
-  const sway = Math.sin(state.simTime * 0.28) * 0.45;
-  const bob  = Math.sin(state.simTime * 0.42) * 0.22;
-
-  const finalAlt   = Math.max(1.15, state.camAlt + state.userAlt + bob);
-  const finalX     = cx + state.camLat + state.userLat + sway;
-  const finalYaw   = tangentYaw + state.camYaw + state.userYaw;
-  const finalPitch = Math.max(-0.65, Math.min(1.02, state.camPitch + state.userPitch));
-  const finalRoll  = (state.camRoll + state.rollOffset + state.userRoll + bankRoll * 0.35) * (Math.PI / 180.0);
-  const finalZoom  = Math.max(0.55, Math.min(2.8, state.camZoom * state.userZoom));
-  const tanHalfFov = Math.tan(Math.PI * 0.20) / finalZoom;
-
-  const camMat = buildCamBasis(finalYaw, finalPitch, finalRoll);
-  const pal = PALETTES[state.paletteIndex];
-  const kpNorm = (state.kp - 1.0) / 8.0;
-  const budgets = getQualityBudgets();
-
-  // Update telemetry every few frames (keeps DOM silky)
-  if ((state.frameCount & 3) === 0) {
-    $('telAlt').textContent = `${finalAlt.toFixed(1)} m`;
-    $('telPitch').textContent = `${finalPitch >= 0 ? '+' : ''}${(finalPitch * 57.2958).toFixed(1)}°`;
-    $('telZoom').textContent = `${finalZoom.toFixed(2)}×`;
-  }
-
-  audio.update(finalAlt, kpNorm, state.substormStrength, state.simTime);
-
-  /* ---- PASS 1: SCENE RAYMARCH -> fboScene ---- */
-  const uS = progScene.uniforms;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fb);
-  gl.viewport(0, 0, rtW, rtH);
-  gl.useProgram(progScene.program);
-  gl.uniform2f(uS.uRes, rtW, rtH);
-  gl.uniform1f(uS.uTime, state.simTime);
-  gl.uniform1f(uS.uFlightZ, state.worldZ);
-  gl.uniform3f(uS.uCamPos, finalX, finalAlt, state.worldZ);
-  gl.uniformMatrix3fv(uS.uCamMat, false, camMat);
-  gl.uniform1f(uS.uTanHalfFov, tanHalfFov);
-  gl.uniform1f(uS.uFramePhase, (state.frameCount % 64) * 0.6180339);
-
-  gl.uniform1i(uS.uTerrainSteps, budgets.terrain);
-  gl.uniform1i(uS.uAuroraSteps, budgets.aurora);
-  gl.uniform1i(uS.uReflSteps, budgets.refl);
-  gl.uniform1f(uS.uExtrasOn, state.extrasOn ? 1.0 : 0.0);
-  gl.uniform1f(uS.uMoonOn, state.moonOn ? 1.0 : 0.0);
-  gl.uniform1f(uS.uIsLDR, useHDR ? 0.0 : 1.0);
-
-  gl.uniform3fv(uS.uPalLow, pal.low);
-  gl.uniform3fv(uS.uPalMid, pal.mid);
-  gl.uniform3fv(uS.uPalHigh, pal.high);
-  gl.uniform3fv(uS.uPalCap, pal.cap);
-  gl.uniform3fv(uS.uSkyTop, pal.skyTop);
-  gl.uniform3fv(uS.uSkyHor, pal.skyHor);
-  gl.uniform3fv(uS.uFogTint, pal.fogTint);
-
-  gl.uniform1f(uS.uKp, kpNorm);
-  gl.uniform1f(uS.uSubstorm, state.substormStrength);
-  gl.uniform1f(uS.uContrast, state.contrast);
-  gl.uniform1f(uS.uDepth, state.depth);
-  gl.uniform1f(uS.uStars, state.stars);
-  gl.uniform1f(uS.uCurtainAlt, state.curtainAlt);
-  gl.uniform1f(uS.uWaveSpeed, state.waveSpeed);
-  gl.uniform1f(uS.uMist, state.mist);
-  gl.uniform1f(uS.uRipples, state.ripples);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-  /* ---- PASS 2: TEMPORAL ACCUMULATION / MOTION BLUR ---- */
-  const prevFbo = accumToggle ? fboAccumA : fboAccumB;
-  const dstFbo  = accumToggle ? fboAccumB : fboAccumA;
-  const uT = progTemporal.uniforms;
-  gl.useProgram(progTemporal.program);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prevFbo.tex);
-  gl.uniform1i(uT.uCurr, 0);
-  gl.uniform1i(uT.uPrev, 1);
-  // Dampen motion blur while dragging so orbiting feels razor sharp
-  const effBlur = state.dragging ? state.motionBlur * 0.18 : state.motionBlur;
-  gl.uniform1f(uT.uBlend, state.paused ? 0.0 : effBlur);
-  gl.uniform1f(uT.uReset, state.resetHistory ? 1.0 : 0.0);
-  drawPass(progTemporal, dstFbo.fb, rtW, rtH);
-  accumToggle = !accumToggle;
-  state.resetHistory = false;
-
-  /* ---- PASS 3: BLOOM DOWNSAMPLE PYRAMID (4 LEVELS) ---- */
-  const uBD = progBloomDown.uniforms;
-  gl.useProgram(progBloomDown.program);
-  let srcTex = dstFbo.tex;
-  let srcW = rtW, srcH = rtH;
-  for (let i = 0; i < bloomDown.length; i++) {
-    const rt = bloomDown[i];
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
-    gl.uniform1i(uBD.uTex, 0);
-    gl.uniform2f(uBD.uTexel, 1.0 / srcW, 1.0 / srcH);
-    gl.uniform1f(uBD.uThreshold, 0.80);
-    gl.uniform1i(uBD.uFirst, i === 0 ? 1 : 0);
-    drawPass(progBloomDown, rt.fb, rt.w, rt.h);
-    srcTex = rt.tex; srcW = rt.w; srcH = rt.h;
-  }
-
-  /* ---- PASS 4: BLOOM UPSAMPLE PYRAMID ---- */
-  const uBU = progBloomUp.uniforms;
-  gl.useProgram(progBloomUp.program);
-  let lowRT = bloomDown[3];
-  for (let i = 0; i < 3; i++) {
-    const highRT = bloomDown[2 - i];
-    const outRT = bloomUp[i];
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lowRT.tex);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, highRT.tex);
-    gl.uniform1i(uBU.uLow, 0);
-    gl.uniform1i(uBU.uHigh, 1);
-    gl.uniform2f(uBU.uTexel, 1.0 / lowRT.w, 1.0 / lowRT.h);
-    gl.uniform1f(uBU.uWeight, 0.85);
-    drawPass(progBloomUp, outRT.fb, outRT.w, outRT.h);
-    lowRT = outRT;
-  }
-
-  /* ---- PASS 5: FINAL ACES COMPOSITE TO SCREEN ---- */
-  const uC = progComposite.uniforms;
-  gl.useProgram(progComposite.program);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dstFbo.tex);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lowRT.tex);
-  gl.uniform1i(uC.uScene, 0);
-  gl.uniform1i(uC.uBloom, 1);
-  gl.uniform1f(uC.uExposure, state.exposure);
-  gl.uniform1f(uC.uBloomStrength, state.bloom * 0.30);
-  gl.uniform1f(uC.uIsLDR, useHDR ? 0.0 : 1.0);
-  gl.uniform2f(uC.uRes, canvas.width, canvas.height);
-  gl.uniform1f(uC.uSubstorm, state.substormStrength);
-  drawPass(progComposite, null, canvas.width, canvas.height);
-
-  // Synchronous clean PNG capture right after composite draw
-  if (state.capturePending) {
-    state.capturePending = false;
+  function sendCmd(action, payload = {}) {
+    if (!stageFrame || !stageFrame.contentWindow) return;
     try {
-      const a = document.createElement('a');
-      a.download = `borealis-${PRESETS[state.presetIndex].id || PRESETS[state.presetIndex].idx}-${Date.now()}.png`;
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-      toast('Saved high-res PNG snapshot', 1600);
-    } catch (err) {
-      toast('Snapshot failed', 1500);
-    }
+      stageFrame.contentWindow.postMessage({
+        ns: 'hdengine',
+        type: 'cmd',
+        id: cmdSeq++,
+        action,
+        payload
+      }, '*');
+    } catch (_) {}
   }
 
-  state.frameCount++;
-}
+  function setLiveStatus(mode, text) {
+    liveDot.className = 'live-dot' + (mode === 'ok' ? ' ok' : mode === 'off' ? ' off' : '');
+    liveText.textContent = text;
+  }
 
-/* Boot */
-applyPalette(0);
-setKp(6.4);
-ensureCanvasSize();
-requestAnimationFrame(renderFrame);
+  function getPreviewScale() {
+    return window.innerWidth <= 760 ? 0.65 : 0.85;
+  }
+
+  function updateHeroCopy() {
+    if (!activeWorld) return;
+    heroEyebrow.textContent = activeWorld.era || activeWorld.pipeline;
+    heroTitle.textContent = activeWorld.title;
+    heroSub.textContent = activeWorld.subtitle;
+    const raw = fmtKB(activeWorld.stats && activeWorld.stats.rawBytes);
+    const gz = fmtKB(activeWorld.stats && activeWorld.stats.gzipBytes);
+    heroSpec.textContent = `${activeWorld.pipeline} · ${raw} raw / ${gz} gzip · ${activeWorld.presetCount || 0} views`;
+    const launchQuery = activePaletteId ? `?palette=${encodeURIComponent(activePaletteId)}` : '';
+    heroLaunchBtn.href = `${activeWorld.path}${launchQuery}`;
+
+    const pal = (activeWorld.palettes || []).find((p) => p.id === activePaletteId) || (activeWorld.palettes || [])[0];
+    setStageAccent((pal && pal.accentCSS) || activeWorld.accentCSS);
+
+    document.querySelectorAll('.world-card').forEach((c) => {
+      c.classList.toggle('is-stage', c.dataset.worldId === activeWorld.id);
+    });
+  }
+
+  function renderDirectorBar() {
+    if (!activeWorld) return;
+    // Worlds
+    dirWorlds.innerHTML = '';
+    flagships.forEach((w, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'dir-world-btn' + (w.id === activeWorld.id ? ' active' : '');
+      const num = document.createElement('span');
+      num.className = 'dir-num';
+      num.textContent = String(idx + 1).padStart(2, '0');
+      btn.appendChild(num);
+      btn.appendChild(document.createTextNode(w.shortTitle || w.title));
+      btn.addEventListener('click', () => loadStageWorld(w.id, w.defaultPalette));
+      dirWorlds.appendChild(btn);
+    });
+
+    // Palettes (show up to 6 on mobile cleanly, all on desktop)
+    dirPalettes.innerHTML = '';
+    const pals = activeWorld.palettes || [];
+    const maxPals = window.innerWidth <= 760 ? Math.min(5, pals.length) : pals.length;
+    pals.slice(0, maxPals).forEach((pal) => {
+      const b = document.createElement('button');
+      b.className = 'dir-pal-dot' + (pal.id === activePaletteId ? ' active' : '');
+      b.style.background = pal.swatch;
+      b.title = `Palette: ${pal.name}`;
+      b.setAttribute('aria-label', `Switch palette to ${pal.name}`);
+      b.addEventListener('click', () => {
+        activePaletteId = pal.id;
+        sendCmd('setPalette', { value: pal.id, silent: true });
+        dirPalettes.querySelectorAll('.dir-pal-dot').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        updateHeroCopy();
+      });
+      dirPalettes.appendChild(b);
+    });
+
+    // Preset label
+    const presets = activeWorld.presets || [];
+    const pr = presets[activePresetIdx] || presets[0];
+    if (pr) dirPresetLbl.textContent = `${pr.idx} · ${pr.name}`;
+
+    // Signature event label
+    const evs = activeWorld.events || [];
+    const ev = evs[eventCycle % Math.max(1, evs.length)];
+    dirEventLbl.textContent = ev ? ev.label : 'Event';
+    dirEventBtn.style.display = evs.length ? '' : 'none';
+  }
+
+  function loadStageWorld(worldId, paletteOverride) {
+    const next = flagships.find((w) => w.id === worldId);
+    if (!next) return;
+    activeWorld = next;
+    activePaletteId = paletteOverride || next.defaultPalette || (next.palettes && next.palettes[0] && next.palettes[0].id);
+    const presets = next.presets || [];
+    const defKey = String(next.defaultPreset || '1');
+    activePresetIdx = Math.max(0, presets.findIndex((p) => p.key === defKey));
+    captionShown = false;
+    dirCaptionBtn.classList.remove('active');
+    stageReady = false;
+
+    stageFrame.classList.remove('ready');
+    $('stageFallback').classList.remove('show');
+    setLiveStatus('boot', `LOADING ${(next.shortTitle || next.title).toUpperCase()}`);
+    updateHeroCopy();
+    renderDirectorBar();
+
+    if (loadTimeout) clearTimeout(loadTimeout);
+    const params = new URLSearchParams({
+      embed: '1',
+      hud: '0',
+      audio: '0',
+      scale: String(getPreviewScale())
+    });
+    if (activePaletteId) params.set('palette', activePaletteId);
+    if (next.defaultPreset) params.set('preset', String(next.defaultPreset));
+
+    // Cleanly reset frame src before loading next world so only 1 WebGL context exists
+    stageFrame.src = 'about:blank';
+    requestAnimationFrame(() => {
+      stageFrame.src = `${next.path}?${params.toString()}`;
+    });
+
+    loadTimeout = setTimeout(() => {
+      if (!stageReady) {
+        setLiveStatus('off', 'WEBGL SLOW / FALLBACK');
+      }
+    }, 18000);
+  }
+
+  function syncPauseState() {
+    if (!stageReady) return;
+    const shouldPause = document.hidden || !stageInView;
+    sendCmd('setParam', { key: 'paused', value: shouldPause });
+    if (shouldPause) setLiveStatus('boot', 'STAGE PAUSED');
+    else sendCmd('getState');
+  }
+
+  window.addEventListener('message', (e) => {
+    const msg = e && e.data;
+    if (!msg || msg.ns !== 'hdengine') return;
+    if (e.source !== stageFrame.contentWindow) return;
+
+    if (msg.type === 'event' && msg.topic === 'ready') {
+      stageReady = true;
+      if (loadTimeout) { clearTimeout(loadTimeout); loadTimeout = null; }
+      stageFrame.classList.add('ready');
+      const hdr = msg.payload && msg.payload.useHDR ? 'HDR' : 'LDR';
+      setLiveStatus('ok', `LIVE · ${hdr}`);
+      syncPauseState();
+      if (fpsPollTimer) clearInterval(fpsPollTimer);
+      fpsPollTimer = setInterval(() => {
+        if (stageReady && stageInView && !document.hidden) sendCmd('getState');
+      }, 1500);
+    } else if (msg.type === 'reply' && msg.ok && msg.data && typeof msg.data.fps === 'number') {
+      if (stageInView && !document.hidden) {
+        const mode = msg.data.useHDR ? 'HDR' : 'LDR';
+        const fps = msg.data.fps > 0 ? `${msg.data.fps} FPS` : '-- FPS';
+        setLiveStatus('ok', `LIVE · ${fps} · ${mode}`);
+      }
+    }
+  });
+
+  // Preset steppers
+  function stepPreset(delta) {
+    if (!activeWorld) return;
+    const presets = activeWorld.presets || [];
+    if (!presets.length) return;
+    activePresetIdx = (activePresetIdx + delta + presets.length) % presets.length;
+    const pr = presets[activePresetIdx];
+    dirPresetLbl.textContent = `${pr.idx} · ${pr.name}`;
+    sendCmd('setPreset', { value: pr.key, silent: true });
+  }
+  $('dirPrevPreset').addEventListener('click', () => stepPreset(-1));
+  $('dirNextPreset').addEventListener('click', () => stepPreset(1));
+
+  // Signature event trigger
+  dirEventBtn.addEventListener('click', () => {
+    if (!activeWorld || !(activeWorld.events || []).length) return;
+    const evs = activeWorld.events;
+    const ev = evs[eventCycle % evs.length];
+    eventCycle++;
+    sendCmd('trigger', { eventId: ev.id, silent: true, noCaption: false });
+    const nextEv = evs[eventCycle % evs.length];
+    dirEventLbl.textContent = nextEv.label;
+    showToast(`Triggered: ${ev.label}`);
+  });
+
+  // Caption demo
+  dirCaptionBtn.addEventListener('click', () => {
+    if (!activeWorld) return;
+    captionShown = !captionShown;
+    dirCaptionBtn.classList.toggle('active', captionShown);
+    if (captionShown && activeWorld.sampleCaption) {
+      stageSection.classList.add('gazing');
+      dirGazeBtn.classList.add('active');
+      dirGazeBtn.textContent = 'UI';
+      sendCmd('setCaption', {
+        text: activeWorld.sampleCaption.text,
+        sub: activeWorld.sampleCaption.sub,
+        durationMs: 0
+      });
+      showToast('Caption pushed via HDEngine.setCaption()');
+    } else {
+      sendCmd('clearCaption');
+      stageSection.classList.remove('gazing');
+      dirGazeBtn.classList.remove('active');
+      dirGazeBtn.textContent = 'Gaze';
+    }
+  });
+
+  // Gaze mode (hide hero copy)
+  dirGazeBtn.addEventListener('click', () => {
+    const on = stageSection.classList.toggle('gazing');
+    dirGazeBtn.classList.toggle('active', on);
+    dirGazeBtn.textContent = on ? 'UI' : 'Gaze';
+  });
+
+  // Render footprint summary
+  function renderFootprint() {
+    const t = catalog.flagshipTotals || {};
+    const strip = $('footprintStrip');
+    strip.innerHTML = '';
+    [
+      { val: fmtKB(t.rawBytes), lbl: 'All 3 Raw' },
+      { val: fmtKB(t.gzipBytes), lbl: 'All 3 Gzip' },
+      { val: fmtKB(t.brotliBytes), lbl: 'All 3 Brotli' }
+    ].forEach((item) => {
+      const d = document.createElement('div');
+      d.className = 'fp-item';
+      const v = document.createElement('span');
+      v.className = 'fp-val';
+      v.textContent = item.val;
+      const l = document.createElement('span');
+      l.className = 'fp-lbl';
+      l.textContent = item.lbl;
+      d.appendChild(v); d.appendChild(l);
+      strip.appendChild(d);
+    });
+  }
+
+  function copyText(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+    } else {
+      fallbackCopy(text, okMsg);
+    }
+  }
+  function fallbackCopy(text, okMsg) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); showToast(okMsg); } catch (_) { showToast('Copy blocked'); }
+    ta.remove();
+  }
+
+  // Render flagship gallery cards
+  function renderFlagships() {
+    const grid = $('flagshipGrid');
+    grid.innerHTML = '';
+    flagships.forEach((w) => {
+      const card = document.createElement('article');
+      card.className = 'world-card' + (activeWorld && activeWorld.id === w.id ? ' is-stage' : '');
+      card.dataset.worldId = w.id;
+
+      const banner = document.createElement('div');
+      banner.className = 'card-banner';
+      const defPal = (w.palettes || []).find((p) => p.id === w.defaultPalette) || (w.palettes || [])[0];
+      banner.style.background = (defPal && defPal.swatch) || w.accentCSS;
+      card.appendChild(banner);
+
+      const body = document.createElement('div');
+      body.className = 'card-body';
+
+      const top = document.createElement('div');
+      top.className = 'card-top';
+      const mw = document.createElement('div');
+      mw.className = 'card-mark-wrap';
+      const mk = document.createElement('div');
+      mk.className = 'card-mark';
+      mk.innerHTML = w.svgMark || '';
+      const titles = document.createElement('div');
+      const era = document.createElement('div');
+      era.className = 'card-era';
+      era.textContent = w.era || '';
+      const tt = document.createElement('h3');
+      tt.className = 'card-title';
+      tt.textContent = w.title;
+      const sub = document.createElement('div');
+      sub.className = 'card-sub';
+      sub.textContent = w.subtitle;
+      titles.appendChild(era); titles.appendChild(tt); titles.appendChild(sub);
+      mw.appendChild(mk); mw.appendChild(titles);
+
+      const sz = document.createElement('div');
+      sz.className = 'size-pill';
+      sz.textContent = fmtKB(w.stats && w.stats.rawBytes);
+      const gz = document.createElement('small');
+      gz.textContent = `${fmtKB(w.stats && w.stats.gzipBytes)} gz`;
+      sz.appendChild(gz);
+      top.appendChild(mw); top.appendChild(sz);
+      body.appendChild(top);
+
+      const pipe = document.createElement('div');
+      pipe.className = 'pipeline-badge';
+      pipe.textContent = w.pipeline;
+      body.appendChild(pipe);
+
+      const desc = document.createElement('p');
+      desc.className = 'card-desc';
+      desc.textContent = w.description;
+      body.appendChild(desc);
+
+      if (w.highlights && w.highlights.length) {
+        const ul = document.createElement('ul');
+        ul.className = 'card-highlights';
+        w.highlights.forEach((h) => {
+          const li = document.createElement('li');
+          li.textContent = h;
+          ul.appendChild(li);
+        });
+        body.appendChild(ul);
+      }
+
+      const palRow = document.createElement('div');
+      palRow.className = 'card-palettes';
+      const launchLink = document.createElement('a');
+      selectedCardPal.set(w.id, w.defaultPalette);
+      (w.palettes || []).forEach((p) => {
+        const dot = document.createElement('button');
+        dot.className = 'pal-chip' + (p.id === w.defaultPalette ? ' active' : '');
+        dot.style.background = p.swatch;
+        dot.title = `${p.name} (click to preview)`;
+        dot.setAttribute('aria-label', `${w.title} palette ${p.name}`);
+        dot.addEventListener('click', () => {
+          selectedCardPal.set(w.id, p.id);
+          palRow.querySelectorAll('.pal-chip').forEach((x) => x.classList.remove('active'));
+          dot.classList.add('active');
+          banner.style.background = p.swatch;
+          launchLink.href = `${w.path}?palette=${encodeURIComponent(p.id)}`;
+          if (activeWorld && activeWorld.id === w.id) {
+            activePaletteId = p.id;
+            sendCmd('setPalette', { value: p.id, silent: true });
+            updateHeroCopy();
+            renderDirectorBar();
+          }
+        });
+        palRow.appendChild(dot);
+      });
+      body.appendChild(palRow);
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      launchLink.className = 'c-btn primary';
+      launchLink.href = `${w.path}?palette=${encodeURIComponent(w.defaultPalette)}`;
+      launchLink.innerHTML = '<span>Launch</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
+
+      const previewBtn = document.createElement('button');
+      previewBtn.className = 'c-btn';
+      previewBtn.textContent = 'Preview Stage';
+      previewBtn.addEventListener('click', () => {
+        const palId = selectedCardPal.get(w.id) || w.defaultPalette;
+        loadStageWorld(w.id, palId);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      const dlLink = document.createElement('a');
+      dlLink.className = 'c-btn';
+      dlLink.href = w.path;
+      dlLink.download = w.downloadName || `${w.id}.html`;
+      dlLink.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Download</span>';
+
+      const embedBtn = document.createElement('button');
+      embedBtn.className = 'c-btn';
+      embedBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>Copy Embed</span>';
+      embedBtn.addEventListener('click', () => {
+        const base = (catalog.pagesUrl || '').replace(/\/?$/, '/');
+        const palId = selectedCardPal.get(w.id) || w.defaultPalette;
+        const embedSrc = `${base}${w.path}?embed=1&hud=0&palette=${palId}`;
+        const openTag = '<' + 'iframe';
+        const closeTag = '</' + 'iframe>';
+        const snippet = `${openTag} src="${embedSrc}" width="960" height="540" style="border:0;border-radius:12px" allow="fullscreen; autoplay" loading="lazy">${closeTag}`;
+        copyText(snippet, `Copied ${w.shortTitle || w.title} embed snippet`);
+      });
+
+      actions.appendChild(launchLink);
+      actions.appendChild(previewBtn);
+      actions.appendChild(dlLink);
+      actions.appendChild(embedBtn);
+      body.appendChild(actions);
+
+      card.appendChild(body);
+      grid.appendChild(card);
+    });
+  }
+
+  // Render Story Mode banner (reacts automatically to catalog.storyMode.enabled!)
+  function renderStoryCard() {
+    const sm = catalog.storyMode || {};
+    const card = $('storyCard');
+    card.className = 'story-card' + (sm.enabled ? ' enabled' : '');
+    if (sm.enabled && sm.href) {
+      heroStoryBtn.style.display = 'inline-flex';
+      heroStoryBtn.href = sm.href;
+    }
+
+    const left = document.createElement('div');
+    const st = document.createElement('div');
+    st.className = 'story-status' + (sm.enabled ? ' live' : '');
+    st.textContent = sm.enabled ? 'PLAYABLE NOW · INTERACTIVE CHRONICLE' : 'NEXT CHAPTER · FEAT/STORY-MODE';
+    const h2 = document.createElement('h2');
+    h2.textContent = (sm.title || 'The Long Meridian').toUpperCase();
+    const sub = document.createElement('div');
+    sub.className = 'story-subtitle';
+    sub.textContent = sm.subtitle || 'A Chronicle in Three Epochs';
+    const p = document.createElement('p');
+    p.className = 'story-desc';
+    p.textContent = sm.description || '';
+
+    const cta = document.createElement('div');
+    cta.className = 'story-cta-row';
+    if (sm.enabled) {
+      const a = document.createElement('a');
+      a.className = 'btn-primary';
+      a.href = sm.href || 'story.html';
+      a.innerHTML = '<span>Begin the Chronicle</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+      cta.appendChild(a);
+    } else {
+      const badge = document.createElement('span');
+      badge.className = 'btn-ghost';
+      badge.style.cursor = 'default';
+      badge.textContent = 'Coming in Story Branch';
+      cta.appendChild(badge);
+    }
+    const spanNote = document.createElement('span');
+    spanNote.className = 'story-span-note';
+    const storySize = sm.stats && sm.stats.exists ? ` · ${fmtKB(sm.stats.gzipBytes)} gz engine + prose` : '';
+    spanNote.textContent = `${sm.span || '2049 CE → 412,000 AG'}${storySize}`;
+    cta.appendChild(spanNote);
+
+    left.appendChild(st); left.appendChild(h2); left.appendChild(sub); left.appendChild(p); left.appendChild(cta);
+
+    const tl = document.createElement('div');
+    tl.className = 'epoch-timeline';
+    [
+      { date: 'EPOCH I · 2049 CE', name: 'The Rain Meridian', world: 'Blade Runner 2049 · noir memory smuggling' },
+      { date: 'EPOCH II · 10,191 AG', name: 'The Ochre Hegemony', world: 'Ochre Citadel · imperial calculus & desert storm' },
+      { date: 'EPOCH III · 412,000 AG', name: 'The Horizon Vault', world: 'Event Horizon · deep-time Kerr singularity' }
+    ].forEach((ep) => {
+      const item = document.createElement('div');
+      item.className = 'epoch-item';
+      const d = document.createElement('div'); d.className = 'epoch-date'; d.textContent = ep.date;
+      const n = document.createElement('div'); n.className = 'epoch-name'; n.textContent = ep.name;
+      const w = document.createElement('div'); w.className = 'epoch-world'; w.textContent = ep.world;
+      item.appendChild(d); item.appendChild(n); item.appendChild(w);
+      tl.appendChild(item);
+    });
+
+    card.innerHTML = '';
+    card.appendChild(left);
+    card.appendChild(tl);
+  }
+
+  function renderArchive() {
+    const grid = $('archiveGrid');
+    grid.innerHTML = '';
+    archives.forEach((w) => {
+      const card = document.createElement('article');
+      card.className = 'archive-card';
+
+      const info = document.createElement('div');
+      info.className = 'archive-info';
+      const hd = document.createElement('div');
+      hd.className = 'archive-head';
+      const iconWrap = document.createElement('span');
+      iconWrap.innerHTML = w.svgMark || '';
+      const t = document.createElement('h3');
+      t.className = 'archive-title';
+      t.textContent = w.title;
+      hd.appendChild(iconWrap); hd.appendChild(t);
+
+      const d = document.createElement('p');
+      d.className = 'archive-desc';
+      d.textContent = w.description;
+      const m = document.createElement('div');
+      m.className = 'archive-meta';
+      m.textContent = `${w.era} · ${fmtKB(w.stats && w.stats.rawBytes)} raw / ${fmtKB(w.stats && w.stats.gzipBytes)} gz`;
+
+      info.appendChild(hd); info.appendChild(d); info.appendChild(m);
+
+      const acts = document.createElement('div');
+      acts.className = 'archive-actions';
+      const launch = document.createElement('a');
+      launch.className = 'c-btn primary';
+      launch.href = w.path;
+      launch.textContent = 'Launch';
+      const dl = document.createElement('a');
+      dl.className = 'c-btn';
+      dl.href = w.path;
+      dl.download = w.downloadName || `${w.id}.html`;
+      dl.textContent = 'Download';
+      acts.appendChild(launch); acts.appendChild(dl);
+
+      card.appendChild(info); card.appendChild(acts);
+      grid.appendChild(card);
+    });
+  }
+
+  // Copy buttons in API section
+  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const el = $(btn.dataset.copyTarget);
+      if (el) copyText(el.innerText.trim(), 'Snippet copied to clipboard');
+    });
+  });
+
+  // Repo links & footer stamp
+  if (catalog.repoUrl) {
+    $('navRepoLink').href = catalog.repoUrl;
+    $('footerRepoLink').href = catalog.repoUrl;
+  }
+  $('footerStamp').textContent = catalog.builtAt ? `Catalog built ${catalog.builtAt}` : '';
+
+  // Sticky nav & IntersectionObserver stage pause hygiene
+  window.addEventListener('scroll', () => {
+    $('siteNav').classList.toggle('scrolled', window.scrollY > 36);
+  }, { passive: true });
+
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        stageInView = en.isIntersecting && en.intersectionRatio > 0.08;
+        syncPauseState();
+      });
+    }, { threshold: [0, 0.08, 0.25] });
+    io.observe(stageSection);
+  }
+  document.addEventListener('visibilitychange', syncPauseState);
+  window.addEventListener('resize', () => renderDirectorBar());
+
+  // Boot UI & load initial live stage
+  renderFootprint();
+  renderFlagships();
+  renderStoryCard();
+  renderArchive();
+  if (activeWorld) loadStageWorld(activeWorld.id, activeWorld.defaultPalette);
 })();
+
 </script>
 </body>
 </html>

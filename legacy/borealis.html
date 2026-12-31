@@ -1,0 +1,3070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>BOREALIS • Endless Aurora & Obsidian Fjord</title>
+<meta name="description" content="Real-time WebGL 2 volumetric aurora borealis and endless obsidian fjord with procedural Web Audio. Single self-contained HTML file, zero dependencies.">
+<style>
+  :root {
+    --bg: #03060a;
+    --glass: rgba(8, 12, 18, 0.56);
+    --glass-strong: rgba(8, 13, 20, 0.84);
+    --glass-hover: rgba(20, 30, 42, 0.72);
+    --border: rgba(210, 235, 240, 0.14);
+    --border-bright: rgba(160, 255, 215, 0.34);
+    --text: #eef6f4;
+    --text-dim: rgba(214, 230, 228, 0.62);
+    --text-faint: rgba(190, 212, 212, 0.42);
+    --accent: #52f2b0;
+    --accent-soft: rgba(82, 242, 176, 0.16);
+    --accent-warm: #ff6ea8;
+    --cream: #eef6f2;
+    --radius-pill: 999px;
+    --radius-panel: 18px;
+    --blur: blur(18px) saturate(140%);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.4;
+    user-select: none;
+    -webkit-user-select: none;
+    overscroll-behavior: none;
+  }
+
+  #glCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  #glCanvas.dragging { cursor: grabbing; }
+
+  /* Subtle vignette overlay only when needed for HUD legibility */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 10;
+  }
+  #hud.hidden {
+    opacity: 0;
+    pointer-events: none !important;
+  }
+  #hud.hidden * { pointer-events: none !important; }
+
+  .interactive { pointer-events: auto; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 14px;
+    background: var(--glass);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--text);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
+  }
+  button.pill, .icon-btn, .preset-item, .seg-btn {
+    cursor: pointer;
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+  button.pill:hover {
+    background: var(--glass-hover);
+    border-color: var(--border-bright);
+  }
+  button.pill:active { transform: scale(0.97); }
+
+  /* Top Bar */
+  .hud-top {
+    position: absolute;
+    top: max(18px, env(safe-area-inset-top));
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px 4px 6px;
+    height: 36px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, rgba(6, 10, 16, 0.56), rgba(6, 10, 16, 0.18));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .brand-mark svg { width: 24px; height: 24px; flex-shrink: 0; }
+  .brand-word {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.28em;
+    color: var(--text);
+    text-transform: uppercase;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+    white-space: nowrap;
+  }
+  .brand-ver {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    margin-left: -4px;
+  }
+
+  .kp-pill {
+    height: 30px;
+    padding: 0 11px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    gap: 6px;
+  }
+  .kp-pill .kp-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    transition: background 0.3s, box-shadow 0.3s;
+  }
+  .kp-pill.storm .kp-dot {
+    background: var(--accent-warm);
+    box-shadow: 0 0 10px var(--accent-warm);
+  }
+  .kp-pill.storm {
+    border-color: rgba(255, 110, 168, 0.42);
+    background: rgba(38, 12, 26, 0.56);
+  }
+
+  .top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .fps-pill {
+    height: 34px;
+    padding: 0 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    gap: 7px;
+  }
+  .fps-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+  }
+  .fps-dot.warn { background: #f5b942; box-shadow: 0 0 8px #f5b942; }
+  .fps-dot.low { background: #ff5e78; box-shadow: 0 0 8px #ff5e78; }
+
+  .action-group {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 4px;
+    gap: 2px;
+    background: var(--glass);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .icon-btn {
+    width: 30px; height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    border-radius: 50%;
+    color: var(--text-dim);
+    transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn.active { color: var(--accent); background: var(--accent-soft); }
+  .icon-btn.storm-active { color: #ff8dc0; background: rgba(255, 110, 168, 0.2); }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  /* Bottom Bar */
+  .hud-bottom {
+    position: absolute;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: end;
+    gap: 12px;
+  }
+
+  /* Left: Preset Selector */
+  .preset-wrap {
+    position: relative;
+    justify-self: start;
+  }
+  .preset-trigger {
+    height: 40px;
+    padding: 0 14px 0 12px;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    gap: 8px;
+  }
+  .preset-trigger svg.chev {
+    width: 14px; height: 14px;
+    color: var(--text-dim);
+    transition: transform 0.25s ease;
+  }
+  .preset-wrap.open .preset-trigger svg.chev { transform: rotate(180deg); }
+  .preset-idx {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    opacity: 0.9;
+  }
+
+  .preset-menu {
+    position: absolute;
+    bottom: 50px;
+    left: 0;
+    width: 248px;
+    max-height: min(62vh, 460px);
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--glass-strong);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 18px 54px rgba(0, 0, 0, 0.62);
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .preset-wrap.open .preset-menu {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .preset-menu-hdr {
+    padding: 6px 10px 4px;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    display: flex;
+    justify-content: space-between;
+  }
+  .preset-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: none;
+    background: transparent;
+    border-radius: 10px;
+    text-align: left;
+    font-size: 12.5px;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .preset-item:hover { background: rgba(255, 255, 255, 0.08); }
+  .preset-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .preset-item .p-key {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    min-width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-dim);
+  }
+  .preset-item.active .p-key {
+    border-color: rgba(82, 242, 176, 0.45);
+    color: var(--accent);
+  }
+  .preset-item .p-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .preset-item .p-sub {
+    font-size: 10.5px;
+    color: var(--text-faint);
+  }
+
+  /* Center: Transport Pill */
+  .transport {
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 48px;
+    padding: 0 7px;
+    background: var(--glass);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    box-shadow: 0 12px 42px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
+  .play-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: var(--cream);
+    color: #061013;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin-right: 3px;
+    box-shadow: 0 2px 14px rgba(170, 255, 224, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+  .play-btn:hover { transform: scale(1.06); box-shadow: 0 4px 20px rgba(170, 255, 224, 0.45); }
+  .play-btn:active { transform: scale(0.95); }
+  .play-btn svg { width: 15px; height: 15px; }
+
+  .transport .icon-btn { width: 34px; height: 34px; }
+  .t-sep {
+    width: 1px;
+    height: 20px;
+    background: rgba(255, 255, 255, 0.1);
+    margin: 0 2px;
+  }
+
+  /* Right: Telemetry */
+  .telemetry {
+    justify-self: end;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 6px 14px;
+    border-radius: 14px;
+    background: linear-gradient(270deg, rgba(6, 10, 16, 0.46), rgba(6, 10, 16, 0.08));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    text-align: right;
+  }
+  .tel-item { display: flex; flex-direction: column; gap: 1px; }
+  .tel-lbl {
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  .tel-val {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* Drawers (Settings & Help) */
+  .drawer {
+    position: fixed;
+    right: max(20px, env(safe-area-inset-right));
+    bottom: 78px;
+    width: min(370px, calc(100vw - 32px));
+    max-height: min(74vh, 660px);
+    background: var(--glass-strong);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    box-shadow: 0 24px 68px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 25;
+  }
+  .drawer.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .drawer-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+  .drawer-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+  .drawer-body {
+    overflow-y: auto;
+    padding: 12px 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .drawer-body::-webkit-scrollbar, .preset-menu::-webkit-scrollbar { width: 5px; }
+  .drawer-body::-webkit-scrollbar-thumb, .preset-menu::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+  }
+
+  .section-lbl {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ctrl-group { display: flex; flex-direction: column; gap: 10px; }
+
+  /* Palette swatches */
+  .palette-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .swatch-btn {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 10px;
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: var(--text-dim);
+    font-size: 10px;
+    transition: border-color 0.2s, background 0.2s, color 0.2s;
+  }
+  .swatch-btn:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); }
+  .swatch-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+  .swatch-dot {
+    width: 100%;
+    height: 10px;
+    border-radius: 5px;
+  }
+
+  /* Segmented Buttons */
+  .seg-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    padding: 3px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    padding: 6px 6px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-dim);
+    transition: background 0.16s, color 0.16s;
+  }
+  .seg-btn:hover { color: var(--text); }
+  .seg-btn.active {
+    background: rgba(82, 242, 176, 0.18);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px rgba(82, 242, 176, 0.28);
+  }
+
+  /* Sliders */
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+  .slider-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.14);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--cream);
+    border: 2px solid #081216;
+    box-shadow: 0 0 10px rgba(82, 242, 176, 0.45);
+    transition: transform 0.14s ease;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+  input[type="range"]::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--cream);
+    border: 2px solid #081216;
+    box-shadow: 0 0 10px rgba(82, 242, 176, 0.45);
+  }
+
+  /* Toggles */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .toggle-row input { display: none; }
+  .toggle-switch {
+    position: relative;
+    width: 34px;
+    height: 19px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .toggle-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 13px; height: 13px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
+  }
+  .toggle-row input:checked + .toggle-switch {
+    background: var(--accent-soft);
+    border-color: rgba(82, 242, 176, 0.45);
+  }
+  .toggle-row input:checked + .toggle-switch::after {
+    transform: translateX(15px);
+    background: var(--accent);
+  }
+
+  .ghost-btn {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    transition: background 0.18s, border-color 0.18s;
+  }
+  .ghost-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-bright); }
+  .ghost-btn.storm-btn {
+    border-color: rgba(255, 110, 168, 0.38);
+    background: rgba(255, 110, 168, 0.1);
+    color: #ffd0e4;
+  }
+  .ghost-btn.storm-btn:hover {
+    background: rgba(255, 110, 168, 0.2);
+    border-color: rgba(255, 110, 168, 0.65);
+  }
+
+  .info-note {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--text-faint);
+    line-height: 1.5;
+  }
+
+  /* Help Table */
+  .kbd-list { display: flex; flex-direction: column; gap: 6px; }
+  .kbd-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    gap: 10px;
+  }
+  kbd {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .science-box {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    line-height: 1.55;
+  }
+  .science-box strong { color: var(--text); }
+
+  /* Toast notification */
+  #toast {
+    position: fixed;
+    top: 68px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    padding: 7px 14px;
+    border-radius: var(--radius-pill);
+    background: var(--glass-strong);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+    font-size: 11.5px;
+    letter-spacing: 0.03em;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    z-index: 40;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Restore hint when HUD hidden */
+  #restoreHint {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    background: rgba(6, 10, 16, 0.5);
+    color: rgba(235, 248, 244, 0.65);
+    font-size: 11px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    z-index: 5;
+  }
+  #restoreHint.show { opacity: 1; }
+
+  /* Fallback error panel */
+  #fallback {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: #04070c;
+    color: var(--text);
+    padding: 24px;
+    text-align: center;
+    z-index: 100;
+  }
+  #fallback.show { display: flex; }
+
+  @media (max-width: 820px) {
+    .kp-pill, .telemetry, .brand-ver { display: none; }
+    .hud-bottom {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      gap: 8px;
+    }
+    .preset-wrap { justify-self: center; }
+    .preset-menu { left: 50%; transform: translateX(-50%) translateY(8px); }
+    .preset-wrap.open .preset-menu { transform: translateX(-50%) translateY(0); }
+    .drawer { right: 50%; transform: translateX(50%) translateY(14px); bottom: 120px; }
+    .drawer.open { transform: translateX(50%) translateY(0); }
+    .brand-word { font-size: 12px; letter-spacing: 0.22em; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="glCanvas"></canvas>
+
+<div id="hud">
+  <!-- TOP BAR -->
+  <div class="hud-top">
+    <div class="brand-group">
+      <div class="brand-mark interactive">
+        <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <circle cx="14" cy="14" r="11.5" stroke="rgba(220,245,240,0.28)" stroke-width="1"/>
+          <path d="M5.5 14.5C8 8.5 12 6.5 14.5 9.5C17 12.5 20.5 7 22.8 5.5" stroke="#52f2b0" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M7.5 17C10.5 11.5 14 10.5 16.5 12.5C18.8 14.2 21.5 10.5 23.2 8.8" stroke="#ff6ea8" stroke-width="1" stroke-linecap="round" opacity="0.82"/>
+          <path d="M3.8 19.5L9.2 15.2L12.6 17.8L17.4 13.8L24.2 19.5" stroke="rgba(238,246,244,0.85)" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+        <span class="brand-word">BOREALIS</span>
+        <span class="brand-ver">IV</span>
+      </div>
+      <button id="kpBtn" class="pill kp-pill interactive" title="Toggle Calm / G5 Superstorm (K)">
+        <span class="kp-dot"></span>
+        <span id="kpReadout">Kp 6.4 · G3</span>
+      </button>
+    </div>
+
+    <div class="top-right">
+      <div class="pill fps-pill interactive" id="fpsPill" title="Live frame rate & render scale">
+        <span class="fps-dot" id="fpsDot"></span>
+        <span id="fpsVal">-- FPS</span>
+      </div>
+      <div class="action-group interactive">
+        <button id="btnAudio" class="icon-btn" title="Ambient audio (M)" aria-label="Toggle audio">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" id="icoAudio">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+        <button id="btnShot" class="icon-btn" title="Save PNG snapshot (P)" aria-label="Save screenshot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+        </button>
+        <button id="btnFull" class="icon-btn" title="Fullscreen (F)" aria-label="Toggle fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+          </svg>
+        </button>
+        <button id="btnHide" class="icon-btn" title="Hide controls (H)" aria-label="Hide HUD">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/>
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/>
+            <line x1="1" y1="1" x2="23" y2="23"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div class="hud-bottom">
+    <!-- Preset Picker -->
+    <div class="preset-wrap interactive" id="presetWrap">
+      <div class="preset-menu" id="presetMenu">
+        <div class="preset-menu-hdr"><span>Camera Views</span><span>1–9 · 0</span></div>
+        <div id="presetList"></div>
+      </div>
+      <button class="pill preset-trigger" id="presetTrigger" title="Choose camera view">
+        <span class="preset-idx" id="presetIdx">01</span>
+        <span id="presetName">Obsidian Fjord</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="18 15 12 9 6 15"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Primary Transport -->
+    <div class="transport interactive">
+      <button class="play-btn" id="btnPlay" title="Pause / Resume (Space)" aria-label="Pause or resume">
+        <svg viewBox="0 0 24 24" fill="currentColor" id="icoPlay">
+          <rect x="6" y="4" width="4" height="16" rx="1"/>
+          <rect x="14" y="4" width="4" height="16" rx="1"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnTour" title="Cinematic tour (T)" aria-label="Cinematic tour">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="3"/>
+          <polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnStorm" title="Trigger geomagnetic substorm (E)" aria-label="Trigger substorm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2l2.1 6.4L20.5 10l-5.2 3.8L17 20l-5-3.6L7 20l1.7-6.2L3.5 10l6.4-1.6L12 2z"/>
+        </svg>
+      </button>
+      <button class="icon-btn active" id="btnFlight" title="Toggle endless flight (O)" aria-label="Toggle endless flight">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4z"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnReset" title="Reset camera (R)" aria-label="Reset camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <polyline points="3 3 3 8 8 8"/>
+        </svg>
+      </button>
+      <div class="t-sep"></div>
+      <button class="icon-btn" id="btnSettings" title="Visual settings" aria-label="Visual settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="7" x2="20" y2="7"/>
+          <circle cx="9" cy="7" r="2" fill="var(--bg)"/>
+          <line x1="4" y1="12" x2="20" y2="12"/>
+          <circle cx="15" cy="12" r="2" fill="var(--bg)"/>
+          <line x1="4" y1="17" x2="20" y2="17"/>
+          <circle cx="11" cy="17" r="2" fill="var(--bg)"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btnHelp" title="Controls & physics (?)" aria-label="Controls and help">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9.5"/>
+          <path d="M9.4 9.3a2.7 2.7 0 0 1 5.1 1c0 1.8-2.5 2.4-2.5 4"/>
+          <circle cx="12" cy="17.5" r="0.6" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Telemetry -->
+    <div class="telemetry interactive">
+      <div class="tel-item"><span class="tel-lbl">ALT</span><span class="tel-val" id="telAlt">8.4 m</span></div>
+      <div class="tel-item"><span class="tel-lbl">PITCH</span><span class="tel-val" id="telPitch">+11.5°</span></div>
+      <div class="tel-item"><span class="tel-lbl">ZOOM</span><span class="tel-val" id="telZoom">1.00×</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS DRAWER -->
+<aside class="drawer interactive" id="settingsDrawer" aria-label="Visual Settings">
+  <div class="drawer-hdr">
+    <span class="drawer-title">Visual Settings</span>
+    <button class="icon-btn" id="closeSettings" aria-label="Close settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+    <!-- Look & Sky -->
+    <div>
+      <div class="section-lbl"><span>Look & Sky</span></div>
+      <div class="ctrl-group">
+        <div class="palette-grid" id="paletteGrid"></div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Curtain contrast</span><span class="slider-val" id="valContrast">100%</span></div>
+          <input type="range" id="rngContrast" min="0.4" max="1.8" step="0.02" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Aurora depth</span><span class="slider-val" id="valDepth">100%</span></div>
+          <input type="range" id="rngDepth" min="0.3" max="1.5" step="0.02" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Milky Way & stars</span><span class="slider-val" id="valStars">100%</span></div>
+          <input type="range" id="rngStars" min="0.0" max="1.6" step="0.02" value="1.0">
+        </div>
+        <label class="toggle-row">
+          <span>Arctic crescent moon</span>
+          <input type="checkbox" id="chkMoon" checked>
+          <span class="toggle-switch"></span>
+        </label>
+        <button class="ghost-btn" id="btnToggleExtras">Toggle deep sky & extra depth (V)</button>
+      </div>
+    </div>
+
+    <!-- Geomagnetic Physics -->
+    <div>
+      <div class="section-lbl"><span>Geomagnetic Physics</span><span id="lblStormScale" style="font-family:var(--mono);color:var(--text-dim)">G3 · Strong</span></div>
+      <div class="ctrl-group">
+        <div class="seg-row" id="stormSeg">
+          <button class="seg-btn" data-kp="3.2">Calm</button>
+          <button class="seg-btn active" data-kp="6.4">Active</button>
+          <button class="seg-btn" data-kp="8.9">Superstorm</button>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Kp index</span><span class="slider-val" id="valKp">6.4</span></div>
+          <input type="range" id="rngKp" min="1.0" max="9.0" step="0.1" value="6.4">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Curtain altitude</span><span class="slider-val" id="valAltCurtain">100 km</span></div>
+          <input type="range" id="rngCurtainAlt" min="0.7" max="1.45" step="0.01" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Alfvén ripple speed</span><span class="slider-val" id="valWaveSpeed">1.00×</span></div>
+          <input type="range" id="rngWaveSpeed" min="0.2" max="2.5" step="0.05" value="1.0">
+        </div>
+        <button class="ghost-btn storm-btn" id="btnSubstormDrawer">Trigger Geomagnetic Substorm (E)</button>
+      </div>
+    </div>
+
+    <!-- Simulation & Camera -->
+    <div>
+      <div class="section-lbl"><span>Simulation & Camera</span></div>
+      <div class="ctrl-group">
+        <div class="slider-row">
+          <div class="slider-head"><span>Flight speed</span><span class="slider-val" id="valFlightSpeed">1.00×</span></div>
+          <input type="range" id="rngFlightSpeed" min="0.0" max="2.5" step="0.05" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Time scale</span><span class="slider-val" id="valTimeScale">1.00×</span></div>
+          <input type="range" id="rngTimeScale" min="0.1" max="2.5" step="0.05" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Exposure</span><span class="slider-val" id="valExposure">1.00×</span></div>
+          <input type="range" id="rngExposure" min="0.45" max="1.8" step="0.02" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Horizon mist</span><span class="slider-val" id="valMist">100%</span></div>
+          <input type="range" id="rngMist" min="0.0" max="1.8" step="0.02" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Water ripples</span><span class="slider-val" id="valRipples">100%</span></div>
+          <input type="range" id="rngRipples" min="0.0" max="1.8" step="0.02" value="1.0">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Bloom glow</span><span class="slider-val" id="valBloom">0.68×</span></div>
+          <input type="range" id="rngBloom" min="0.0" max="1.5" step="0.02" value="0.68">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Motion blur</span><span class="slider-val" id="valBlur">18%</span></div>
+          <input type="range" id="rngBlur" min="0.0" max="0.80" step="0.02" value="0.18">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>Camera roll</span><span class="slider-val" id="valRoll">0°</span></div>
+          <input type="range" id="rngRoll" min="-45" max="45" step="1" value="0">
+        </div>
+      </div>
+    </div>
+
+    <!-- Performance & Quality -->
+    <div>
+      <div class="section-lbl"><span>Performance & Quality</span></div>
+      <div class="ctrl-group">
+        <div class="seg-row" id="resSeg">
+          <button class="seg-btn active" data-res="auto">Auto</button>
+          <button class="seg-btn" data-res="perf">Perf</button>
+          <button class="seg-btn" data-res="native">Native</button>
+          <button class="seg-btn" data-res="high">High</button>
+        </div>
+        <div class="seg-row" id="fpsCapSeg">
+          <button class="seg-btn active" data-fps="0">Display</button>
+          <button class="seg-btn" data-fps="90">90</button>
+          <button class="seg-btn" data-fps="60">60</button>
+          <button class="seg-btn" data-fps="30">30</button>
+        </div>
+        <div class="info-note" id="perfInfo">Initializing WebGL 2 HDR pipeline…</div>
+        <a class="ghost-btn" href="borealis-mobile.html">Open lightweight mobile edition</a>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- HELP DRAWER -->
+<aside class="drawer interactive" id="helpDrawer" aria-label="Controls and Physics">
+  <div class="drawer-hdr">
+    <span class="drawer-title">Controls & Aurora Physics</span>
+    <button class="icon-btn" id="closeHelp" aria-label="Close help">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body">
+    <div>
+      <div class="section-lbl"><span>Camera & Interaction</span></div>
+      <div class="kbd-list">
+        <div class="kbd-row"><span>Look / orbit view</span><kbd>Left drag</kbd></div>
+        <div class="kbd-row"><span>Roll horizon</span><kbd>Right drag</kbd></div>
+        <div class="kbd-row"><span>Shift camera laterally</span><kbd>Shift + drag</kbd></div>
+        <div class="kbd-row"><span>Zoom lens</span><kbd>Wheel / pinch</kbd></div>
+        <div class="kbd-row"><span>Fine pitch / yaw nudge</span><kbd>Arrow keys</kbd></div>
+        <div class="kbd-row"><span>Camera presets</span><kbd>1–9 · 0</kbd></div>
+        <div class="kbd-row"><span>Pause / resume</span><kbd>Space</kbd></div>
+        <div class="kbd-row"><span>Cinematic tour</span><kbd>T</kbd></div>
+        <div class="kbd-row"><span>Trigger geomagnetic substorm</span><kbd>E</kbd></div>
+        <div class="kbd-row"><span>Calm vs G5 Superstorm compare</span><kbd>K</kbd></div>
+        <div class="kbd-row"><span>Toggle endless flight</span><kbd>O</kbd></div>
+        <div class="kbd-row"><span>Toggle deep sky & extra depth</span><kbd>V</kbd></div>
+        <div class="kbd-row"><span>Reset camera offset</span><kbd>R</kbd></div>
+        <div class="kbd-row"><span>Ambient procedural audio</span><kbd>M</kbd></div>
+        <div class="kbd-row"><span>Save PNG snapshot</span><kbd>P</kbd></div>
+        <div class="kbd-row"><span>Fullscreen</span><kbd>F</kbd></div>
+        <div class="kbd-row"><span>Hide / show interface</span><kbd>H / dbl-click</kbd></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-lbl"><span>Inside the Engine</span></div>
+      <div class="science-box">
+        <strong>Zero textures. Zero libraries. Zero audio files.</strong><br><br>
+        Every frame raymarches a seamless periodic obsidian fjord with ridged multifractal cliffs, spire sea-stacks, and wet basalt shores. Mirror-black water casts real <strong>reflected terrain occlusion rays</strong> alongside full volumetric aurora reflections.<br><br>
+        Above, multi-curtain auroral sheets are integrated through an atmospheric shell using jittered volumetric raymarching. Emission follows real atmospheric altitude bands: <strong>N₂⁺ crimson/magenta lower fringe</strong> (~90–100 km), incandescent <strong>O(¹S) emerald green 557.7 nm</strong> (~105–150 km), and tenuous <strong>O(¹D) violet-red 630.0 nm</strong> high overhead (>180 km).<br><br>
+        The ambient soundtrack is synthesized in real time via Web Audio using detuned arctic sub-drones, a Lydian shimmer choir inside a procedural 3.8s convolution reverb, altitude-responsive wind/water noise, and crystalline FM glints.
+      </div>
+    </div>
+
+    <div>
+      <div class="section-lbl"><span>Experiments to Try</span></div>
+      <div class="science-box">
+        • Press <kbd>E</kbd> then switch to <kbd>4</kbd> <em>Cathedral Zenith</em> to watch a geomagnetic substorm surge straight overhead.<br>
+        • Press <kbd>K</kbd> from <kbd>2</kbd> <em>Skimming the Mirror</em> to compare Calm and G5 Superstorm reflections on wet obsidian.<br>
+        • Turn audio on (<kbd>M</kbd>) and glide from <kbd>2</kbd> to <kbd>6</kbd> to hear shoreline lapping morph into thin mountain wind.
+      </div>
+    </div>
+  </div>
+</aside>
+
+<div id="toast"></div>
+<div id="restoreHint">Double-click or press H to show controls</div>
+
+<div id="fallback">
+  <div style="max-width:440px">
+    <h2 style="font-weight:500;letter-spacing:0.14em;margin-bottom:10px">WEBGL 2 REQUIRED</h2>
+    <p style="color:var(--text-dim);font-size:13px;line-height:1.6">
+      BOREALIS uses real-time WebGL 2 HDR raymarching and floating-point framebuffers. Please enable hardware acceleration or try the <a href="borealis-mobile.html" style="color:var(--accent)">lightweight edition</a> in a modern browser.
+    </p>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* =========================================================================
+   1. CONFIGURATION, PALETTES & CAMERA PRESETS
+   ========================================================================= */
+const PERIOD = 2048.0; // Exact seamless world loop period along Z
+
+const PALETTES = [
+  {
+    id: 'emerald', name: 'Emerald',
+    swatch: 'linear-gradient(90deg,#1ee68a 0%,#26e6d6 50%,#e14594 100%)',
+    low: [1.00, 0.14, 0.54],   // N2+ magenta-crimson lower fringe
+    mid: [0.08, 1.00, 0.52],   // 557.7 nm emerald green
+    high: [0.22, 0.34, 1.00],  // upper cyan-violet
+    cap: [0.68, 0.16, 0.92],   // highest faint crimson/violet
+    skyTop: [0.008, 0.015, 0.036],
+    skyHor: [0.024, 0.068, 0.082],
+    fogTint: [0.045, 0.135, 0.145],
+    accentCSS: '#52f2b0', accentWarmCSS: '#ff6ea8'
+  },
+  {
+    id: 'solaris', name: 'Solaris',
+    swatch: 'linear-gradient(90deg,#ff8c1a 0%,#ffd24d 48%,#ff3d68 100%)',
+    low: [1.00, 0.24, 0.14],
+    mid: [1.00, 0.72, 0.20],
+    high: [1.00, 0.42, 0.18],
+    cap: [0.85, 0.16, 0.48],
+    skyTop: [0.016, 0.010, 0.024],
+    skyHor: [0.072, 0.038, 0.032],
+    fogTint: [0.11, 0.068, 0.052],
+    accentCSS: '#ffc459', accentWarmCSS: '#ff5d78'
+  },
+  {
+    id: 'glacier', name: 'Glacier',
+    swatch: 'linear-gradient(90deg,#38bdf8 0%,#67f5f0 55%,#a78bfa 100%)',
+    low: [0.46, 0.28, 1.00],
+    mid: [0.16, 0.88, 1.00],
+    high: [0.38, 0.96, 0.92],
+    cap: [0.42, 0.34, 0.95],
+    skyTop: [0.006, 0.016, 0.042],
+    skyHor: [0.022, 0.066, 0.105],
+    fogTint: [0.045, 0.125, 0.185],
+    accentCSS: '#5ee7ff', accentWarmCSS: '#a78bfa'
+  },
+  {
+    id: 'crimson', name: 'Crimson',
+    swatch: 'linear-gradient(90deg,#ff2e58 0%,#ff6b4a 52%,#8b5cf6 100%)',
+    low: [1.00, 0.12, 0.34],
+    mid: [1.00, 0.34, 0.24],
+    high: [0.76, 0.16, 0.68],
+    cap: [0.38, 0.12, 0.72],
+    skyTop: [0.020, 0.008, 0.024],
+    skyHor: [0.075, 0.024, 0.048],
+    fogTint: [0.135, 0.048, 0.075],
+    accentCSS: '#ff647d', accentWarmCSS: '#b17aff'
+  },
+  {
+    id: 'twilight', name: 'Twilight',
+    swatch: 'linear-gradient(90deg,#f472b6 0%,#60a5fa 50%,#34d399 100%)',
+    low: [1.00, 0.32, 0.66],
+    mid: [0.22, 0.90, 0.88],
+    high: [0.34, 0.48, 1.00],
+    cap: [0.82, 0.26, 0.88],
+    skyTop: [0.014, 0.014, 0.048],
+    skyHor: [0.068, 0.046, 0.095],
+    fogTint: [0.095, 0.088, 0.155],
+    accentCSS: '#68b5ff', accentWarmCSS: '#f472b6'
+  }
+];
+
+const PRESETS = [
+  { key: '1', idx: '01', name: 'Obsidian Fjord',     sub: 'Classic low fjord hero',       alt: 5.2,  lat: 0.0,  pitch: 0.21, yaw: 0.0,  roll: 0,   zoom: 0.94, speed: 5.2 },
+  { key: '2', idx: '02', name: 'Skimming the Mirror',sub: 'Liquid aurora reflections',    alt: 1.9,  lat: -1.8, pitch: 0.13, yaw: 0.05, roll: 0,   zoom: 1.00, speed: 6.0 },
+  { key: '3', idx: '03', name: 'Ridge Soar',         sub: 'High weave over dark peaks',   alt: 24.0, lat: 6.0,  pitch: 0.08, yaw: -0.08,roll: -4,  zoom: 0.92, speed: 7.4 },
+  { key: '4', idx: '04', name: 'Cathedral Zenith',   sub: 'Directly under aurora corona', alt: 4.4,  lat: 0.0,  pitch: 0.62, yaw: 0.0,  roll: 0,   zoom: 0.84, speed: 3.0 },
+  { key: '5', idx: '05', name: 'Sea Stack Canyon',   sub: 'Tilted pass through spires',   alt: 4.2,  lat: 4.5,  pitch: 0.19, yaw: -0.10,roll: -13, zoom: 1.06, speed: 6.4 },
+  { key: '6', idx: '06', name: 'High Stratosphere',  sub: 'Panoramic valley sweep',       alt: 48.0, lat: -8.0, pitch: -0.08,yaw: 0.10, roll: 0,   zoom: 0.84, speed: 5.6 },
+  { key: '7', idx: '07', name: 'Polar Horizon',      sub: 'Ultra-wide moon & Milky Way',  alt: 9.0,  lat: -3.0, pitch: 0.23, yaw: 0.18, roll: 0,   zoom: 0.72, speed: 3.8 },
+  { key: '8', idx: '08', name: 'Telephoto Curtain',  sub: 'Compressed plasma striations', alt: 8.5,  lat: 0.8,  pitch: 0.24, yaw: -0.04,roll: 0,   zoom: 1.85, speed: 2.6 },
+  { key: '9', idx: '09', name: 'Still Watch',        sub: 'Anchored shoreline tripod',    alt: 2.8,  lat: -4.2, pitch: 0.20, yaw: 0.06, roll: 0,   zoom: 0.96, speed: 0.0 },
+  { key: '0', idx: '00', name: 'Endless Drift',      sub: 'Slow dreamy glacial glide',    alt: 12.0, lat: 1.5,  pitch: 0.18, yaw: -0.03,roll: 2,   zoom: 0.94, speed: 2.0 }
+];
+
+/* Match GLSL channelX(z) identically so camera stays centered in the winding fjord */
+function channelX(z) {
+  const k = (Math.PI * 2.0) / PERIOD;
+  return 26.0 * Math.sin(z * k * 4.0)
+       + 14.0 * Math.sin(z * k * 9.0 + 1.35)
+       + 6.0  * Math.cos(z * k * 19.0 - 0.7);
+}
+function channelDX(z) {
+  const k = (Math.PI * 2.0) / PERIOD;
+  return 26.0 * (k * 4.0)  * Math.cos(z * k * 4.0)
+       + 14.0 * (k * 9.0)  * Math.cos(z * k * 9.0 + 1.35)
+       - 6.0  * (k * 19.0) * Math.sin(z * k * 19.0 - 0.7);
+}
+
+/* =========================================================================
+   2. STATE
+   ========================================================================= */
+const state = {
+  paused: false,
+  flight: true,
+  tour: false,
+  tourTimer: 0,
+  presetIndex: 0,
+  paletteIndex: 0,
+  extrasOn: true,
+  moonOn: true,
+  kp: 6.4,
+  prevKpBeforeCompare: 3.2,
+  contrast: 1.0,
+  depth: 1.0,
+  stars: 1.0,
+  curtainAlt: 1.0,
+  waveSpeed: 1.0,
+  flightSpeed: 1.0,
+  timeScale: 1.0,
+  exposure: 1.0,
+  mist: 1.0,
+  ripples: 1.0,
+  bloom: 0.68,
+  motionBlur: 0.18,
+  rollOffset: 0,
+  resMode: 'auto',
+  fpsCap: 0,
+
+  // Camera smooth state
+  worldZ: 0.0,
+  simTime: 0.0,
+  camAlt: PRESETS[0].alt,
+  camLat: PRESETS[0].lat,
+  camPitch: PRESETS[0].pitch,
+  camYaw: PRESETS[0].yaw,
+  camRoll: PRESETS[0].roll,
+  camZoom: PRESETS[0].zoom,
+  camSpeed: PRESETS[0].speed,
+
+  // User drag offsets
+  userYaw: 0,
+  userPitch: 0,
+  userRoll: 0,
+  userLat: 0,
+  userAlt: 0,
+  userZoom: 1.0,
+  targetUserYaw: 0,
+  targetUserPitch: 0,
+  targetUserRoll: 0,
+  targetUserLat: 0,
+  targetUserAlt: 0,
+  targetUserZoom: 1.0,
+
+  // Substorm transient event (14s arc)
+  substormPhase: 0, // >0 while active
+  substormStrength: 0,
+
+  // Temporal / frame flags
+  frameCount: 0,
+  resetHistory: true,
+  capturePending: false,
+  hudHidden: false,
+  dragging: false,
+
+  // Resolution scaling
+  renderScale: 1.0,
+  autoScale: 1.0,
+  emaMs: 16.6,
+  fpsDisplay: 60,
+  fpsFrames: 0,
+  fpsAccum: 0
+};
+
+/* =========================================================================
+   3. WEBGL 2 SETUP & GLSL SHADERS
+   ========================================================================= */
+const canvas = document.getElementById('glCanvas');
+const gl = canvas.getContext('webgl2', {
+  antialias: false,
+  alpha: false,
+  depth: false,
+  stencil: false,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: false
+});
+
+if (!gl) {
+  document.getElementById('fallback').classList.add('show');
+  throw new Error('WebGL 2 not supported');
+}
+
+const extColorFloat = gl.getExtension('EXT_color_buffer_float');
+const extColorHalf = gl.getExtension('EXT_color_buffer_half_float');
+const extFloatLinear = gl.getExtension('OES_texture_float_linear');
+let useHDR = Boolean(extColorFloat || extColorHalf);
+
+const QUAD_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  vUv = pos;
+  gl_Position = vec4(pos * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+/* ------------------- PASS 1: MAIN SCENE HDR RAYMARCHER ------------------ */
+const SCENE_FS = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec2  uRes;
+uniform float uTime;
+uniform float uFlightZ;
+uniform vec3  uCamPos;
+uniform mat3  uCamMat;
+uniform float uTanHalfFov;
+uniform float uFramePhase;
+
+uniform int   uTerrainSteps;
+uniform int   uAuroraSteps;
+uniform int   uReflSteps;
+uniform float uExtrasOn;
+uniform float uMoonOn;
+uniform float uIsLDR;
+
+// Look & Physics
+uniform vec3  uPalLow;
+uniform vec3  uPalMid;
+uniform vec3  uPalHigh;
+uniform vec3  uPalCap;
+uniform vec3  uSkyTop;
+uniform vec3  uSkyHor;
+uniform vec3  uFogTint;
+
+uniform float uKp;        // 0..1 normalized from 1..9
+uniform float uSubstorm;  // 0..1 transient surge
+uniform float uContrast;
+uniform float uDepth;
+uniform float uStars;
+uniform float uCurtainAlt;
+uniform float uWaveSpeed;
+uniform float uMist;
+uniform float uRipples;
+
+const float PI = 3.14159265359;
+const float TAU = 6.28318530718;
+const float PERIOD = 2048.0;
+
+/* Fast deterministic hashes */
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float hash13(vec3 p3) {
+  p3 = fract(p3 * 0.1031);
+  p3 += dot(p3, p3.zyx + 31.32);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec2 hash22(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+/* Periodic value noise along Z (exact period pz cells) */
+float vNoiseP(vec2 p, float pz) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float y0 = mod(i.y, pz);
+  float y1 = mod(i.y + 1.0, pz);
+  float a = hash12(vec2(i.x,       y0));
+  float b = hash12(vec2(i.x + 1.0, y0));
+  float c = hash12(vec2(i.x,       y1));
+  float d = hash12(vec2(i.x + 1.0, y1));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+/* Standard value noise for sky/aurora */
+float vNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash12(i);
+  float b = hash12(i + vec2(1.0, 0.0));
+  float c = hash12(i + vec2(0.0, 1.0));
+  float d = hash12(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+const mat2 ROT2 = mat2(0.80, 0.60, -0.60, 0.80);
+
+float fbm2(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * vNoise(p);
+    p = ROT2 * p * 2.04 + vec2(11.3, 7.1);
+    a *= 0.5;
+  }
+  return v;
+}
+
+float ign(vec2 frag) {
+  return fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715))));
+}
+
+/* Exact seamless winding fjord centerline */
+float channelX(float z) {
+  float k = TAU / PERIOD;
+  return 26.0 * sin(z * k * 4.0)
+       + 14.0 * sin(z * k * 9.0 + 1.35)
+       + 6.0  * cos(z * k * 19.0 - 0.7);
+}
+
+float channelWidth(float z) {
+  float k = TAU / PERIOD;
+  return 31.0 + 7.5 * sin(z * k * 6.0 + 0.6) + 4.5 * cos(z * k * 11.0 - 1.1);
+}
+
+/* Sharp jagged ridged multifractal periodic along Z (exact period = 2048.0 world units) */
+float terrainRidged(vec2 p, int octaves) {
+  float scale = 1.0 / 64.0;     // 32 cells per 2048 units
+  float pz = 32.0;
+  vec2 q = p * scale;
+  // Crisp angular domain warp (strictly periodic)
+  float wx = vNoiseP(q * 2.0 + vec2(3.7, 0.0), 64.0) - 0.5;
+  float wz = vNoiseP(q * 2.0 + vec2(17.1, 0.0), 64.0) - 0.5;
+  q += vec2(wx, wz) * 0.58;
+
+  float sum = 0.0;
+  float amp = 0.56;
+  float weight = 1.0;
+  for (int i = 0; i < 5; i++) {
+    if (i >= octaves) break;
+    float n = vNoiseP(q, pz);
+    float r = 1.0 - abs(n * 2.0 - 1.0);
+    r = r * r * r; // extra razor sharpness for volcanic obsidian crests
+    r *= weight;
+    weight = clamp(r * 2.1, 0.22, 1.0);
+    sum += r * amp;
+    q = q * 2.0 + vec2(19.3, 0.0);
+    pz *= 2.0;
+    amp *= 0.52;
+  }
+  return sum;
+}
+
+/* Continuous C1-smooth obsidian Lofoten fjord heightfield — zero discontinuities, zero floating islands! */
+float terrainHeight(vec2 p, int octaves, bool withStacks) {
+  float cx = channelX(p.y);
+  float cw = channelWidth(p.y);
+  float dx = p.x - cx;
+  float adx = abs(dx);
+
+  float ridge = terrainRidged(p, octaves);
+  // Extra dramatic periodic needle-peak modulation along shorelines (100% smooth & continuous!)
+  float cragA = 1.0 - abs(vNoiseP(p * (1.0 / 32.0) + vec2(7.3, 0.0), 64.0) * 2.0 - 1.0);
+  float cragB = 1.0 - abs(vNoiseP(p * (1.0 / 16.0) + vec2(2.1, 0.0), 128.0) * 2.0 - 1.0);
+  float spire = pow(max(0.0, cragA * 0.72 + cragB * 0.28), 2.1);
+
+  // Smooth shoreline rising into dramatic towering jagged alpine obsidian peaks
+  float shoreMask = smoothstep(cw * 0.56, cw * 1.42, adx);
+  float peakMask  = smoothstep(cw * 0.88, cw * 2.85, adx);
+  float isletMask = smoothstep(cw * 0.42, cw * 0.76, adx) * (1.0 - smoothstep(cw * 0.92, cw * 1.55, adx));
+
+  float lowBank   = shoreMask * (2.6 + 8.5 * ridge + 7.5 * spire);
+  float highPeaks = peakMask * (11.0 + 44.0 * pow(max(0.0, ridge), 1.08) + 12.0 * spire);
+  // Organic rocky islets & skerries naturally emerging from the water with zero cell seams
+  float skerries  = isletMask * pow(max(0.0, cragA * ridge * 1.55), 2.4) * 18.0;
+
+  float strata = (vNoiseP(p * 0.125, 256.0) - 0.5) * 1.8 * shoreMask;
+  return lowBank + highPeaks + skerries + strata - (1.0 - shoreMask) * 2.8;
+}
+
+vec3 terrainNormal(vec2 p, float dist) {
+  float e = max(0.06, dist * 0.0028);
+  float h0 = terrainHeight(p, 5, true);
+  float hR = terrainHeight(p + vec2(e, 0.0), 5, true);
+  float hU = terrainHeight(p + vec2(0.0, e), 5, true);
+  vec3 n = normalize(vec3(h0 - hR, e, h0 - hU));
+  // Subtle crisp basalt rock fracture micro-detail (no circular bump artifacts)
+  float b1 = vNoiseP(p * 0.5, 1024.0);
+  float b2 = vNoiseP(p * 0.5 + vec2(0.08, 0.0), 1024.0);
+  float b3 = vNoiseP(p * 0.5 + vec2(0.0, 0.08), 1024.0);
+  n.x += (b1 - b2) * 1.15;
+  n.z += (b1 - b3) * 1.15;
+  float f1 = vNoiseP(p * 1.5, 3072.0) - 0.5;
+  n.x += f1 * 0.14;
+  n.z += (vNoiseP(p * 1.5 + vec2(7.3, 0.0), 3072.0) - 0.5) * 0.14;
+  return normalize(n);
+}
+
+/* Water capillary ripples (multi-octave directional waves with distance damping) */
+vec3 waterNormal(vec2 p, float dist, float t) {
+  float damp = exp(-dist * 0.009) * uRipples;
+  if (damp < 0.01) return vec3(0.0, 1.0, 0.0);
+
+  vec2 d = vec2(0.0);
+  // Low broad fjord swells
+  float w1 = sin(p.x * 0.42 + p.y * 0.18 + t * 0.65);
+  float c1 = cos(p.x * 0.42 + p.y * 0.18 + t * 0.65);
+  d += vec2(c1 * 0.42, c1 * 0.18) * 0.042;
+
+  float w2 = sin(-p.x * 0.31 + p.y * 0.53 - t * 0.82);
+  float c2 = cos(-p.x * 0.31 + p.y * 0.53 - t * 0.82);
+  d += vec2(-c2 * 0.31, c2 * 0.53) * 0.036;
+
+  // Medium rippled chop
+  vec2 q = p * 1.15 + vec2(t * 0.22, -t * 0.35);
+  float e = 0.08;
+  float n0 = vNoise(q);
+  float nx = vNoise(q + vec2(e, 0.0));
+  float ny = vNoise(q + vec2(0.0, e));
+  d += vec2(nx - n0, ny - n0) / e * 0.022;
+
+  // Fine glistening capillary texture up close
+  float fineFade = exp(-dist * 0.024);
+  if (fineFade > 0.04) {
+    vec2 q2 = ROT2 * p * 3.1 + vec2(-t * 0.42, t * 0.55);
+    float f0 = vNoise(q2);
+    float fx = vNoise(q2 + vec2(0.07, 0.0));
+    float fy = vNoise(q2 + vec2(0.0, 0.07));
+    d += vec2(fx - f0, fy - f0) / 0.07 * 0.011 * fineFade;
+  }
+
+  return normalize(vec3(-d.x * damp, 1.0, -d.y * damp));
+}
+
+/* Deep cosmos: blackbody starfield + Milky Way galactic arch + Arctic moon */
+vec3 moonDir() {
+  return normalize(vec3(0.48, 0.36, -0.80));
+}
+
+vec3 renderCosmos(vec3 rd, float t) {
+  float hFade = smoothstep(-0.02, 0.14, rd.y);
+  // Twilight atmospheric sky gradient
+  float elev = clamp(rd.y, 0.0, 1.0);
+  vec3 col = mix(uSkyHor, uSkyTop, pow(elev, 0.46));
+
+  // Subtle geomagnetic skyglow near horizon (responds to Kp + substorm)
+  float glowBand = exp(-abs(rd.y - 0.07) * 8.5) * (0.14 + 0.24 * uKp + 0.32 * uSubstorm);
+  col += mix(uPalMid, uPalLow, 0.28 + 0.25 * uSubstorm) * glowBand * 0.22;
+
+  if (uStars > 0.01 && hFade > 0.01) {
+    // Diagonal Milky Way galactic band
+    float mwPlane = abs(dot(rd, normalize(vec3(0.58, 0.52, -0.63))));
+    float mwBand = exp(-mwPlane * mwPlane * 16.0);
+    if (mwBand > 0.01 && uExtrasOn > 0.5) {
+      vec2 mwUv = vec2(atan(rd.x, -rd.z) * 2.2, rd.y * 4.5);
+      float dust = fbm2(mwUv * 2.6 + vec2(2.4, -1.7));
+      float rift = smoothstep(0.32, 0.72, fbm2(mwUv * 4.8 + vec2(8.1, 4.3)));
+      vec3 mwCol = mix(vec3(0.14, 0.20, 0.36), vec3(0.38, 0.30, 0.24), smoothstep(-0.1, 0.45, dust));
+      col += mwCol * mwBand * (0.16 + 0.22 * dust) * (1.0 - 0.58 * rift) * hFade * uStars;
+    }
+
+    // Two-layer crisp anti-aliased procedural stars
+    vec3 dir = rd;
+    for (int L = 0; L < 2; L++) {
+      float scale = (L == 0) ? 145.0 : 260.0;
+      vec3 sp = dir * scale;
+      vec3 id = floor(sp);
+      vec3 gv = fract(sp) - 0.5;
+      float r = hash13(id + float(L) * 41.7);
+      if (r > (L == 0 ? 0.968 : 0.955)) {
+        vec3 off = vec3(hash13(id + 1.1), hash13(id + 2.3), hash13(id + 3.7)) - 0.5;
+        float d = length(gv - off * 0.58);
+        float size = (L == 0) ? 0.09 : 0.065;
+        float core = exp(-d * d / (size * size * 0.26));
+        float halo = exp(-d * 6.5) * 0.25 * (L == 0 ? 1.0 : 0.0);
+        float tw = 0.78 + 0.22 * sin(t * (1.4 + 2.4 * fract(r * 73.1)) + r * 62.8);
+        // Blackbody tint: blue-white, crisp white, pale gold
+        float temp = fract(r * 19.3);
+        vec3 sCol = mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.92, 0.78), temp);
+        float bri = (L == 0 ? 1.45 : 0.55) * pow(fract(r * 47.9), 0.75);
+        col += sCol * (core + halo) * bri * tw * hFade * uStars;
+      }
+    }
+  }
+
+  // Arctic Crescent Moon with delicate halo
+  if (uMoonOn > 0.5 && rd.y > -0.02) {
+    vec3 md = moonDir();
+    float mCos = dot(rd, md);
+    float mAng = acos(clamp(mCos, -1.0, 1.0));
+    float mRad = 0.017;
+    if (mAng < mRad * 1.15) {
+      vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), md));
+      vec3 up = cross(md, right);
+      vec2 mp = vec2(dot(rd - md, right), dot(rd - md, up)) / mRad;
+      float rr = dot(mp, mp);
+      if (rr < 1.0) {
+        float mz = sqrt(max(0.0, 1.0 - rr));
+        vec3 mn = normalize(vec3(mp.x, mp.y, mz));
+        vec3 sunDir = normalize(vec3(0.84, 0.26, 0.42));
+        float lit = smoothstep(-0.02, 0.28, dot(mn, sunDir));
+        float maria = 0.80 + 0.20 * vNoise(mp * 3.8 + vec2(1.7, 3.2));
+        float edgeAA = smoothstep(1.0, 0.90, rr);
+        vec3 moonCol = vec3(0.88, 0.94, 1.05) * (lit * 1.45 * maria + 0.018);
+        col = mix(col, moonCol, edgeAA * hFade);
+      }
+    }
+    // Soft atmospheric lunar halo
+    float mGlow = exp(-mAng * 18.0) * 0.12 + exp(-mAng * 5.0) * 0.032;
+    col += vec3(0.50, 0.68, 0.86) * mGlow * hFade;
+  }
+
+  return col;
+}
+
+/* ---------------- 3D VOLUMETRIC MULTI-CURTAIN AURORA -------------------- */
+vec3 auroraEmission(vec3 pos, vec3 ro, float t, float layerMix) {
+  float hBase = 72.0 * uCurtainAlt;
+  float hTop  = (215.0 + 42.0 * uKp + 32.0 * uSubstorm) * uCurtainAlt;
+  float hNorm = clamp((pos.y - hBase) / (hTop - hBase), 0.0, 1.0);
+  if (hNorm <= 0.0 || hNorm >= 1.0) return vec3(0.0);
+
+  // Camera-relative sky canopy coordinates with slow forward parallax so aurora ALWAYS fills the horizon sky
+  vec2 rel = (pos.xz - ro.xz) * 0.0028;
+  vec2 drift = vec2(0.0, uFlightZ * 0.00025);
+  vec2 p = rel + drift;
+
+  float ws = uWaveSpeed;
+  float time = t * (0.28 + 0.22 * uKp + 0.28 * uSubstorm) * ws;
+
+  // Rich domain-warped meandering magnetic arcs
+  float warp = 0.42 * sin(p.x * 2.1 + p.y * 1.4 + time * 0.52)
+             + 0.24 * cos(p.y * 2.8 - p.x * 1.6 + time * 0.41);
+  float nWarp = (vNoise(p * 2.4 + vec2(time * 0.16, -time * 0.11)) - 0.5) * 0.52;
+
+  // Slightly softer velvet-smooth Gaussian profile -> zero volumetric slice banding!
+  float arc1 = (p.y + 0.92) - (0.36 * sin(p.x * 2.5 + time * 0.48 + warp * 1.1) + 0.14 * cos(p.x * 5.4 - time * 0.72) + nWarp * 0.85);
+  float sh1 = exp(-arc1 * arc1 * 32.0);
+
+  float arc2 = (p.y + 1.62 - 0.52 * p.x) - (0.38 * sin(p.x * 2.2 - time * 0.42 - warp) + 0.18 * sin(p.x * 4.4 + time * 0.65) + nWarp * 0.75);
+  float sh2 = exp(-arc2 * arc2 * 28.0) * (0.92 + 0.22 * uExtrasOn);
+
+  float arc3 = (p.y + 0.34 + 0.42 * p.x) - (0.28 * cos(p.x * 2.8 + time * 0.35 + warp * 0.7) + nWarp * 0.65);
+  float sh3 = exp(-arc3 * arc3 * 30.0) * (0.70 + 0.28 * uKp) * layerMix;
+
+  float arc4 = (p.y + 2.55 + 0.24 * p.x) - (0.42 * sin(p.x * 1.7 + time * 0.30) + nWarp * 1.0);
+  float sh4 = exp(-arc4 * arc4 * 22.0) * (0.58 + 0.28 * uKp) * layerMix;
+
+  float sheet = sh1 * 1.18 + sh2 * 0.98 + sh3 * 0.82 + sh4 * 0.68;
+  if (sheet < 0.015) return vec3(0.0);
+
+  // Razor-sharp vertical magnetic-field striations (rays) animated by travelling Alfvén waves
+  float sCoord = p.x * 26.0 + p.y * 16.0 + warp * 5.6 + nWarp * 7.2;
+  float rays1 = pow(0.5 + 0.5 * sin(sCoord * 3.4 - time * 2.8 + sin(p.x * 10.0 + time)), 3.6);
+  float rays2 = vNoise(vec2(sCoord * 2.4 - time * 0.9, p.y * 2.6));
+  float rays3 = vNoise(vec2(sCoord * 6.8 + time * 1.35, p.x * 3.5));
+  float rayStructure = mix(0.14, 1.0, rays1 * 0.58 + rays2 * 0.30 + rays3 * 0.22);
+  rayStructure = pow(max(0.0, rayStructure), 0.75 + 0.85 * uContrast);
+
+  float pulse = 0.78 + 0.32 * sin(p.x * 3.8 - time * (1.8 + 1.4 * uSubstorm) + p.y * 2.6);
+
+  // Crisp luminous lower ionization border -> soaring velvety upper plume
+  float lowerEdge = smoothstep(0.0, 0.13, hNorm);
+  float upperFade = exp(-hNorm * (2.65 - 0.55 * uKp - 0.45 * uSubstorm));
+  float vert = lowerEdge * upperFade * 2.85;
+
+  // Saturated physical altitude emission spectrum (N2+ magenta/crimson -> 557.7nm emerald -> violet)
+  float fringeMask = smoothstep(0.18, 0.02, hNorm) * (0.48 + 0.72 * uKp + 1.05 * uSubstorm);
+  float highMask   = smoothstep(0.28, 0.78, hNorm);
+  float capMask    = smoothstep(0.56, 0.95, hNorm);
+
+  vec3 spec = mix(uPalMid, uPalHigh, highMask);
+  spec = mix(spec, uPalCap, capMask * 0.82);
+  spec = mix(spec, uPalLow, clamp(fringeMask * 0.95, 0.0, 0.95));
+
+  float intensity = sheet * rayStructure * vert * pulse * (0.86 + 0.52 * uKp + 0.85 * uSubstorm) * uDepth;
+  // Subtle incandescent lift only at peak magnetic curtain filaments (vivid jewel color!)
+  spec += vec3(0.09, 0.12, 0.11) * pow(clamp(intensity * 0.48, 0.0, 1.0), 2.3);
+  return spec * intensity;
+}
+
+vec3 marchAurora(vec3 ro, vec3 rd, float t, float jitter, int steps) {
+  if (rd.y <= 0.015) return vec3(0.0);
+
+  float hMin = 72.0 * uCurtainAlt;
+  float hMax = (215.0 + 42.0 * uKp + 32.0 * uSubstorm) * uCurtainAlt;
+
+  float t0 = max(0.0, (hMin - ro.y) / rd.y);
+  float t1 = (hMax - ro.y) / rd.y;
+  t0 = min(t0, 1600.0);
+  t1 = min(t1, 2200.0);
+  if (t1 <= t0) return vec3(0.0);
+
+  float seg = t1 - t0;
+  float dt = seg / float(steps);
+  vec3 acc = vec3(0.0);
+  float trans = 1.0;
+
+  float horFade = smoothstep(0.015, 0.10, rd.y);
+  // Step-count normalized integral -> peak HDR ribbons stay ~1.4-2.8 with crisp dark sky between!
+  float stepW = (1.65 / float(steps)) * mix(1.25, 0.78, clamp(rd.y * 1.4, 0.0, 1.0));
+  float layerMix = mix(0.42, 1.0, uExtrasOn);
+
+  for (int i = 0; i < 64; i++) {
+    if (i >= steps) break;
+    float d = t0 + (float(i) + jitter) * dt;
+    vec3 p = ro + rd * d;
+    p.y += dot(p.xz - ro.xz, p.xz - ro.xz) * 0.000042;
+
+    vec3 em = auroraEmission(p, ro, t, layerMix);
+    acc += em * stepW * trans;
+    float density = dot(em, vec3(0.3, 0.5, 0.2)) * stepW * 0.35;
+    trans *= exp(-density);
+    if (trans < 0.20) break;
+  }
+
+  return acc * horFade;
+}
+
+/* Analytical overhead aurora ambient color to light obsidian cliffs, frost & mist */
+vec3 overheadAuroraAmbient(float t) {
+  float pulse = 0.85 + 0.15 * sin(t * 0.72 * uWaveSpeed);
+  float storm = 0.42 + 0.38 * uKp + 0.65 * uSubstorm;
+  vec3 c = mix(uPalMid, uPalLow, 0.20 + 0.28 * uSubstorm + 0.14 * sin(t * 0.45));
+  return c * pulse * storm;
+}
+
+/* Fast terrain raymarcher with conservative Lipschitz step + binary refinement (zero floating strips!) */
+float marchTerrain(vec3 ro, vec3 rd, float tMin, float tMax, int steps, bool highDetail, out bool hit) {
+  hit = false;
+  float t = tMin;
+  float prevT = tMin;
+
+  for (int i = 0; i < 128; i++) {
+    if (i >= steps) break;
+    vec3 p = ro + rd * t;
+    if (p.y > 76.0 && rd.y > 0.0) break;
+
+    float h = terrainHeight(p.xz, highDetail ? 5 : 3, highDetail);
+    float diff = p.y - h;
+    if (diff < 0.0) {
+      float a = prevT, b = t;
+      for (int j = 0; j < 6; j++) {
+        float m = 0.5 * (a + b);
+        vec3 mp = ro + rd * m;
+        float mh = terrainHeight(mp.xz, highDetail ? 5 : 4, highDetail);
+        if (mp.y - mh < 0.0) b = m; else a = m;
+      }
+      t = 0.5 * (a + b);
+      hit = true;
+      return t;
+    }
+    prevT = t;
+    // Conservative step prevents overshooting razor obsidian ridges
+    float dt = max(0.08, diff * 0.23 + t * 0.0065);
+    t += dt;
+    if (t > tMax) break;
+  }
+  return tMax;
+}
+
+/* Aerial perspective & height-exponential glowing fjord mist */
+vec3 applyMist(vec3 col, vec3 ro, vec3 rd, float dist, vec3 auroraAmb) {
+  if (uMist <= 0.001) return col;
+  float avgH = max(0.0, 0.5 * (ro.y + max(0.0, ro.y + rd.y * dist)));
+  // Delicate wispy valley mist separating foreground sea-stacks from distant mountain ridges
+  float lowMist = exp(-avgH * 0.20) * (1.0 - exp(-dist * 0.0046 * uMist));
+  float farHaze = (1.0 - exp(-dist * 0.0017 * uMist));
+  float mistAmt = clamp(lowMist * 0.44 + farHaze * 0.36, 0.0, 0.72);
+  vec3 mistCol = uFogTint * (0.28 + 0.32 * uKp) + auroraAmb * (0.042 + 0.028 * lowMist);
+  if (uMoonOn > 0.5) {
+    float mf = pow(max(0.0, dot(rd, moonDir())), 6.0);
+    mistCol += vec3(0.14, 0.20, 0.28) * mf;
+  }
+  return mix(col, mistCol, mistAmt);
+}
+
+/* Shade dark volcanic obsidian basalt cliffs with razor rim lighting & frost ledges */
+vec3 shadeTerrain(vec3 p, vec3 rd, float dist, float t, vec3 auroraAmb) {
+  vec3 n = terrainNormal(p.xz, dist);
+  vec3 v = -rd;
+
+  float wetMask = smoothstep(1.8, 0.08, p.y);
+  float rockVar = vNoiseP(p.xz * 0.22 + vec2(p.y * 0.18, 0.0), 450.0);
+  float strata = 0.5 + 0.5 * sin(p.y * 2.8 + rockVar * 5.2);
+  float snowMask = smoothstep(0.62, 0.86, n.y) * smoothstep(3.0, 12.0, p.y) * smoothstep(0.28, 0.72, rockVar);
+
+  // True volcanic obsidian — deep charcoal-black so glowing aurora & specular rims POP!
+  vec3 basalt = mix(vec3(0.006, 0.008, 0.012), vec3(0.022, 0.026, 0.034), strata * 0.65 + rockVar * 0.35);
+  vec3 frost = vec3(0.32, 0.40, 0.48);
+  vec3 albedo = mix(basalt, frost, snowMask * 0.48);
+  albedo *= mix(1.0, 0.36, wetMask);
+
+  // Crisp subtle aurora irradiance + strong grazing obsidian rim highlights
+  float upLight = 0.5 + 0.5 * n.y;
+  vec3 lit = albedo * (vec3(0.035, 0.055, 0.085) + auroraAmb * (0.18 * upLight + 0.04));
+
+  float fres = pow(1.0 - max(0.0, dot(n, v)), 3.6);
+  lit += auroraAmb * fres * (0.28 + 0.45 * wetMask + 0.14 * snowMask);
+
+  // Specular glints dancing off wet basalt facets from overhead aurora
+  vec3 aurDir = normalize(vec3(0.22 * sin(t * 0.22), 0.70, -0.68));
+  vec3 hA = normalize(aurDir + v);
+  float specPow = mix(32.0, 118.0, wetMask);
+  float specA = pow(max(0.0, dot(n, hA)), specPow);
+  lit += auroraAmb * specA * (0.22 + 0.78 * wetMask + 0.12 * snowMask);
+
+  if (uMoonOn > 0.5) {
+    vec3 md = moonDir();
+    float mDiff = max(0.0, dot(n, md));
+    vec3 hM = normalize(md + v);
+    float mSpec = pow(max(0.0, dot(n, hM)), mix(36.0, 130.0, wetMask));
+    lit += albedo * vec3(0.28, 0.38, 0.54) * mDiff * 0.85;
+    lit += vec3(0.55, 0.68, 0.86) * mSpec * (0.24 + 0.72 * wetMask);
+  }
+
+  float contactAO = smoothstep(-0.1, 1.5, p.y);
+  lit *= mix(0.32, 1.0, contactAO);
+  return lit;
+}
+
+/* Shade sky + volumetric aurora along any ray direction */
+vec3 shadeSky(vec3 ro, vec3 rd, float t, float jitter, int aurSteps) {
+  vec3 col = renderCosmos(rd, t);
+  col += marchAurora(ro, rd, t, jitter, aurSteps);
+  return col;
+}
+
+void main() {
+  vec2 ndc = (vUv * 2.0 - 1.0);
+  ndc.x *= uRes.x / max(1.0, uRes.y);
+
+  vec3 rd = normalize(uCamMat * vec3(ndc * uTanHalfFov, 1.0));
+  vec3 ro = uCamPos;
+  float jitter = ign(gl_FragCoord.xy + uFramePhase * vec2(17.3, 41.9));
+  vec3 auroraAmb = overheadAuroraAmbient(uTime);
+
+  // Analytic water plane intersection (y = 0)
+  float tWater = (rd.y < -0.0005 && ro.y > 0.0) ? (-ro.y / rd.y) : 1e6;
+  float tMax = 420.0;
+
+  bool hitRock = false;
+  float tRock = marchTerrain(ro, rd, 0.15, min(tMax, tWater), uTerrainSteps, true, hitRock);
+
+  vec3 col;
+  if (hitRock) {
+    vec3 hp = ro + rd * tRock;
+    col = shadeTerrain(hp, rd, tRock, uTime, auroraAmb);
+    col = applyMist(col, ro, rd, tRock, auroraAmb);
+  } else if (tWater < tMax) {
+    // Hit mirror-black rippled fjord water
+    vec3 wp = ro + rd * tWater;
+    vec3 wn = waterNormal(wp.xz, tWater, uTime);
+    vec3 rDir = reflect(rd, wn);
+    if (rDir.y < 0.008) rDir.y = 0.008;
+    rDir = normalize(rDir);
+
+    // Real reflected occlusion ray against obsidian cliffs!
+    bool reflHit = false;
+    float tRefl = marchTerrain(wp + vec3(0.0, 0.12, 0.0), rDir, 0.35, 220.0, uReflSteps, false, reflHit);
+    vec3 reflCol;
+    if (reflHit) {
+      vec3 rp = wp + rDir * tRefl;
+      // Simplified shadowed cliff reflection
+      reflCol = vec3(0.008, 0.014, 0.020) + auroraAmb * 0.04;
+      reflCol = applyMist(reflCol, wp, rDir, tRefl, auroraAmb);
+    } else {
+      // Reflected volumetric aurora + stars + moon (slightly lower step count for speed)
+      int rAurSteps = max(14, uAuroraSteps / 2);
+      reflCol = shadeSky(wp, rDir, uTime, jitter, rAurSteps);
+      // Soft atmospheric sheen across low water reflections
+      reflCol *= 0.88;
+    }
+
+    // Mirror-black obsidian water reflecting blazing aurora + dark mountain silhouettes
+    float ndv = clamp(dot(wn, -rd), 0.0, 1.0);
+    float fres = 0.08 + 0.92 * pow(1.0 - ndv, 3.6);
+    float reflWeight = clamp(fres * 1.15 + 0.24, 0.24, 0.98);
+    vec3 deepWater = vec3(0.001, 0.003, 0.006) + auroraAmb * 0.005;
+    col = mix(deepWater, reflCol, reflWeight);
+
+    // Subtle shoreline wet edge glow near flanking rock
+    float rockDist = abs(wp.x - channelX(wp.z)) - channelWidth(wp.z) * 0.68;
+    float shore = smoothstep(-2.0, 1.2, rockDist);
+    col = mix(col, col * 0.65 + vec3(0.04, 0.07, 0.08) * shore, shore * 0.35);
+
+    col = applyMist(col, ro, rd, tWater, auroraAmb);
+  } else {
+    // Open sky: cosmos + full-resolution volumetric aurora + soft distant horizon mist
+    col = shadeSky(ro, rd, uTime, jitter, uAuroraSteps);
+    // Distant twilight horizon band tying sky smoothly into fjord mist
+    float horBand = exp(-max(0.0, rd.y) * 15.0) * clamp(uMist, 0.0, 1.4);
+    vec3 horCol = uFogTint * (0.48 + 0.44 * uKp) + auroraAmb * 0.08;
+    col = mix(col, horCol, clamp(horBand * 0.48, 0.0, 0.72));
+  }
+
+  // Clamp extreme NaN/Inf safety
+  col = clamp(col, vec3(0.0), vec3(12.0));
+  if (uIsLDR > 0.5) {
+    // Soft compression if device lacked floating-point FBO support
+    col = col / (vec3(1.0) + col * 0.32);
+  }
+  fragColor = vec4(col, 1.0);
+}`;
+
+/* ------------------- PASS 2: TEMPORAL MOTION BLUR ----------------------- */
+const TEMPORAL_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uCurr;
+uniform sampler2D uPrev;
+uniform float uBlend;
+uniform float uReset;
+void main() {
+  vec3 c = texture(uCurr, vUv).rgb;
+  if (uReset > 0.5 || uBlend <= 0.001) {
+    fragColor = vec4(c, 1.0);
+    return;
+  }
+  vec3 p = texture(uPrev, vUv).rgb;
+  // Soft neighborhood clamp reduces ghosting on fast aurora streaks
+  vec3 blended = mix(c, p, uBlend);
+  fragColor = vec4(blended, 1.0);
+}`;
+
+/* ------------------- PASS 3: BLOOM PREFILTER + DOWNSAMPLE --------------- */
+const BLOOM_DOWN_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uTex;
+uniform vec2 uTexel;
+uniform float uThreshold;
+uniform int uFirst;
+
+vec3 softThreshold(vec3 c, float thresh) {
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float knee = thresh * 0.55 + 0.001;
+  float soft = clamp(lum - thresh + knee, 0.0, 2.0 * knee);
+  soft = soft * soft / (4.0 * knee);
+  float contrib = max(soft, lum - thresh) / max(lum, 0.0001);
+  return c * max(0.0, contrib);
+}
+
+void main() {
+  vec2 t = uTexel;
+  // 9-tap tent downsample (firefly-safe)
+  vec3 c  = texture(uTex, vUv).rgb * 0.25;
+  c += (texture(uTex, vUv + vec2(-t.x, -t.y)).rgb +
+        texture(uTex, vUv + vec2( t.x, -t.y)).rgb +
+        texture(uTex, vUv + vec2(-t.x,  t.y)).rgb +
+        texture(uTex, vUv + vec2( t.x,  t.y)).rgb) * 0.125;
+  c += (texture(uTex, vUv + vec2(-t.x, 0.0)).rgb +
+        texture(uTex, vUv + vec2( t.x, 0.0)).rgb +
+        texture(uTex, vUv + vec2(0.0, -t.y)).rgb +
+        texture(uTex, vUv + vec2(0.0,  t.y)).rgb) * 0.0625;
+  if (uFirst == 1) {
+    c = softThreshold(c, uThreshold);
+    c = min(c, vec3(4.5));
+  }
+  fragColor = vec4(c, 1.0);
+}`;
+
+/* ------------------- PASS 4: BLOOM UPSAMPLE (TENT) ---------------------- */
+const BLOOM_UP_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uLow;
+uniform sampler2D uHigh;
+uniform vec2 uTexel;
+uniform float uWeight;
+void main() {
+  vec2 t = uTexel;
+  vec3 b = texture(uLow, vUv).rgb * 0.25;
+  b += (texture(uLow, vUv + vec2(-t.x, 0.0)).rgb +
+        texture(uLow, vUv + vec2( t.x, 0.0)).rgb +
+        texture(uLow, vUv + vec2(0.0, -t.y)).rgb +
+        texture(uLow, vUv + vec2(0.0,  t.y)).rgb) * 0.125;
+  b += (texture(uLow, vUv + vec2(-t.x, -t.y)).rgb +
+        texture(uLow, vUv + vec2( t.x, -t.y)).rgb +
+        texture(uLow, vUv + vec2(-t.x,  t.y)).rgb +
+        texture(uLow, vUv + vec2( t.x,  t.y)).rgb) * 0.0625;
+  vec3 h = texture(uHigh, vUv).rgb;
+  fragColor = vec4(h + b * uWeight, 1.0);
+}`;
+
+/* ------------------- PASS 5: FINAL ACES COMPOSITE ----------------------- */
+const COMPOSITE_FS = `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+uniform sampler2D uScene;
+uniform sampler2D uBloom;
+uniform float uExposure;
+uniform float uBloomStrength;
+uniform float uIsLDR;
+uniform vec2  uRes;
+uniform float uSubstorm;
+
+vec3 acesFilm(vec3 x) {
+  const float a = 2.51;
+  const float b = 0.03;
+  const float c = 2.43;
+  const float d = 0.59;
+  const float e = 0.14;
+  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+}
+
+float hash12(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+void main() {
+  vec2 centered = vUv - 0.5;
+  float dist2 = dot(centered, centered);
+
+  // Subtle lens chromatic micro-dispersion at extreme screen edges
+  vec2 ca = centered * dist2 * 0.0065;
+  vec3 col;
+  col.r = texture(uScene, vUv + ca).r;
+  col.g = texture(uScene, vUv).g;
+  col.b = texture(uScene, vUv - ca).b;
+
+  vec3 bloom = texture(uBloom, vUv).rgb;
+  if (uIsLDR > 0.5) {
+    col = col / max(vec3(0.05), vec3(1.0) - col * 0.32);
+  }
+  col += bloom * uBloomStrength;
+
+  // Exposure + gentle substorm dynamic boost
+  col *= uExposure * (1.0 + 0.14 * uSubstorm);
+
+  // Subtle luxury vignette
+  float vig = smoothstep(0.95, 0.22, dist2 * 1.15);
+  col *= mix(0.68, 1.0, vig);
+
+  // ACES filmic tonemapping + subtle cool obsidian toe / crisp highlights
+  col = acesFilm(col);
+  col = pow(col, vec3(1.0 / 2.2));
+
+  // Ultra-fine 1-LSB dither eliminates sky gradient banding
+  col += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0);
+  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const info = gl.getShaderInfoLog(s);
+    console.error('Shader compile error:', info);
+    throw new Error('Shader compile failed: ' + info);
+  }
+  return s;
+}
+
+function createProgram(fsSrc) {
+  const vs = compileShader(gl.VERTEX_SHADER, QUAD_VS);
+  const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  const p = gl.createProgram();
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    const info = gl.getProgramInfoLog(p);
+    console.error('Program link error:', info);
+    throw new Error('Program link failed: ' + info);
+  }
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  const uniforms = {};
+  const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < count; i++) {
+    const info = gl.getActiveUniform(p, i);
+    uniforms[info.name] = gl.getUniformLocation(p, info.name);
+  }
+  return { program: p, uniforms };
+}
+
+const progScene     = createProgram(SCENE_FS);
+const progTemporal  = createProgram(TEMPORAL_FS);
+const progBloomDown = createProgram(BLOOM_DOWN_FS);
+const progBloomUp   = createProgram(BLOOM_UP_FS);
+const progComposite = createProgram(COMPOSITE_FS);
+
+// Empty VAO for gl_VertexID fullscreen triangle
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+
+/* =========================================================================
+   4. FRAMEBUFFERS (RGBA16F HDR -> RGBA8 FALLBACK)
+   ========================================================================= */
+function createRT(w, h, wantHDR) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  const internalFormat = wantHDR ? gl.RGBA16F : gl.RGBA8;
+  const type = wantHDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+  const filter = (wantHDR && !extFloatLinear && !extColorHalf) ? gl.NEAREST : gl.LINEAR;
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, gl.RGBA, type, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (status !== gl.FRAMEBUFFER_COMPLETE) {
+    gl.deleteTexture(tex);
+    gl.deleteFramebuffer(fb);
+    return null;
+  }
+  return { fb, tex, w, h };
+}
+
+let fboScene = null, fboAccumA = null, fboAccumB = null;
+let bloomDown = [], bloomUp = [];
+let accumToggle = false;
+let rtW = 0, rtH = 0;
+
+function destroyRTs() {
+  [fboScene, fboAccumA, fboAccumB, ...bloomDown, ...bloomUp].forEach(rt => {
+    if (!rt) return;
+    gl.deleteTexture(rt.tex);
+    gl.deleteFramebuffer(rt.fb);
+  });
+  fboScene = fboAccumA = fboAccumB = null;
+  bloomDown = [];
+  bloomUp = [];
+}
+
+function rebuildRTs(w, h) {
+  w = Math.max(160, Math.floor(w));
+  h = Math.max(100, Math.floor(h));
+  if (w === rtW && h === rtH && fboScene) return;
+  destroyRTs();
+
+  let ok = false;
+  if (useHDR) {
+    fboScene = createRT(w, h, true);
+    if (fboScene) ok = true;
+    else {
+      useHDR = false; // clean graceful fallback
+      console.warn('RGBA16F FBO unavailable, falling back to RGBA8');
+    }
+  }
+  if (!ok) {
+    fboScene = createRT(w, h, false);
+  }
+  fboAccumA = createRT(w, h, useHDR);
+  fboAccumB = createRT(w, h, useHDR);
+
+  // 4-level bloom pyramid
+  let bw = Math.max(2, w >> 1), bh = Math.max(2, h >> 1);
+  for (let i = 0; i < 4; i++) {
+    bloomDown.push(createRT(bw, bh, useHDR));
+    bw = Math.max(2, bw >> 1);
+    bh = Math.max(2, bh >> 1);
+  }
+  for (let i = 0; i < 3; i++) {
+    bloomUp.push(createRT(bloomDown[2 - i].w, bloomDown[2 - i].h, useHDR));
+  }
+
+  rtW = w; rtH = h;
+  state.resetHistory = true;
+  updatePerfReadout();
+}
+
+function getTargetScale() {
+  const dpr = window.devicePixelRatio || 1;
+  switch (state.resMode) {
+    case 'perf':   return 0.65;
+    case 'native': return Math.min(dpr, 1.0);
+    case 'high':   return Math.min(dpr, 2.0);
+    default:       return Math.max(0.50, Math.min(Math.min(dpr, 1.50), state.autoScale));
+  }
+}
+
+function getQualityBudgets() {
+  switch (state.resMode) {
+    case 'perf':   return { terrain: 76, aurora: 24, refl: 10 };
+    case 'native': return { terrain: 96, aurora: 36, refl: 14 };
+    case 'high':   return { terrain: 120, aurora: 52, refl: 18 };
+    default: {
+      const s = state.autoScale;
+      if (s < 0.72) return { terrain: 84, aurora: 26, refl: 10 };
+      if (s < 0.95) return { terrain: 96, aurora: 32, refl: 13 };
+      return { terrain: 112, aurora: 40, refl: 15 };
+    }
+  }
+}
+
+function ensureCanvasSize() {
+  const rect = canvas.getBoundingClientRect();
+  const cssW = Math.max(1, rect.width || window.innerWidth);
+  const cssH = Math.max(1, rect.height || window.innerHeight);
+  const scale = getTargetScale();
+  state.renderScale = scale;
+  const w = Math.max(160, Math.round(cssW * scale));
+  const h = Math.max(100, Math.round(cssH * scale));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  rebuildRTs(w, h);
+}
+
+/* =========================================================================
+   5. PROCEDURAL WEB AUDIO ENGINE (ZERO EXTERNAL FILES)
+   ========================================================================= */
+const audio = {
+  ctx: null,
+  master: null,
+  droneFilter: null,
+  choirGain: null,
+  windFilter: null,
+  windGain: null,
+  waterFilter: null,
+  waterGain: null,
+  enabled: false,
+  sparkTimer: null,
+
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    this.ctx = ctx;
+
+    const master = ctx.createGain();
+    master.gain.value = 0.0001;
+    master.connect(ctx.destination);
+    this.master = master;
+
+    // Procedural 3.8s diffused stereo convolution reverb impulse response
+    const irLen = Math.floor(ctx.sampleRate * 3.8);
+    const irBuf = ctx.createBuffer(2, irLen, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = irBuf.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < irLen; i++) {
+        const env = Math.pow(1.0 - i / irLen, 2.75);
+        const raw = (Math.random() * 2 - 1) * env;
+        lp = lp * 0.62 + raw * 0.38;
+        data[i] = lp * 0.65;
+      }
+    }
+    const reverb = ctx.createConvolver();
+    reverb.buffer = irBuf;
+    const wetGain = ctx.createGain();
+    wetGain.gain.value = 0.56;
+    reverb.connect(wetGain);
+    wetGain.connect(master);
+
+    // 1. Sub-bass Arctic Drone (D1, A1, D2)
+    const droneFilter = ctx.createBiquadFilter();
+    droneFilter.type = 'lowpass';
+    droneFilter.frequency.value = 115;
+    droneFilter.Q.value = 1.4;
+    const droneGain = ctx.createGain();
+    droneGain.gain.value = 0.24;
+    droneFilter.connect(droneGain);
+    droneGain.connect(master);
+    droneGain.connect(reverb);
+    this.droneFilter = droneFilter;
+
+    [
+      { f: 36.71, type: 'sine',     g: 0.55 },
+      { f: 55.00, type: 'triangle', g: 0.24 },
+      { f: 73.42, type: 'sine',     g: 0.20 },
+      { f: 73.85, type: 'triangle', g: 0.08 } // slow beating shimmer
+    ].forEach(o => {
+      const osc = ctx.createOscillator();
+      osc.type = o.type;
+      osc.frequency.value = o.f;
+      const g = ctx.createGain();
+      g.gain.value = o.g;
+      osc.connect(g);
+      g.connect(droneFilter);
+      osc.start();
+    });
+
+    // 2. Aurora Lydian Shimmer Choir Pad (D3, A3, E4, F#4, C#5)
+    const choirGain = ctx.createGain();
+    choirGain.gain.value = 0.045;
+    const choirLP = ctx.createBiquadFilter();
+    choirLP.type = 'lowpass';
+    choirLP.frequency.value = 920;
+    choirGain.connect(choirLP);
+    choirLP.connect(reverb);
+    this.choirGain = choirGain;
+
+    [146.83, 220.00, 329.63, 369.99, 554.37].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.06 + i * 0.017;
+      const lfoG = ctx.createGain();
+      lfoG.gain.value = 0.7;
+      lfo.connect(lfoG);
+      lfoG.connect(osc.frequency);
+      const vg = ctx.createGain();
+      vg.gain.value = i < 2 ? 0.35 : 0.16;
+      osc.connect(vg);
+      vg.connect(choirGain);
+      osc.start();
+      lfo.start();
+    });
+
+    // 3. Stereo Pink-ish Noise for Altitude Wind & Shoreline Water Lapping
+    const nLen = ctx.sampleRate * 4;
+    const nBuf = ctx.createBuffer(2, nLen, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = nBuf.getChannelData(ch);
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < nLen; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.950 * b2 + white * 0.048;
+        d[i] = (b0 + b1 + b2 + white * 0.02) * 0.9;
+      }
+    }
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = nBuf;
+    noiseSrc.loop = true;
+
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 420;
+    windFilter.Q.value = 0.75;
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0.08;
+    noiseSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(reverb);
+    windGain.connect(master);
+
+    const waterFilter = ctx.createBiquadFilter();
+    waterFilter.type = 'lowpass';
+    waterFilter.frequency.value = 240;
+    const waterGain = ctx.createGain();
+    waterGain.gain.value = 0.12;
+    noiseSrc.connect(waterFilter);
+    waterFilter.connect(waterGain);
+    waterGain.connect(master);
+    noiseSrc.start();
+
+    this.windFilter = windFilter;
+    this.windGain = windGain;
+    this.waterFilter = waterFilter;
+    this.waterGain = waterGain;
+
+    // 4. Stochastic crystalline FM bell partials (aurora sparkle)
+    const chimeNotes = [587.33, 659.25, 739.99, 880.00, 1108.73, 1318.51];
+    this.sparkTimer = setInterval(() => {
+      if (!this.enabled || !this.ctx || state.paused) return;
+      if (Math.random() > 0.42 + state.substormStrength * 0.40) return;
+      const now = this.ctx.currentTime;
+      const f = chimeNotes[Math.floor(Math.random() * chimeNotes.length)];
+      const osc = this.ctx.createOscillator();
+      const mod = this.ctx.createOscillator();
+      const modG = this.ctx.createGain();
+      const env = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      mod.frequency.value = f * 2.0;
+      modG.gain.value = f * (0.28 + state.substormStrength * 0.35);
+      mod.connect(modG);
+      modG.connect(osc.frequency);
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.exponentialRampToValueAtTime(0.022 + state.substormStrength * 0.025, now + 0.14);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+      osc.connect(env);
+      env.connect(reverb);
+      osc.start(now); mod.start(now);
+      osc.stop(now + 2.9); mod.stop(now + 2.9);
+    }, 1700);
+  },
+
+  toggle() {
+    this.init();
+    if (!this.ctx) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this.enabled = !this.enabled;
+    const now = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setTargetAtTime(this.enabled ? 0.44 : 0.0001, now, 0.25);
+    return this.enabled;
+  },
+
+  update(alt, kpNorm, substorm, t) {
+    if (!this.enabled || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const altFrac = Math.min(1, Math.max(0, (alt - 2.0) / 36.0));
+    // Low altitude: soothing shoreline water hush; high altitude: airy mountain wind
+    this.waterGain.gain.setTargetAtTime((1.0 - altFrac) * 0.16, now, 0.2);
+    this.waterFilter.frequency.setTargetAtTime(190 + Math.sin(t * 0.7) * 70, now, 0.2);
+    this.windGain.gain.setTargetAtTime(0.04 + altFrac * 0.18 + substorm * 0.08, now, 0.25);
+    this.windFilter.frequency.setTargetAtTime(300 + altFrac * 520 + Math.sin(t * 0.35) * 90, now, 0.25);
+    // Drone warmth & choir swell with Kp and substorm surges
+    this.droneFilter.frequency.setTargetAtTime(95 + kpNorm * 95 + substorm * 180, now, 0.35);
+    this.choirGain.gain.setTargetAtTime(0.03 + kpNorm * 0.045 + substorm * 0.085, now, 0.35);
+  }
+};
+
+/* =========================================================================
+   6. UI WIRING & HELPERS
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg, ms = 1800) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+function gScaleLabel(kp) {
+  if (kp >= 8.6) return 'G5 · Extreme';
+  if (kp >= 7.6) return 'G4 · Severe';
+  if (kp >= 6.1) return 'G3 · Strong';
+  if (kp >= 5.0) return 'G2 · Moderate';
+  if (kp >= 4.0) return 'G1 · Minor';
+  return 'G0 · Quiet';
+}
+
+function gShort(kp) {
+  if (kp >= 8.6) return 'G5';
+  if (kp >= 7.6) return 'G4';
+  if (kp >= 6.1) return 'G3';
+  if (kp >= 5.0) return 'G2';
+  if (kp >= 4.0) return 'G1';
+  return 'G0';
+}
+
+function applyPalette(idx) {
+  state.paletteIndex = idx;
+  const pal = PALETTES[idx];
+  document.documentElement.style.setProperty('--accent', pal.accentCSS);
+  document.documentElement.style.setProperty('--accent-warm', pal.accentWarmCSS);
+  document.querySelectorAll('.swatch-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+}
+
+function setKp(val) {
+  state.kp = Math.min(9.0, Math.max(1.0, Number(val)));
+  $('rngKp').value = state.kp.toFixed(1);
+  $('valKp').textContent = state.kp.toFixed(1);
+  $('lblStormScale').textContent = gScaleLabel(state.kp);
+  $('kpReadout').textContent = `Kp ${state.kp.toFixed(1)} · ${gShort(state.kp)}`;
+  $('kpBtn').classList.toggle('storm', state.kp >= 7.5 || state.substormStrength > 0.15);
+  document.querySelectorAll('#stormSeg .seg-btn').forEach(btn => {
+    const target = Number(btn.dataset.kp);
+    const active = (target < 4.5 && state.kp < 4.5) ||
+                   (target >= 4.5 && target < 7.8 && state.kp >= 4.5 && state.kp < 7.8) ||
+                   (target >= 7.8 && state.kp >= 7.8);
+    btn.classList.toggle('active', active);
+  });
+}
+
+function selectPreset(idx, silent = false) {
+  state.presetIndex = ((idx % PRESETS.length) + PRESETS.length) % PRESETS.length;
+  const p = PRESETS[state.presetIndex];
+  $('presetIdx').textContent = p.idx;
+  $('presetName').textContent = p.name;
+  document.querySelectorAll('.preset-item').forEach((el, i) => el.classList.toggle('active', i === state.presetIndex));
+  resetCameraOffsets();
+  state.resetHistory = true;
+  if (!silent) toast(`${p.idx} · ${p.name}`);
+}
+
+function resetCameraOffsets() {
+  state.targetUserYaw = 0;
+  state.targetUserPitch = 0;
+  state.targetUserRoll = 0;
+  state.targetUserLat = 0;
+  state.targetUserAlt = 0;
+  state.targetUserZoom = 1.0;
+  state.rollOffset = 0;
+  $('rngRoll').value = 0;
+  $('valRoll').textContent = '0°';
+}
+
+function triggerSubstorm() {
+  state.substormPhase = 14.0; // 14-second CME surge arc
+  $('btnStorm').classList.add('storm-active');
+  $('kpBtn').classList.add('storm');
+  toast('Geomagnetic substorm triggered (14s surge)');
+}
+
+function toggleCompareStorm() {
+  if (state.kp >= 7.5) {
+    setKp(state.prevKpBeforeCompare || 3.2);
+    toast(`Calm aurora · Kp ${state.kp.toFixed(1)}`);
+  } else {
+    state.prevKpBeforeCompare = state.kp;
+    setKp(8.8);
+    toast('G5 Superstorm · Kp 8.8');
+  }
+}
+
+function togglePause() {
+  state.paused = !state.paused;
+  $('icoPlay').innerHTML = state.paused
+    ? '<polygon points="7 4 19 12 7 20 7 4"/>'
+    : '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+  toast(state.paused ? 'Paused' : 'Resumed', 1200);
+}
+
+function toggleFlight() {
+  state.flight = !state.flight;
+  $('btnFlight').classList.toggle('active', state.flight);
+  toast(state.flight ? 'Endless flight ON' : 'Hover mode');
+}
+
+function toggleTour() {
+  state.tour = !state.tour;
+  state.tourTimer = 0;
+  $('btnTour').classList.toggle('active', state.tour);
+  toast(state.tour ? 'Cinematic tour ON' : 'Cinematic tour OFF');
+}
+
+function toggleExtras() {
+  state.extrasOn = !state.extrasOn;
+  toast(state.extrasOn ? 'Deep sky & extra depth ON' : 'Minimalist sky mode (V)');
+}
+
+function toggleAudio() {
+  const on = audio.toggle();
+  $('btnAudio').classList.toggle('active', on);
+  $('icoAudio').innerHTML = on
+    ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
+    : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
+  toast(on ? 'Procedural audio ON' : 'Audio muted', 1400);
+}
+
+function toggleHUD(force) {
+  state.hudHidden = typeof force === 'boolean' ? force : !state.hudHidden;
+  $('hud').classList.toggle('hidden', state.hudHidden);
+  if (state.hudHidden) {
+    closeAllDrawers();
+    $('restoreHint').classList.add('show');
+    setTimeout(() => $('restoreHint').classList.remove('show'), 2600);
+  }
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+function closeAllDrawers() {
+  $('settingsDrawer').classList.remove('open');
+  $('helpDrawer').classList.remove('open');
+  $('presetWrap').classList.remove('open');
+  $('btnSettings').classList.remove('active');
+  $('btnHelp').classList.remove('active');
+}
+
+function updatePerfReadout() {
+  const b = getQualityBudgets();
+  $('perfInfo').textContent = `${rtW}×${rtH} · ${state.renderScale.toFixed(2)}× · ${useHDR ? 'RGBA16F HDR' : 'RGBA8'} · T${b.terrain}/A${b.aurora}`;
+}
+
+/* Populate Palettes & Presets */
+const palGrid = $('paletteGrid');
+PALETTES.forEach((p, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'swatch-btn' + (i === 0 ? ' active' : '');
+  btn.innerHTML = `<span class="swatch-dot" style="background:${p.swatch}"></span><span>${p.name}</span>`;
+  btn.addEventListener('click', () => { applyPalette(i); toast(`Palette · ${p.name}`, 1200); });
+  palGrid.appendChild(btn);
+});
+
+const presetList = $('presetList');
+PRESETS.forEach((p, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'preset-item' + (i === 0 ? ' active' : '');
+  btn.innerHTML = `<span class="p-key">${p.key}</span><span class="p-meta"><span>${p.name}</span><span class="p-sub">${p.sub}</span></span>`;
+  btn.addEventListener('click', () => {
+    state.tour = false; $('btnTour').classList.remove('active');
+    selectPreset(i);
+    $('presetWrap').classList.remove('open');
+  });
+  presetList.appendChild(btn);
+});
+
+/* Control Event Listeners */
+$('kpBtn').addEventListener('click', toggleCompareStorm);
+$('btnAudio').addEventListener('click', toggleAudio);
+$('btnShot').addEventListener('click', () => { state.capturePending = true; });
+$('btnFull').addEventListener('click', toggleFullscreen);
+$('btnHide').addEventListener('click', () => toggleHUD(true));
+$('btnPlay').addEventListener('click', togglePause);
+$('btnTour').addEventListener('click', toggleTour);
+$('btnStorm').addEventListener('click', triggerSubstorm);
+$('btnSubstormDrawer').addEventListener('click', triggerSubstorm);
+$('btnFlight').addEventListener('click', toggleFlight);
+$('btnReset').addEventListener('click', () => { resetCameraOffsets(); toast('Camera reset', 1200); });
+$('btnToggleExtras').addEventListener('click', toggleExtras);
+
+$('presetTrigger').addEventListener('click', e => {
+  e.stopPropagation();
+  const open = $('presetWrap').classList.toggle('open');
+  if (open) { $('settingsDrawer').classList.remove('open'); $('helpDrawer').classList.remove('open'); }
+});
+
+$('btnSettings').addEventListener('click', () => {
+  const open = !$('settingsDrawer').classList.contains('open');
+  closeAllDrawers();
+  if (open) { $('settingsDrawer').classList.add('open'); $('btnSettings').classList.add('active'); }
+});
+$('closeSettings').addEventListener('click', closeAllDrawers);
+
+$('btnHelp').addEventListener('click', () => {
+  const open = !$('helpDrawer').classList.contains('open');
+  closeAllDrawers();
+  if (open) { $('helpDrawer').classList.add('open'); $('btnHelp').classList.add('active'); }
+});
+$('closeHelp').addEventListener('click', closeAllDrawers);
+
+// Sliders
+const bindRange = (id, valId, fmt, fn) => {
+  const el = $(id);
+  el.addEventListener('input', () => {
+    const v = Number(el.value);
+    $(valId).textContent = fmt(v);
+    fn(v);
+  });
+};
+bindRange('rngContrast',    'valContrast',    v => `${Math.round(v * 100)}%`, v => state.contrast = v);
+bindRange('rngDepth',       'valDepth',       v => `${Math.round(v * 100)}%`, v => state.depth = v);
+bindRange('rngStars',       'valStars',       v => `${Math.round(v * 100)}%`, v => state.stars = v);
+bindRange('rngKp',          'valKp',          v => v.toFixed(1),              v => setKp(v));
+bindRange('rngCurtainAlt',  'valAltCurtain',  v => `${Math.round(v * 100)} km`, v => state.curtainAlt = v);
+bindRange('rngWaveSpeed',   'valWaveSpeed',   v => `${v.toFixed(2)}×`,        v => state.waveSpeed = v);
+bindRange('rngFlightSpeed', 'valFlightSpeed', v => `${v.toFixed(2)}×`,        v => state.flightSpeed = v);
+bindRange('rngTimeScale',   'valTimeScale',   v => `${v.toFixed(2)}×`,        v => state.timeScale = v);
+bindRange('rngExposure',    'valExposure',    v => `${v.toFixed(2)}×`,        v => state.exposure = v);
+bindRange('rngMist',        'valMist',        v => `${Math.round(v * 100)}%`, v => state.mist = v);
+bindRange('rngRipples',     'valRipples',     v => `${Math.round(v * 100)}%`, v => state.ripples = v);
+bindRange('rngBloom',       'valBloom',       v => `${v.toFixed(2)}×`,        v => state.bloom = v);
+bindRange('rngBlur',        'valBlur',        v => `${Math.round(v * 100)}%`, v => state.motionBlur = v);
+bindRange('rngRoll',        'valRoll',        v => `${Math.round(v)}°`,       v => state.rollOffset = v);
+$('chkMoon').addEventListener('change', e => state.moonOn = e.target.checked);
+
+// Segmented buttons
+document.querySelectorAll('#stormSeg .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => setKp(Number(btn.dataset.kp)));
+});
+document.querySelectorAll('#resSeg .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.resMode = btn.dataset.res;
+    document.querySelectorAll('#resSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    ensureCanvasSize();
+    toast(`Resolution · ${btn.textContent}`, 1200);
+  });
+});
+document.querySelectorAll('#fpsCapSeg .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.fpsCap = Number(btn.dataset.fps);
+    document.querySelectorAll('#fpsCapSeg .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+    toast(state.fpsCap ? `Target cap · ${state.fpsCap} FPS` : 'Display refresh rate', 1200);
+  });
+});
+
+/* Pointer & Touch Controls */
+let ptrMode = 'none';
+let lastX = 0, lastY = 0;
+let activePointers = new Map();
+let prevPinchDist = 0;
+
+function cancelTourOnInteract() {
+  if (state.tour) {
+    state.tour = false;
+    $('btnTour').classList.remove('active');
+    toast('Tour yielded to manual control', 1400);
+  }
+}
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('dblclick', () => { if (state.hudHidden) toggleHUD(false); });
+
+canvas.addEventListener('pointerdown', e => {
+  $('presetWrap').classList.remove('open');
+  canvas.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 1) {
+    lastX = e.clientX; lastY = e.clientY;
+    ptrMode = (e.button === 2) ? 'roll' : (e.shiftKey ? 'pan' : 'look');
+    state.dragging = true;
+    canvas.classList.add('dragging');
+  } else if (activePointers.size === 2) {
+    const pts = [...activePointers.values()];
+    prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    ptrMode = 'pinch';
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!activePointers.has(e.pointerId)) return;
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (ptrMode === 'pinch' && activePointers.size >= 2) {
+    const pts = [...activePointers.values()];
+    const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    if (prevPinchDist > 5) {
+      cancelTourOnInteract();
+      const factor = dist / prevPinchDist;
+      state.targetUserZoom = Math.min(2.6, Math.max(0.58, state.targetUserZoom * factor));
+    }
+    prevPinchDist = dist;
+    return;
+  }
+
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  if (Math.abs(dx) + Math.abs(dy) > 0) cancelTourOnInteract();
+
+  const sens = 0.0032 / Math.max(0.6, state.camZoom);
+  if (ptrMode === 'look') {
+    state.targetUserYaw   = Math.max(-1.6, Math.min(1.6, state.targetUserYaw - dx * sens));
+    state.targetUserPitch = Math.max(-0.62, Math.min(0.88, state.targetUserPitch + dy * sens));
+  } else if (ptrMode === 'roll') {
+    state.targetUserRoll = Math.max(-45, Math.min(45, state.targetUserRoll + dx * 0.18));
+  } else if (ptrMode === 'pan') {
+    state.targetUserLat = Math.max(-9.0, Math.min(9.0, state.targetUserLat - dx * 0.025));
+    state.targetUserAlt = Math.max(-4.5, Math.min(35.0, state.targetUserAlt + dy * 0.04));
+  }
+});
+
+const endPointer = e => {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size === 0) {
+    ptrMode = 'none';
+    state.dragging = false;
+    canvas.classList.remove('dragging');
+  }
+};
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  cancelTourOnInteract();
+  const mult = Math.exp(-e.deltaY * 0.0012);
+  state.targetUserZoom = Math.min(2.6, Math.max(0.58, state.targetUserZoom * mult));
+}, { passive: false });
+
+/* Keyboard Shortcuts */
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); togglePause(); }
+  else if (k >= '1' && k <= '9') { state.tour = false; $('btnTour').classList.remove('active'); selectPreset(Number(k) - 1); }
+  else if (k === '0') { state.tour = false; $('btnTour').classList.remove('active'); selectPreset(9); }
+  else if (k === 't') toggleTour();
+  else if (k === 'e') triggerSubstorm();
+  else if (k === 'o') toggleFlight();
+  else if (k === 'k') toggleCompareStorm();
+  else if (k === 'r') { resetCameraOffsets(); toast('Camera reset', 1200); }
+  else if (k === 'v') toggleExtras();
+  else if (k === 'm') toggleAudio();
+  else if (k === 'p') state.capturePending = true;
+  else if (k === 'f') toggleFullscreen();
+  else if (k === 'h') toggleHUD();
+  else if (k === '?') $('btnHelp').click();
+  else if (k === 'escape') closeAllDrawers();
+  else if (k === 'arrowleft')  { cancelTourOnInteract(); state.targetUserYaw   += 0.05; }
+  else if (k === 'arrowright') { cancelTourOnInteract(); state.targetUserYaw   -= 0.05; }
+  else if (k === 'arrowup')    { cancelTourOnInteract(); state.targetUserPitch += 0.04; }
+  else if (k === 'arrowdown')  { cancelTourOnInteract(); state.targetUserPitch -= 0.04; }
+});
+
+window.addEventListener('resize', () => ensureCanvasSize());
+
+/* Close preset popover when clicking outside */
+document.addEventListener('click', e => {
+  if (!e.target.closest('#presetWrap')) $('presetWrap').classList.remove('open');
+});
+
+/* =========================================================================
+   7. CAMERA BASIS & MAIN RENDER LOOP
+   ========================================================================= */
+function buildCamBasis(yaw, pitch, rollRad) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const cy = Math.cos(yaw),   sy = Math.sin(yaw);
+  // Look down -Z when yaw=0, pitch=0
+  const fwd = [ -sy * cp, sp, -cy * cp ];
+  // Right = normalize(cross(fwd, worldUp))
+  let rx = fwd[1]*0 - fwd[2]*1; // -fwd.z
+  let ry = 0;
+  let rz = fwd[0]*1 - fwd[1]*0; // fwd.x
+  const rLen = Math.hypot(rx, ry, rz) || 1;
+  rx /= rLen; rz /= rLen;
+  // Up = cross(right, fwd)
+  let ux = ry*fwd[2] - rz*fwd[1];
+  let uy = rz*fwd[0] - rx*fwd[2];
+  let uz = rx*fwd[1] - ry*fwd[0];
+
+  // Apply camera roll around forward axis
+  const cr = Math.cos(rollRad), sr = Math.sin(rollRad);
+  const rRx = rx * cr + ux * sr, rRy = ry * cr + uy * sr, rRz = rz * cr + uz * sr;
+  const uRx = -rx * sr + ux * cr, uRy = -ry * sr + uy * cr, uRz = -rz * sr + uz * cr;
+
+  // Column-major mat3 for GLSL: (right, up, fwd)
+  return new Float32Array([
+    rRx, rRy, rRz,
+    uRx, uRy, uRz,
+    fwd[0], fwd[1], fwd[2]
+  ]);
+}
+
+function drawPass(prog, targetFbo, w, h) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo);
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(prog.program);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+let lastNow = performance.now();
+let lastRenderTime = 0;
+let scaleCooldown = 0;
+
+function renderFrame(now) {
+  requestAnimationFrame(renderFrame);
+
+  // Frame-rate cap scheduler
+  if (state.fpsCap > 0) {
+    const minInterval = 1000.0 / state.fpsCap - 1.5;
+    if (now - lastRenderTime < minInterval) return;
+  }
+  const dtRaw = Math.min(0.1, (now - lastNow) * 0.001);
+  lastNow = now;
+  lastRenderTime = now;
+
+  // Auto-resolution scaler (gentle EMA hysteresis)
+  const frameMs = dtRaw * 1000.0;
+  state.emaMs = state.emaMs * 0.92 + frameMs * 0.08;
+  scaleCooldown -= dtRaw;
+  if (state.resMode === 'auto' && scaleCooldown <= 0) {
+    let changed = false;
+    if (state.emaMs > 28.0 && state.autoScale > 0.68) {
+      state.autoScale = Math.max(0.65, state.autoScale - 0.05);
+      changed = true;
+    } else if (state.emaMs < 15.5 && state.autoScale < Math.min(window.devicePixelRatio || 1, 1.45)) {
+      state.autoScale = Math.min(Math.min(window.devicePixelRatio || 1, 1.45), state.autoScale + 0.04);
+      changed = true;
+    }
+    if (changed) {
+      scaleCooldown = 0.75;
+      ensureCanvasSize();
+    }
+  }
+
+  // FPS display update
+  state.fpsFrames++;
+  state.fpsAccum += dtRaw;
+  if (state.fpsAccum >= 0.45) {
+    const fps = Math.round(state.fpsFrames / state.fpsAccum);
+    state.fpsDisplay = fps;
+    state.fpsFrames = 0; state.fpsAccum = 0;
+    $('fpsVal').textContent = `${fps} FPS`;
+    const dot = $('fpsDot');
+    dot.className = 'fps-dot' + (fps >= 48 ? '' : fps >= 28 ? ' warn' : ' low');
+  }
+
+  // Advance simulation
+  const dtSim = state.paused ? 0.0 : dtRaw * state.timeScale;
+  state.simTime += dtSim;
+
+  // Substorm surge envelope (fast rise, dramatic plateau, velvety decay)
+  if (state.substormPhase > 0 && !state.paused) {
+    state.substormPhase = Math.max(0, state.substormPhase - dtRaw);
+    const u = 1.0 - state.substormPhase / 14.0;
+    state.substormStrength = u < 0.14 ? (u / 0.14) : Math.pow(1.0 - (u - 0.14) / 0.86, 1.6);
+    if (state.substormPhase <= 0) {
+      state.substormStrength = 0;
+      $('btnStorm').classList.remove('storm-active');
+      $('kpBtn').classList.toggle('storm', state.kp >= 7.5);
+    }
+  }
+
+  // Cinematic Tour preset cycling
+  if (state.tour && !state.paused) {
+    state.tourTimer += dtRaw;
+    if (state.tourTimer >= 16.0) {
+      state.tourTimer = 0;
+      selectPreset(state.presetIndex + 1, false);
+    }
+  }
+
+  // Smoothly interpolate camera toward active preset
+  const p = PRESETS[state.presetIndex];
+  const k = 1.0 - Math.exp(-dtRaw * 3.0);
+  const kFast = 1.0 - Math.exp(-dtRaw * 9.0);
+  state.camAlt   += (p.alt   - state.camAlt)   * k;
+  state.camLat   += (p.lat   - state.camLat)   * k;
+  state.camPitch += (p.pitch - state.camPitch) * k;
+  state.camYaw   += (p.yaw   - state.camYaw)   * k;
+  state.camRoll  += (p.roll  - state.camRoll)  * k;
+  state.camZoom  += (p.zoom  - state.camZoom)  * k;
+  state.camSpeed += (p.speed - state.camSpeed) * k;
+
+  state.userYaw   += (state.targetUserYaw   - state.userYaw)   * kFast;
+  state.userPitch += (state.targetUserPitch - state.userPitch) * kFast;
+  state.userRoll  += (state.targetUserRoll  - state.userRoll)  * kFast;
+  state.userLat   += (state.targetUserLat   - state.userLat)   * kFast;
+  state.userAlt   += (state.targetUserAlt   - state.userAlt)   * kFast;
+  state.userZoom  += (state.targetUserZoom  - state.userZoom)  * kFast;
+
+  // Seamless endless flight along winding fjord channel
+  if (state.flight && !state.paused) {
+    state.worldZ -= state.camSpeed * state.flightSpeed * dtRaw;
+    if (state.worldZ < 0) state.worldZ += PERIOD;
+    if (state.worldZ >= PERIOD) state.worldZ -= PERIOD;
+  }
+
+  const cx = channelX(state.worldZ);
+  const dx = channelDX(state.worldZ);
+  const tangentYaw = Math.atan(dx); // natural heading following fjord curve
+  const bankRoll = -dx * 24.0;      // subtle banking glide into bends
+
+  const sway = Math.sin(state.simTime * 0.28) * 0.45;
+  const bob  = Math.sin(state.simTime * 0.42) * 0.22;
+
+  const finalAlt   = Math.max(1.15, state.camAlt + state.userAlt + bob);
+  const finalX     = cx + state.camLat + state.userLat + sway;
+  const finalYaw   = tangentYaw + state.camYaw + state.userYaw;
+  const finalPitch = Math.max(-0.65, Math.min(1.02, state.camPitch + state.userPitch));
+  const finalRoll  = (state.camRoll + state.rollOffset + state.userRoll + bankRoll * 0.35) * (Math.PI / 180.0);
+  const finalZoom  = Math.max(0.55, Math.min(2.8, state.camZoom * state.userZoom));
+  const tanHalfFov = Math.tan(Math.PI * 0.20) / finalZoom;
+
+  const camMat = buildCamBasis(finalYaw, finalPitch, finalRoll);
+  const pal = PALETTES[state.paletteIndex];
+  const kpNorm = (state.kp - 1.0) / 8.0;
+  const budgets = getQualityBudgets();
+
+  // Update telemetry every few frames (keeps DOM silky)
+  if ((state.frameCount & 3) === 0) {
+    $('telAlt').textContent = `${finalAlt.toFixed(1)} m`;
+    $('telPitch').textContent = `${finalPitch >= 0 ? '+' : ''}${(finalPitch * 57.2958).toFixed(1)}°`;
+    $('telZoom').textContent = `${finalZoom.toFixed(2)}×`;
+  }
+
+  audio.update(finalAlt, kpNorm, state.substormStrength, state.simTime);
+
+  /* ---- PASS 1: SCENE RAYMARCH -> fboScene ---- */
+  const uS = progScene.uniforms;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboScene.fb);
+  gl.viewport(0, 0, rtW, rtH);
+  gl.useProgram(progScene.program);
+  gl.uniform2f(uS.uRes, rtW, rtH);
+  gl.uniform1f(uS.uTime, state.simTime);
+  gl.uniform1f(uS.uFlightZ, state.worldZ);
+  gl.uniform3f(uS.uCamPos, finalX, finalAlt, state.worldZ);
+  gl.uniformMatrix3fv(uS.uCamMat, false, camMat);
+  gl.uniform1f(uS.uTanHalfFov, tanHalfFov);
+  gl.uniform1f(uS.uFramePhase, (state.frameCount % 64) * 0.6180339);
+
+  gl.uniform1i(uS.uTerrainSteps, budgets.terrain);
+  gl.uniform1i(uS.uAuroraSteps, budgets.aurora);
+  gl.uniform1i(uS.uReflSteps, budgets.refl);
+  gl.uniform1f(uS.uExtrasOn, state.extrasOn ? 1.0 : 0.0);
+  gl.uniform1f(uS.uMoonOn, state.moonOn ? 1.0 : 0.0);
+  gl.uniform1f(uS.uIsLDR, useHDR ? 0.0 : 1.0);
+
+  gl.uniform3fv(uS.uPalLow, pal.low);
+  gl.uniform3fv(uS.uPalMid, pal.mid);
+  gl.uniform3fv(uS.uPalHigh, pal.high);
+  gl.uniform3fv(uS.uPalCap, pal.cap);
+  gl.uniform3fv(uS.uSkyTop, pal.skyTop);
+  gl.uniform3fv(uS.uSkyHor, pal.skyHor);
+  gl.uniform3fv(uS.uFogTint, pal.fogTint);
+
+  gl.uniform1f(uS.uKp, kpNorm);
+  gl.uniform1f(uS.uSubstorm, state.substormStrength);
+  gl.uniform1f(uS.uContrast, state.contrast);
+  gl.uniform1f(uS.uDepth, state.depth);
+  gl.uniform1f(uS.uStars, state.stars);
+  gl.uniform1f(uS.uCurtainAlt, state.curtainAlt);
+  gl.uniform1f(uS.uWaveSpeed, state.waveSpeed);
+  gl.uniform1f(uS.uMist, state.mist);
+  gl.uniform1f(uS.uRipples, state.ripples);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  /* ---- PASS 2: TEMPORAL ACCUMULATION / MOTION BLUR ---- */
+  const prevFbo = accumToggle ? fboAccumA : fboAccumB;
+  const dstFbo  = accumToggle ? fboAccumB : fboAccumA;
+  const uT = progTemporal.uniforms;
+  gl.useProgram(progTemporal.program);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fboScene.tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prevFbo.tex);
+  gl.uniform1i(uT.uCurr, 0);
+  gl.uniform1i(uT.uPrev, 1);
+  // Dampen motion blur while dragging so orbiting feels razor sharp
+  const effBlur = state.dragging ? state.motionBlur * 0.18 : state.motionBlur;
+  gl.uniform1f(uT.uBlend, state.paused ? 0.0 : effBlur);
+  gl.uniform1f(uT.uReset, state.resetHistory ? 1.0 : 0.0);
+  drawPass(progTemporal, dstFbo.fb, rtW, rtH);
+  accumToggle = !accumToggle;
+  state.resetHistory = false;
+
+  /* ---- PASS 3: BLOOM DOWNSAMPLE PYRAMID (4 LEVELS) ---- */
+  const uBD = progBloomDown.uniforms;
+  gl.useProgram(progBloomDown.program);
+  let srcTex = dstFbo.tex;
+  let srcW = rtW, srcH = rtH;
+  for (let i = 0; i < bloomDown.length; i++) {
+    const rt = bloomDown[i];
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
+    gl.uniform1i(uBD.uTex, 0);
+    gl.uniform2f(uBD.uTexel, 1.0 / srcW, 1.0 / srcH);
+    gl.uniform1f(uBD.uThreshold, 0.80);
+    gl.uniform1i(uBD.uFirst, i === 0 ? 1 : 0);
+    drawPass(progBloomDown, rt.fb, rt.w, rt.h);
+    srcTex = rt.tex; srcW = rt.w; srcH = rt.h;
+  }
+
+  /* ---- PASS 4: BLOOM UPSAMPLE PYRAMID ---- */
+  const uBU = progBloomUp.uniforms;
+  gl.useProgram(progBloomUp.program);
+  let lowRT = bloomDown[3];
+  for (let i = 0; i < 3; i++) {
+    const highRT = bloomDown[2 - i];
+    const outRT = bloomUp[i];
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, lowRT.tex);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, highRT.tex);
+    gl.uniform1i(uBU.uLow, 0);
+    gl.uniform1i(uBU.uHigh, 1);
+    gl.uniform2f(uBU.uTexel, 1.0 / lowRT.w, 1.0 / lowRT.h);
+    gl.uniform1f(uBU.uWeight, 0.85);
+    drawPass(progBloomUp, outRT.fb, outRT.w, outRT.h);
+    lowRT = outRT;
+  }
+
+  /* ---- PASS 5: FINAL ACES COMPOSITE TO SCREEN ---- */
+  const uC = progComposite.uniforms;
+  gl.useProgram(progComposite.program);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dstFbo.tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lowRT.tex);
+  gl.uniform1i(uC.uScene, 0);
+  gl.uniform1i(uC.uBloom, 1);
+  gl.uniform1f(uC.uExposure, state.exposure);
+  gl.uniform1f(uC.uBloomStrength, state.bloom * 0.30);
+  gl.uniform1f(uC.uIsLDR, useHDR ? 0.0 : 1.0);
+  gl.uniform2f(uC.uRes, canvas.width, canvas.height);
+  gl.uniform1f(uC.uSubstorm, state.substormStrength);
+  drawPass(progComposite, null, canvas.width, canvas.height);
+
+  // Synchronous clean PNG capture right after composite draw
+  if (state.capturePending) {
+    state.capturePending = false;
+    try {
+      const a = document.createElement('a');
+      a.download = `borealis-${PRESETS[state.presetIndex].id || PRESETS[state.presetIndex].idx}-${Date.now()}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      toast('Saved high-res PNG snapshot', 1600);
+    } catch (err) {
+      toast('Snapshot failed', 1500);
+    }
+  }
+
+  state.frameCount++;
+}
+
+/* Boot */
+applyPalette(0);
+setKp(6.4);
+ensureCanvasSize();
+requestAnimationFrame(renderFrame);
+})();
+</script>
+</body>
+</html>

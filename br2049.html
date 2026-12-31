@@ -619,6 +619,37 @@
   }
   #restoreHint.show { opacity: 1; }
 
+  #captionLayer {
+    position: fixed;
+    left: 50%;
+    bottom: max(92px, env(safe-area-inset-bottom) + 74px);
+    transform: translateX(-50%) translateY(10px);
+    max-width: min(640px, 84vw);
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 8;
+  }
+  #captionLayer.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .caption-text {
+    font-size: clamp(14px, 1.8vw, 19px);
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    color: rgba(244, 241, 234, 0.94);
+    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85), 0 0 2px rgba(0, 0, 0, 0.9);
+  }
+  .caption-sub {
+    margin-top: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: 0.86;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+  }
+
   #fallback {
     position: fixed;
     inset: 0;
@@ -709,6 +740,11 @@
 <body>
 
 <canvas id="glCanvas"></canvas>
+
+<div id="captionLayer" aria-live="polite">
+  <div class="caption-text" id="captionText"></div>
+  <div class="caption-sub" id="captionSub"></div>
+</div>
 
 <div id="hud">
   <!-- TOP BAR -->
@@ -1007,7 +1043,7 @@
   <div style="max-width:440px">
     <h2 id="fallbackTitle" style="font-weight:500;letter-spacing:0.14em;margin-bottom:10px">WEBGL 2 REQUIRED</h2>
     <p id="fallbackMsg" style="color:var(--text-dim);font-size:13px;line-height:1.6">
-      BLADE RUNNER 2049 uses real-time WebGL 2 HDR raytracing and floating-point framebuffers. Please enable hardware acceleration or try the <a href="br2049-mobile.html" style="color:var(--accent)">lightweight edition</a>.
+      BLADE RUNNER 2049 uses real-time WebGL 2 HDR raytracing and floating-point framebuffers. Please enable hardware acceleration or try the <a href="legacy/br2049-mobile.html" style="color:var(--accent)">lightweight edition</a>.
     </p>
   </div>
 </div>
@@ -1196,8 +1232,34 @@ const state = {
   emaMs: 16.7,
   fpsFrames: 0,
   fpsAccum: 0,
-  fpsDisplay: 0
+  fpsDisplay: 0,
+  scaleMultiplier: 1.0
 };
+
+const _brEmbedParams = (() => {
+  const out = { embed: false, hud: null, palette: null, preset: null, scale: null, audio: null };
+  try {
+    const q = new URLSearchParams(window.location.search || '');
+    if (q.get('embed') === '1' || q.get('embed') === 'true') out.embed = true;
+    const hud = q.get('hud');
+    if (hud === '0' || hud === 'false') out.hud = false;
+    else if (hud === '1' || hud === 'true') out.hud = true;
+    const pal = q.get('palette');
+    if (pal !== null && pal !== '') out.palette = /^\d+$/.test(pal) ? Number(pal) : pal;
+    const pre = q.get('preset');
+    if (pre !== null && pre !== '') out.preset = /^\d+$/.test(pre) && pre.length === 1 ? pre : (/^\d+$/.test(pre) ? Number(pre) : pre);
+    const sc = q.get('scale');
+    if (sc !== null && sc !== '') {
+      const n = Number(sc);
+      if (Number.isFinite(n) && n > 0) out.scale = Math.max(0.4, Math.min(1.5, n));
+    }
+    const aud = q.get('audio');
+    if (aud === '0' || aud === 'false') out.audio = false;
+    else if (aud === '1' || aud === 'true') out.audio = true;
+  } catch (_) {}
+  if (out.scale != null) state.scaleMultiplier = out.scale;
+  return out;
+})();
 
 /* =========================================================================
    3. WEBGL 2 INIT & SHADERS
@@ -8289,11 +8351,12 @@ function rebuildRTs(w, h) {
 
 function getTargetScale() {
   const dpr = window.devicePixelRatio || 1;
+  const mul = state.scaleMultiplier || 1.0;
   switch (state.resMode) {
-    case 'perf':   return 0.65;
-    case 'native': return Math.min(dpr, 1.0);
+    case 'perf':   return Math.max(0.45, 0.65 * mul);
+    case 'native': return Math.max(0.45, Math.min(dpr, 1.0) * mul);
     case 'high':   return Math.min(dpr, 2.0);
-    default:       return Math.max(0.55, Math.min(Math.min(dpr, 1.45), state.autoScale));
+    default:       return Math.max(0.45, Math.min(Math.min(dpr, 1.45), state.autoScale) * mul);
   }
 }
 
@@ -8704,13 +8767,15 @@ function toast(msg, ms = 1700) {
 }
 
 function applyPalette(idx) {
-  state.paletteIndex = idx;
-  const pal = PALETTES[idx];
+  const n = PALETTES.length;
+  state.paletteIndex = ((idx % n) + n) % n;
+  const pal = PALETTES[state.paletteIndex];
   document.documentElement.style.setProperty('--accent', pal.accentCSS);
   document.documentElement.style.setProperty('--accent-cool', pal.accentCoolCSS);
   $('stateReadout').textContent = pal.label;
   $('stateBtn').classList.toggle('vegas', pal.id === 'vegas');
-  document.querySelectorAll('.swatch-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  document.querySelectorAll('.swatch-btn').forEach((b, i) => b.classList.toggle('active', i === state.paletteIndex));
+  if (typeof _brEmit === 'function') _brEmit('palette', { index: state.paletteIndex, id: pal.id, palette: pal });
 }
 
 function selectPreset(idx, silent = false) {
@@ -8725,6 +8790,7 @@ function selectPreset(idx, silent = false) {
   resetCameraOffsets();
   state.resetHistory = true;
   if (!silent) toast(`${p.idx} · ${p.name}`);
+  if (typeof _brEmit === 'function') _brEmit('preset', { index: state.presetIndex, key: p.key, preset: p });
 }
 
 function resetCameraOffsets() {
@@ -8783,23 +8849,54 @@ function toggleExtras() {
   toast(state.extrasOn ? 'Heavy volumetrics & rain ON' : 'Performance clarity mode (V)');
 }
 
-function toggleAudio() {
-  const on = audio.toggle();
-  $('btnAudio').classList.toggle('active', on);
-  $('icoAudio').innerHTML = on
+function setAudioEnabled(on, silent = false) {
+  const want = Boolean(on);
+  if (want) {
+    audio.init();
+    if (!audio.ctx) return false;
+    if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
+    audio.enabled = true;
+    const now = audio.ctx.currentTime;
+    audio.master.gain.cancelScheduledValues(now);
+    audio.master.gain.setTargetAtTime(0.44, now, 0.24);
+  } else {
+    audio.enabled = false;
+    if (audio.ctx && audio.master) {
+      const now = audio.ctx.currentTime;
+      audio.master.gain.cancelScheduledValues(now);
+      audio.master.gain.setTargetAtTime(0.0001, now, 0.14);
+    }
+  }
+  const actual = Boolean(audio.enabled);
+  $('btnAudio').classList.toggle('active', actual);
+  $('icoAudio').innerHTML = actual
     ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
     : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
-  toast(on ? 'Procedural audio ON' : 'Audio muted', 1400);
+  if (!silent) toast(actual ? 'Procedural audio ON' : 'Audio muted', 1400);
+  if (typeof _brEmit === 'function') _brEmit('audio', { enabled: actual });
+  return actual;
 }
 
-function toggleHUD(force) {
+function toggleAudio() {
+  return setAudioEnabled(!audio.enabled, false);
+}
+
+function toggleHUD(force, silent = false) {
   state.hudHidden = typeof force === 'boolean' ? force : !state.hudHidden;
   $('hud').classList.toggle('hidden', state.hudHidden);
   if (state.hudHidden) {
     closeAllDrawers();
-    $('restoreHint').classList.add('show');
-    setTimeout(() => $('restoreHint').classList.remove('show'), 2600);
+    if (!silent && !_brEmbedParams.embed) {
+      $('restoreHint').classList.add('show');
+      setTimeout(() => $('restoreHint').classList.remove('show'), 2600);
+    } else {
+      $('restoreHint').classList.remove('show');
+    }
+  } else {
+    $('restoreHint').classList.remove('show');
   }
+  if (typeof _brEmit === 'function') _brEmit('hud', { hidden: state.hudHidden });
+  return state.hudHidden;
 }
 
 function toggleFullscreen() {
@@ -9100,6 +9197,7 @@ const HALTON_3 = [0.33333, 0.66667, 0.11111, 0.44444, 0.77778, 0.22222, 0.55556,
 
 function renderFrame(now) {
   requestAnimationFrame(renderFrame);
+  if (document.hidden) return;
   if (state.fpsCap > 0 && now - lastRenderTime < (1000.0 / state.fpsCap - 1.5)) return;
   const dtRaw = Math.min(0.1, (now - lastNow) * 0.001);
   lastNow = now;
@@ -9797,8 +9895,245 @@ function renderFrame(now) {
       window._brPerf.tBootMs = Math.round(performance.now() - window._brPerf.tStart);
       updatePerfReadout();
     }
+    if (typeof _brEmit === 'function') {
+      _brEmit('ready', {
+        tBootMs: window._brPerf ? window._brPerf.tBootMs : 0,
+        useHDR,
+        rtW,
+        rtH
+      });
+    }
   }
 }
+
+/* =========================================================================
+   8. UNIFIED HDEngine & postMessage BRIDGE ADAPTER (NON-INVASIVE SHIM)
+   ========================================================================= */
+const _brListeners = new Map();
+let _brCaptionTimer = null;
+
+function _brEmit(topic, payload) {
+  const list = _brListeners.get(topic);
+  if (list) {
+    for (const fn of list) {
+      try { fn(payload); } catch (err) { console.error('[HDEngine/br2049]', err); }
+    }
+  }
+  try {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        ns: 'hdengine',
+        type: 'event',
+        worldId: 'br2049',
+        topic,
+        payload
+      }, '*');
+    }
+  } catch (_) {}
+}
+
+function _brSyncControl(key, val) {
+  const map = {
+    smog: ['rngSmog', 'valSmog', v => `${Math.round(v * 100)}%`],
+    rain: ['rngRain', 'valRain', v => `${Math.round(v * 100)}%`],
+    wetness: ['rngWetness', 'valWetness', v => `${Math.round(v * 100)}%`],
+    holo: ['rngHolo', 'valHolo', v => `${Math.round(v * 100)}%`],
+    walkSpeed: ['rngWalkSpeed', 'valWalkSpeed', v => `${v.toFixed(2)}×`],
+    timeScale: ['rngTimeScale', 'valTimeScale', v => `${v.toFixed(2)}×`],
+    exposure: ['rngExposure', 'valExposure', v => `${v.toFixed(2)}×`],
+    bloom: ['rngBloom', 'valBloom', v => `${v.toFixed(2)}×`],
+    dofStrength: ['rngDof', 'valDof', v => `${Math.round(v * 100)}%`],
+    motionBlur: ['rngBlur', 'valBlur', v => `${Math.round(v * 100)}%`],
+    rollOffset: ['rngRoll', 'valRoll', v => `${Math.round(v)}°`]
+  };
+  const spec = map[key];
+  if (spec) {
+    const inp = $(spec[0]), out = $(spec[1]);
+    if (inp) inp.value = String(val);
+    if (out) out.textContent = spec[2](Number(val));
+  }
+  if (key === 'filmGrain') $('btnToggleGrain').textContent = `Cinema 35mm film grain: ${val ? 'ON' : 'OFF'}`;
+  if (key === 'opticsOn') { state.resetHistory = true; $('btnToggleOptics').textContent = `Cinema optics & TAA: ${val ? 'ON' : 'OFF'}`; }
+  if (key === 'waterPhysics') $('btnToggleWater').textContent = `Water & rain physics: ${val ? 'ON' : 'OFF'}`;
+  if (key === 'lensDrops') $('btnToggleLensDrops').textContent = `Lens rain droplets: ${val ? 'ON' : 'OFF'}`;
+  if (key === 'blimpOn') $('btnToggleBlimp').textContent = `Off-World blimp: ${val ? 'ON' : 'OFF'}`;
+  if (key === 'lightningOn') $('btnToggleLightning').textContent = `Storm lightning: ${val ? 'ON' : 'OFF'}`;
+  if (key === 'walking') $('btnWalk').classList.toggle('active', Boolean(val));
+  if (key === 'tour') $('btnTour').classList.toggle('active', Boolean(val));
+  if (key === 'paused') {
+    $('icoPlay').innerHTML = val
+      ? '<polygon points="7 4 19 12 7 20 7 4"/>'
+      : '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+  }
+}
+
+const BR_HDEngine = {
+  version: '1.1.0',
+  setPreset(idxOrKey, silent = false) {
+    const idx = typeof idxOrKey === 'number'
+      ? idxOrKey
+      : PRESETS.findIndex((p) => p.key === String(idxOrKey) || p.idx === String(idxOrKey));
+    if (idx < 0 || idx >= PRESETS.length) return false;
+    selectPreset(idx, silent);
+    return true;
+  },
+  setPalette(idOrIdx) {
+    const idx = typeof idOrIdx === 'number'
+      ? idOrIdx
+      : PALETTES.findIndex((p) => p.id === idOrIdx);
+    if (idx < 0 || idx >= PALETTES.length) return false;
+    applyPalette(idx);
+    return true;
+  },
+  setParam(key, value) {
+    const alias = key === 'moveSpeed' ? 'walkSpeed' : key === 'motionOn' ? 'walking' : key;
+    if (!(alias in state)) return false;
+    state[alias] = value;
+    _brSyncControl(alias, value);
+    _brEmit('param', { key, value });
+    return true;
+  },
+  trigger(eventId, payload) {
+    const silent = Boolean(payload && (payload.silent || payload.noCaption));
+    if (eventId === 'flyby' || !eventId) {
+      if (silent) {
+        state.flybyPhase = 12.0;
+        $('btnEvent').classList.add('event-active');
+        audio.triggerFlyby();
+      } else {
+        triggerFlyby();
+      }
+      _brEmit('event', { id: 'flyby' });
+      return true;
+    }
+    if (eventId === 'lightning') {
+      triggerLightningStrike();
+      if (!silent) toast('Storm lightning strike', 1200);
+      _brEmit('event', { id: 'lightning' });
+      return true;
+    }
+    return false;
+  },
+  setCaption(text, sub = '', durationMs = 4800) {
+    const layer = $('captionLayer'), tEl = $('captionText'), sEl = $('captionSub');
+    if (!layer || !tEl || !sEl) return;
+    if (_brCaptionTimer) { clearTimeout(_brCaptionTimer); _brCaptionTimer = null; }
+    tEl.textContent = text || '';
+    sEl.textContent = sub || '';
+    sEl.style.display = sub ? '' : 'none';
+    if (!text && !sub) { layer.classList.remove('show'); return; }
+    layer.classList.add('show');
+    if (durationMs > 0) {
+      _brCaptionTimer = setTimeout(() => {
+        layer.classList.remove('show');
+        _brCaptionTimer = null;
+      }, durationMs);
+    }
+    _brEmit('caption', { text, sub, durationMs });
+  },
+  clearCaption() {
+    if (_brCaptionTimer) { clearTimeout(_brCaptionTimer); _brCaptionTimer = null; }
+    const layer = $('captionLayer');
+    if (layer) layer.classList.remove('show');
+    _brEmit('caption', { text: '', sub: '', durationMs: 0 });
+  },
+  setHudHidden(hidden) { return toggleHUD(Boolean(hidden), true); },
+  setAudio(enabled) { return setAudioEnabled(Boolean(enabled), true); },
+  getState() {
+    return {
+      worldId: 'br2049',
+      paused: state.paused,
+      presetIndex: state.presetIndex,
+      presetKey: PRESETS[state.presetIndex] ? PRESETS[state.presetIndex].key : null,
+      presetName: PRESETS[state.presetIndex] ? PRESETS[state.presetIndex].name : null,
+      paletteIndex: state.paletteIndex,
+      paletteId: PALETTES[state.paletteIndex] ? PALETTES[state.paletteIndex].id : null,
+      paletteName: PALETTES[state.paletteIndex] ? PALETTES[state.paletteIndex].name : null,
+      opticsOn: state.opticsOn,
+      filmGrain: state.filmGrain,
+      motionOn: state.walking,
+      walking: state.walking,
+      tour: state.tour,
+      hudHidden: state.hudHidden,
+      audioEnabled: Boolean(audio.enabled),
+      exposure: state.exposure,
+      bloom: state.bloom,
+      dofStrength: state.dofStrength,
+      motionBlur: state.motionBlur,
+      timeScale: state.timeScale,
+      moveSpeed: state.walkSpeed,
+      resMode: state.resMode,
+      rtW, rtH,
+      useHDR,
+      fps: state.fpsDisplay
+    };
+  },
+  on(topic, fn) {
+    if (!_brListeners.has(topic)) _brListeners.set(topic, new Set());
+    _brListeners.get(topic).add(fn);
+    return () => _brListeners.get(topic).delete(fn);
+  }
+};
+window.HDEngine = BR_HDEngine;
+
+window.addEventListener('message', (e) => {
+  const msg = e && e.data;
+  if (!msg || msg.ns !== 'hdengine' || msg.type !== 'cmd') return;
+  const { id, action, payload } = msg;
+  const p = payload && typeof payload === 'object' ? payload : {};
+  let ok = true;
+  let data = null;
+  try {
+    switch (action) {
+      case 'setPreset':
+        ok = BR_HDEngine.setPreset(p.value, Boolean(p.silent));
+        data = BR_HDEngine.getState();
+        break;
+      case 'setPalette':
+        ok = BR_HDEngine.setPalette(p.value);
+        data = BR_HDEngine.getState();
+        break;
+      case 'setParam':
+        ok = BR_HDEngine.setParam(p.key, p.value);
+        data = { key: p.key, value: p.value, ok };
+        break;
+      case 'trigger':
+        ok = BR_HDEngine.trigger(p.eventId, p);
+        data = { eventId: p.eventId };
+        break;
+      case 'setCaption':
+        BR_HDEngine.setCaption(p.text || '', p.sub || '', p.durationMs != null ? p.durationMs : 4800);
+        break;
+      case 'clearCaption':
+        BR_HDEngine.clearCaption();
+        break;
+      case 'setHudHidden': {
+        const hudHidden = Boolean(BR_HDEngine.setHudHidden(Boolean(p.hidden)));
+        ok = true;
+        data = { hudHidden };
+        break;
+      }
+      case 'setAudio':
+        data = { audio: Boolean(BR_HDEngine.setAudio(Boolean(p.enabled))) };
+        break;
+      case 'getState':
+        data = BR_HDEngine.getState();
+        ok = Boolean(data);
+        break;
+      default:
+        ok = false;
+        data = { error: `Unknown action: ${action}` };
+    }
+  } catch (err) {
+    ok = false;
+    data = { error: String(err && err.message ? err.message : err) };
+  }
+  if (e.source && typeof e.source.postMessage === 'function') {
+    try {
+      e.source.postMessage({ ns: 'hdengine', type: 'reply', id, ok, data }, '*');
+    } catch (_) {}
+  }
+});
 
 function boot() {
   const statusEl = document.getElementById('bootStatus');
@@ -9858,7 +10193,36 @@ function boot() {
         bakeHoloAdAtlas();
         bakeJoiAtlases();
         bakeBlimpAtlas();
-        applyPalette(0);
+        let initPal = 0;
+        if (_brEmbedParams.palette !== null) {
+          const pIdx = typeof _brEmbedParams.palette === 'number'
+            ? _brEmbedParams.palette
+            : PALETTES.findIndex((p) => p.id === _brEmbedParams.palette);
+          if (pIdx >= 0 && pIdx < PALETTES.length) initPal = pIdx;
+        }
+        if (_brEmbedParams.preset !== null) {
+          const prIdx = typeof _brEmbedParams.preset === 'number'
+            ? _brEmbedParams.preset
+            : PRESETS.findIndex((p) => p.key === String(_brEmbedParams.preset) || p.idx === String(_brEmbedParams.preset));
+          if (prIdx >= 0 && prIdx < PRESETS.length) {
+            state.presetIndex = prIdx;
+            const pr = PRESETS[prIdx];
+            $('presetIdx').textContent = pr.idx;
+            $('presetName').textContent = pr.name;
+            document.querySelectorAll('.preset-item').forEach((el, i) => el.classList.toggle('active', i === prIdx));
+            state.camAlt = pr.alt; state.camLat = pr.lat; state.camPitch = pr.pitch;
+            state.camYaw = pr.yaw; state.camRoll = pr.roll; state.camZoom = pr.zoom;
+            state.camSpeed = pr.speed;
+            if (pr.zOff !== undefined) state.worldZ = (960.0 + pr.zOff + PERIOD) % PERIOD;
+          }
+        }
+        if (_brEmbedParams.hud === false || (_brEmbedParams.embed && _brEmbedParams.hud === null)) {
+          toggleHUD(true, true);
+        }
+        if (_brEmbedParams.audio === false) {
+          setAudioEnabled(false, true);
+        }
+        applyPalette(initPal);
         ensureCanvasSize();
         requestAnimationFrame(renderFrame);
       } catch (err) { failBoot(err); }
