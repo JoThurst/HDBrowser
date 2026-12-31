@@ -107,6 +107,19 @@
   }
 
   .brand-group { display: flex; align-items: center; gap: 10px; }
+  .hub-back {
+    height: 36px;
+    padding: 0 12px 0 9px;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .hub-back svg { width: 14px; height: 14px; color: var(--accent); }
+  body.is-embed #btnHub { display: none; }
+  body.is-embed #bootOverlay { display: none; }
   .brand-mark {
     display: inline-flex;
     align-items: center;
@@ -682,10 +695,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 26px 34px;
+    gap: 11px;
+    width: min(390px, calc(100vw - 36px));
+    padding: 26px 28px 22px;
     border-radius: 20px;
-    background: rgba(8, 11, 16, 0.72);
+    background: rgba(8, 11, 16, 0.78);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
     border: 1px solid rgba(215, 226, 236, 0.14);
@@ -698,32 +712,26 @@
     text-transform: uppercase;
   }
   .boot-title span { color: var(--accent); font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; margin-left: 6px; }
+  .boot-track { width: 100%; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.10); overflow: hidden; }
+  .boot-fill {
+    height: 100%;
+    width: 4%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent), #4fd6e8);
+    transition: width 0.2s ease;
+  }
+  .boot-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .boot-sub {
     font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 0.06em;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
     color: var(--text-dim);
-  }
-  .boot-bar {
-    width: 180px;
-    height: 2px;
-    border-radius: 2px;
-    background: rgba(255, 255, 255, 0.10);
+    white-space: nowrap;
     overflow: hidden;
-    position: relative;
+    text-overflow: ellipsis;
   }
-  .boot-bar::after {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 45%;
-    background: linear-gradient(90deg, transparent, var(--accent), #4fd6e8, transparent);
-    animation: bootSlide 1.25s ease-in-out infinite;
-  }
-  @keyframes bootSlide {
-    0% { transform: translateX(-110%); }
-    100% { transform: translateX(320%); }
-  }
+  .boot-pct { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; color: var(--accent); flex-shrink: 0; }
+  .boot-note { font-size: 10.5px; line-height: 1.45; color: var(--text-faint); text-align: center; }
 
   @media (max-width: 820px) {
     .state-pill, .telemetry, .brand-ver { display: none; }
@@ -750,6 +758,10 @@
   <!-- TOP BAR -->
   <div class="hud-top">
     <div class="brand-group">
+      <a id="btnHub" class="pill hub-back interactive" href="index.html" title="Back to HDBrowser Hub" aria-label="Back to Hub">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>Hub</span>
+      </a>
       <div class="brand-mark interactive">
         <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
           <polygon points="14,3 25,23 3,23" stroke="rgba(242,236,226,0.34)" stroke-width="1.2"/>
@@ -1034,8 +1046,12 @@
       <line x1="9" y1="18" x2="19" y2="18" stroke="rgba(242,236,226,0.7)" stroke-width="1"/>
     </svg>
     <div class="boot-title">BLADE RUNNER<span>2049</span></div>
-    <div class="boot-bar"></div>
-    <div class="boot-sub" id="bootStatus">Compiling WebGL 2 HDR Shaders…</div>
+    <div class="boot-track"><div class="boot-fill" id="bootFill"></div></div>
+    <div class="boot-row">
+      <span class="boot-sub" id="bootStatus">Preparing WebGL 2 HDR pipeline…</span>
+      <span class="boot-pct" id="bootPct">0%</span>
+    </div>
+    <div class="boot-note">Zero external assets &middot; Generating 21 shaders &amp; 1024&sup2; PBR signage atlases live on your GPU</div>
   </div>
 </div>
 
@@ -1258,6 +1274,7 @@ const _brEmbedParams = (() => {
     else if (aud === '1' || aud === 'true') out.audio = true;
   } catch (_) {}
   if (out.scale != null) state.scaleMultiplier = out.scale;
+  if (out.embed) document.body.classList.add('is-embed');
   return out;
 })();
 
@@ -8091,30 +8108,43 @@ function createTiledTex(w, h) {
   return tex;
 }
 
-function bakeProceduralTextures() {
+function bakeProceduralTextures(precompiled) {
   const t0 = performance.now();
-  const vs = gl.createShader(gl.VERTEX_SHADER);
-  gl.shaderSource(vs, QUAD_VS);
-  gl.compileShader(vs);
-  const compileBake = (fsSrc) => {
-    const fs = gl.createShader(gl.FRAGMENT_SHADER);
-    gl.shaderSource(fs, fsSrc);
-    gl.compileShader(fs);
-    const pr = gl.createProgram();
-    gl.attachShader(pr, vs); gl.attachShader(pr, fs);
-    gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
-      throw new Error('Bake shader failed: ' + (gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(pr)));
-    }
-    gl.deleteShader(fs);
-    return pr;
-  };
-  const pConc = compileBake(BAKE_CONCRETE_FS);
-  const pDark = compileBake(BAKE_DARK_FACADE_FS);
-  const pMet  = compileBake(BAKE_METAL_FS);
-  const pRG   = compileBake(BAKE_ROAD_GLASS_FS);
-  const pNorm = compileBake(BAKE_NORM_FS);
-  const pCld  = compileBake(BAKE_CLOUD_FS);
+  let vs = null;
+  let ownsPrograms = false;
+  let pConc, pDark, pMet, pRG, pNorm, pCld;
+  if (precompiled) {
+    pConc = precompiled.bakeConc.program;
+    pDark = precompiled.bakeDark.program;
+    pMet  = precompiled.bakeMet.program;
+    pRG   = precompiled.bakeRG.program;
+    pNorm = precompiled.bakeNorm.program;
+    pCld  = precompiled.bakeCld.program;
+  } else {
+    ownsPrograms = true;
+    vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, QUAD_VS);
+    gl.compileShader(vs);
+    const compileBake = (fsSrc) => {
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, fsSrc);
+      gl.compileShader(fs);
+      const pr = gl.createProgram();
+      gl.attachShader(pr, vs); gl.attachShader(pr, fs);
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+        throw new Error('Bake shader failed: ' + (gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(pr)));
+      }
+      gl.deleteShader(fs);
+      return pr;
+    };
+    pConc = compileBake(BAKE_CONCRETE_FS);
+    pDark = compileBake(BAKE_DARK_FACADE_FS);
+    pMet  = compileBake(BAKE_METAL_FS);
+    pRG   = compileBake(BAKE_ROAD_GLASS_FS);
+    pNorm = compileBake(BAKE_NORM_FS);
+    pCld  = compileBake(BAKE_CLOUD_FS);
+  }
 
   texConcD = createTiledTex(1024, 1024);
   texConcN = createTiledTex(1024, 1024);
@@ -8178,7 +8208,7 @@ function bakeProceduralTextures() {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.deleteFramebuffer(fb);
   gl.deleteProgram(pConc); gl.deleteProgram(pDark); gl.deleteProgram(pMet); gl.deleteProgram(pRG);
-  gl.deleteProgram(pNorm); gl.deleteProgram(pCld); gl.deleteShader(vs);
+  gl.deleteProgram(pNorm); gl.deleteProgram(pCld); if (ownsPrograms && vs) gl.deleteShader(vs);
   window._bakeMs = Math.round(performance.now() - t0);
 }
 
@@ -9889,6 +9919,12 @@ function renderFrame(now) {
   state.frameCount++;
   if (state.frameCount === 1) {
     const ov = document.getElementById('bootOverlay');
+    const fill = document.getElementById('bootFill');
+    const pct = document.getElementById('bootPct');
+    const st = document.getElementById('bootStatus');
+    if (fill) fill.style.width = '100%';
+    if (pct) pct.textContent = '100%';
+    if (st) st.textContent = 'Ready';
     if (ov) ov.classList.add('done');
     if (window._brPerf) {
       window._brPerf.tBakeMs = (window._bakeMs || 0) + (window._joiBakeMs || 0);
@@ -9896,6 +9932,7 @@ function renderFrame(now) {
       updatePerfReadout();
     }
     if (typeof _brEmit === 'function') {
+      _brEmit('bootProgress', { pct: 100, label: 'Ready', elapsedMs: window._brPerf ? window._brPerf.tBootMs : 0 });
       _brEmit('ready', {
         tBootMs: window._brPerf ? window._brPerf.tBootMs : 0,
         useHDR,
@@ -10137,6 +10174,18 @@ window.addEventListener('message', (e) => {
 
 function boot() {
   const statusEl = document.getElementById('bootStatus');
+  const fillEl = document.getElementById('bootFill');
+  const pctEl = document.getElementById('bootPct');
+  const bootT0 = performance.now();
+  const reportBoot = (pct, label) => {
+    const c = Math.max(0, Math.min(100, Math.round(pct)));
+    if (statusEl) statusEl.textContent = label;
+    if (fillEl) fillEl.style.width = `${c}%`;
+    if (pctEl) pctEl.textContent = `${c}%`;
+    if (typeof _brEmit === 'function') {
+      _brEmit('bootProgress', { pct: c, label, elapsedMs: Math.round(performance.now() - bootT0) });
+    }
+  };
   const failBoot = (err) => {
     console.error('Boot failed:', err);
     const ov = document.getElementById('bootOverlay');
@@ -10163,11 +10212,19 @@ function boot() {
     { key: 'dof',       name: 'DOF_FS',        src: DOF_FS },
     { key: 'bloomDown', name: 'BLOOM_DOWN_FS', src: BLOOM_DOWN_FS },
     { key: 'bloomUp',   name: 'BLOOM_UP_FS',   src: BLOOM_UP_FS },
-    { key: 'composite', name: 'COMPOSITE_FS',  src: COMPOSITE_FS }
+    { key: 'composite', name: 'COMPOSITE_FS',  src: COMPOSITE_FS },
+    // Compile procedural PBR bake shaders in parallel alongside the main pass!
+    { key: 'bakeConc',  name: 'BAKE_CONC_FS',  src: BAKE_CONCRETE_FS },
+    { key: 'bakeDark',  name: 'BAKE_DARK_FS',  src: BAKE_DARK_FACADE_FS },
+    { key: 'bakeMet',   name: 'BAKE_MET_FS',   src: BAKE_METAL_FS },
+    { key: 'bakeRG',    name: 'BAKE_RG_FS',    src: BAKE_ROAD_GLASS_FS },
+    { key: 'bakeNorm',  name: 'BAKE_NORM_FS',  src: BAKE_NORM_FS },
+    { key: 'bakeCld',   name: 'BAKE_CLOUD_FS', src: BAKE_CLOUD_FS }
   ];
+  reportBoot(5, `Compiling ${defs.length} GPU shaders in parallel…`);
   buildProgramsAsync(
     defs,
-    (done, total, label) => { if (statusEl) statusEl.textContent = label; },
+    (done, total, label) => reportBoot(6 + (done / Math.max(1, total)) * 62, label),
     (progs) => {
       try {
         progGBuffer   = progs.gbuffer;
@@ -10187,50 +10244,66 @@ function boot() {
         progComposite = progs.composite;
         vao = gl.createVertexArray();
         gl.bindVertexArray(vao);
-        if (statusEl) statusEl.textContent = 'Synthesizing 1024×1024 PBR & Signage Atlases…';
-        bakeProceduralTextures();
-        bakeSignAtlas();
-        bakeHoloAdAtlas();
-        bakeJoiAtlases();
-        bakeBlimpAtlas();
-        let initPal = 0;
-        if (_brEmbedParams.palette !== null) {
-          const pIdx = typeof _brEmbedParams.palette === 'number'
-            ? _brEmbedParams.palette
-            : PALETTES.findIndex((p) => p.id === _brEmbedParams.palette);
-          if (pIdx >= 0 && pIdx < PALETTES.length) initPal = pIdx;
-        }
-        if (_brEmbedParams.preset !== null) {
-          const prIdx = typeof _brEmbedParams.preset === 'number'
-            ? _brEmbedParams.preset
-            : PRESETS.findIndex((p) => p.key === String(_brEmbedParams.preset) || p.idx === String(_brEmbedParams.preset));
-          if (prIdx >= 0 && prIdx < PRESETS.length) {
-            state.presetIndex = prIdx;
-            const pr = PRESETS[prIdx];
-            $('presetIdx').textContent = pr.idx;
-            $('presetName').textContent = pr.name;
-            document.querySelectorAll('.preset-item').forEach((el, i) => el.classList.toggle('active', i === prIdx));
-            state.camAlt = pr.alt; state.camLat = pr.lat; state.camPitch = pr.pitch;
-            state.camYaw = pr.yaw; state.camRoll = pr.roll; state.camZoom = pr.zoom;
-            state.camSpeed = pr.speed;
-            if (pr.zOff !== undefined) state.worldZ = (960.0 + pr.zOff + PERIOD) % PERIOD;
+
+        const bakeSteps = [
+          [72, 'Baking 1024² PBR concrete & asphalt…', () => bakeProceduralTextures(progs)],
+          [79, 'Drawing neon street signage atlas…', () => bakeSignAtlas()],
+          [85, 'Synthesizing holo-billboard atlas…', () => bakeHoloAdAtlas()],
+          [90, 'Sculpting holographic figure atlas…', () => bakeJoiAtlases()],
+          [94, 'Painting armored blimp flank atlas…', () => bakeBlimpAtlas()]
+        ];
+        const runStep = (idx) => {
+          if (idx >= bakeSteps.length) {
+            try {
+              reportBoot(97, 'Rendering first HDR frame…');
+              let initPal = 0;
+              if (_brEmbedParams.palette !== null) {
+                const pIdx = typeof _brEmbedParams.palette === 'number'
+                  ? _brEmbedParams.palette
+                  : PALETTES.findIndex((p) => p.id === _brEmbedParams.palette);
+                if (pIdx >= 0 && pIdx < PALETTES.length) initPal = pIdx;
+              }
+              if (_brEmbedParams.preset !== null) {
+                const prIdx = typeof _brEmbedParams.preset === 'number'
+                  ? _brEmbedParams.preset
+                  : PRESETS.findIndex((p) => p.key === String(_brEmbedParams.preset) || p.idx === String(_brEmbedParams.preset));
+                if (prIdx >= 0 && prIdx < PRESETS.length) {
+                  state.presetIndex = prIdx;
+                  const pr = PRESETS[prIdx];
+                  $('presetIdx').textContent = pr.idx;
+                  $('presetName').textContent = pr.name;
+                  document.querySelectorAll('.preset-item').forEach((el, i) => el.classList.toggle('active', i === prIdx));
+                  state.camAlt = pr.alt; state.camLat = pr.lat; state.camPitch = pr.pitch;
+                  state.camYaw = pr.yaw; state.camRoll = pr.roll; state.camZoom = pr.zoom;
+                  state.camSpeed = pr.speed;
+                  if (pr.zOff !== undefined) state.worldZ = (960.0 + pr.zOff + PERIOD) % PERIOD;
+                }
+              }
+              if (_brEmbedParams.hud === false || (_brEmbedParams.embed && _brEmbedParams.hud === null)) {
+                toggleHUD(true, true);
+              }
+              if (_brEmbedParams.audio === false) {
+                setAudioEnabled(false, true);
+              }
+              applyPalette(initPal);
+              ensureCanvasSize();
+              requestAnimationFrame(renderFrame);
+            } catch (err) { failBoot(err); }
+            return;
           }
-        }
-        if (_brEmbedParams.hud === false || (_brEmbedParams.embed && _brEmbedParams.hud === null)) {
-          toggleHUD(true, true);
-        }
-        if (_brEmbedParams.audio === false) {
-          setAudioEnabled(false, true);
-        }
-        applyPalette(initPal);
-        ensureCanvasSize();
-        requestAnimationFrame(renderFrame);
+          const [pct, label, fn] = bakeSteps[idx];
+          reportBoot(pct, label);
+          requestAnimationFrame(() => {
+            try { fn(); runStep(idx + 1); } catch (err) { failBoot(err); }
+          });
+        };
+        runStep(0);
       } catch (err) { failBoot(err); }
     },
     failBoot
   );
 }
-requestAnimationFrame(() => setTimeout(boot, 16));
+requestAnimationFrame(boot);
 })();
 </script>
 </body>

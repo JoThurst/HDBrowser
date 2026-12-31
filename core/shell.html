@@ -23,6 +23,10 @@
 <div id="hud">
   <div class="hud-top">
     <div class="brand-group">
+      <a id="btnHub" class="pill hub-back interactive" href="../index.html" title="Back to HDBrowser Hub" aria-label="Back to Hub">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>Hub</span>
+      </a>
       <div class="brand-mark interactive">
         <span id="brandSvg"></span>
         <span class="brand-word" id="brandWord">HDENGINE</span>
@@ -163,8 +167,12 @@
 <div id="bootOverlay">
   <div class="boot-card">
     <div class="boot-title" id="bootTitle"><!--__HD_BOOT_TITLE__--></div>
-    <div class="boot-bar"></div>
-    <div class="boot-sub" id="bootStatus">Initializing WebGL 2 pipeline…</div>
+    <div class="boot-track"><div class="boot-fill" id="bootFill"></div></div>
+    <div class="boot-row">
+      <span class="boot-sub" id="bootStatus">Initializing WebGL 2 pipeline…</span>
+      <span class="boot-pct" id="bootPct">0%</span>
+    </div>
+    <div class="boot-note">Zero external assets &middot; Compiling shaders &amp; procedural textures live on your GPU</div>
   </div>
 </div>
 

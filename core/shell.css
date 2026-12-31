@@ -126,6 +126,19 @@ button.pill:active { transform: scale(0.97); }
 }
 
 .brand-group { display: flex; align-items: center; gap: 10px; }
+.hub-back {
+  height: 36px;
+  padding: 0 12px 0 9px;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.hub-back svg { width: 14px; height: 14px; color: var(--accent); }
+body.is-embed #btnHub { display: none; }
+body.is-embed #bootOverlay { display: none; }
 .brand-mark {
   display: inline-flex;
   align-items: center;
@@ -594,30 +607,29 @@ kbd {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 26px 34px;
+  gap: 11px;
+  width: min(380px, calc(100vw - 36px));
+  padding: 26px 28px 22px;
   border-radius: 20px;
-  background: rgba(8, 11, 16, 0.72);
+  background: rgba(8, 11, 16, 0.78);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(215, 226, 236, 0.14);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 .boot-title { font-size: 13px; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; }
-.boot-sub { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: var(--text-dim); }
-.boot-bar { width: 180px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.10); overflow: hidden; position: relative; }
-.boot-bar::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, var(--accent), var(--accent-cool), transparent);
-  animation: bootSlide 1.25s ease-in-out infinite;
+.boot-track { width: 100%; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.10); overflow: hidden; }
+.boot-fill {
+  height: 100%;
+  width: 4%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-cool));
+  transition: width 0.22s ease;
 }
-@keyframes bootSlide {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(320%); }
-}
+.boot-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.boot-sub { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.04em; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boot-pct { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em; color: var(--accent); flex-shrink: 0; }
+.boot-note { font-size: 10.5px; line-height: 1.45; color: var(--text-faint); text-align: center; }
 
 @media (max-width: 820px) {
   .state-pill, .telemetry, .brand-ver { display: none; }
